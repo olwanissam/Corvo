@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleApi } from './api.ts';
+import { guard } from './auth.ts';
 import { startTelegram } from './telegram.ts';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -20,7 +21,7 @@ const TYPES: Record<string, string> = {
 };
 
 createServer(async (req, res) => {
-  if (handleApi(req, res)) return;
+  if (guard(req, res) || handleApi(req, res)) return;
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
 
   let file = normalize(join(DIST, decodeURIComponent(pathname)));

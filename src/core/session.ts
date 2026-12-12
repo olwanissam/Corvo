@@ -22,6 +22,8 @@ export interface SessionState {
   search: Search | null;
   /** The chat history screen is open. */
   history: boolean;
+  /** The screen listing what the assistant remembers is open. */
+  memory: boolean;
 }
 
 const MODE_KEY = 'companion.mode';
@@ -30,6 +32,7 @@ let state: SessionState = {
   mode: localStorage.getItem(MODE_KEY) === 'discuss' ? 'discuss' : 'assist',
   search: null,
   history: false,
+  memory: false,
 };
 const listeners = new Set<() => void>();
 
@@ -89,6 +92,10 @@ export const session = {
 
   showHistory(open: boolean) {
     set({ history: open });
+  },
+
+  showMemory(open: boolean) {
+    set({ memory: open });
   },
 
   closeSearch() {

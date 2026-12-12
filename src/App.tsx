@@ -10,6 +10,7 @@ import { Board } from './ui/Board';
 import { Composer } from './ui/Composer';
 import { Findings } from './ui/Findings';
 import { History } from './ui/History';
+import { Memory } from './ui/Memory';
 import { SpeechBubble } from './ui/SpeechBubble';
 import { speaker } from './voice/speaker';
 
@@ -29,6 +30,7 @@ export function App() {
       <SpeechBubble />
       <Composer />
       <History />
+      <Memory />
     </main>
   );
 }

@@ -44,6 +44,18 @@ export interface Finding {
   url: string;
 }
 
+export const MEMORY_KINDS = ['about', 'goal', 'project', 'commitment', 'routine', 'preference', 'person', 'journal', 'feature'] as const;
+export type MemoryKind = (typeof MEMORY_KINDS)[number];
+
+/** One lasting thing the assistant knows about the user. */
+export interface Memory {
+  id: string;
+  kind: MemoryKind;
+  text: string;
+  savedAt: string;
+  updatedAt: string;
+}
+
 /** Current conditions and a week's forecast for one place. Temperatures in Celsius, wind in km/h. */
 export interface Weather {
   place: string;

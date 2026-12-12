@@ -10,6 +10,7 @@ A personal assistant that lives on a full screen as an animated character. You t
 - **Discussion mode** for thinking things through, with web search and a list of saved topics to dig into later.
 - **Finances**: reads an expense-tracker database, records spending you mention, and imports bank statements sent over Telegram.
 - **Telegram**: text, voice notes (transcribed locally with Whisper) and documents.
+- **Long-term memory**: lasting facts about you (goals, commitments, routines, people, preferences) that it saves as you talk, reviews every night, and shows on a Memory screen where you can delete anything.
 - **History**: every conversation, grouped into sessions and searchable.
 
 ## Requirements
@@ -59,6 +60,12 @@ The assistant speaks with the first of these that is available:
 npm run build
 npm start
 ```
+
+## Keeping it on, and private
+
+The app needs a machine that stays on, such as a small server: it holds open connections, runs a nightly review and a local voice, and keeps files, so serverless hosts like Vercel do not fit. `deploy/corvo.service` is a systemd unit that starts it at boot and restarts it if it stops; the steps are at the top of that file.
+
+Set `ACCESS_PASSWORD` before reaching it from another device. Every page and API call then needs a signed-in browser. Without a password, only a browser on the same machine is let in. Put it behind HTTPS (a reverse proxy, or `tailscale serve`) so the password and the microphone work safely.
 
 ## Layout
 

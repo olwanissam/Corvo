@@ -2,6 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { describeItems, describeTopics, type Finding, type Mode, type Origin, type ReplyEvent } from '../src/core/items.ts';
 import { describeCalendar } from './calendar.ts';
 import { describeWeather } from './weather.ts';
+import { memory } from './memory.ts';
+import { history } from './transcript.ts';
 import { SYSTEM_PROMPT } from './persona.ts';
 import { store } from './store.ts';
 import { TOOLS, runTool } from './tools.ts';
@@ -24,7 +26,31 @@ type Message = Anthropic.Beta.Messages.BetaMessageParam;
 let client: Anthropic | undefined;
 /** Kept whole, thinking and tool blocks included, because the model expects its own turns back unedited. */
 const conversation: Message[] = [];
+/**
+ * The copy of the long-term memory this conversation last saw. The memory
+ * travels in the user's turns, and only when it has changed: the system
+ * prompt has to stay the same for the whole conversation, because the
+ * model's own thinking blocks are only valid under the prompt they were
+ * written with.
+ */
+let memoryShown: string | null = null;
 let running: { abort: AbortController; checkpoint: number; finished: Promise<void> } | null = null;
+
+/** How much of the last conversation a fresh one is shown. */
+const RECAP_EXCHANGES = 8;
+
+/** The last few things said, for a conversation that starts with nothing: after a restart, or when the old one grew too long. */
+async function recap(): Promise<string> {
+  try {
+    const recent = (await history(undefined, RECAP_EXCHANGES)).reverse().filter((exchange) => exchange.said);
+    if (recent.length === 0) return '';
+    const clip = (words: string) => (words.length > 500 ? `${words.slice(0, 500)}…` : words);
+    const lines = recent.map((exchange) => `[${exchange.at.slice(0, 16).replace('T', ' ')} UTC] User: ${clip(exchange.heard)}\nYou: ${clip(exchange.said)}`);
+    return `<earlier_conversation>\nThe last things you and the user said to each other, before this conversation started:\n\n${lines.join('\n\n')}\n</earlier_conversation>`;
+  } catch {
+    return '';
+  }
+}
 
 export interface ThinkOptions {
   /** The words came from a recording that was transcribed, so they may be misheard. */
@@ -58,13 +84,18 @@ export async function think(
   onText: (delta: string) => void,
   options: ThinkOptions = {},
 ) {
-  await Promise.all([store.ready, topics.ready]);
+  await Promise.all([store.ready, topics.ready, memory.ready]);
   while (options.wait && running) await running.finished;
   if (running) {
     running.abort.abort();
     conversation.length = running.checkpoint;
+    memoryShown = null;
   }
   if (conversation.length > MAX_MESSAGES) conversation.length = 0;
+  if (conversation.length === 0) memoryShown = null;
+  const remembered = memory.describe();
+  const showMemory = remembered !== memoryShown;
+  memoryShown = remembered;
   let finish = () => {};
   const finished = new Promise<void>((resolve) => (finish = resolve));
   const turn = (running = { abort: new AbortController(), checkpoint: conversation.length, finished });
@@ -85,7 +116,7 @@ export async function think(
     onText(delta);
   };
 
-  const [calendarNow, weatherNow] = await Promise.all([describeCalendar(), describeWeather()]);
+  const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), conversation.length === 0 ? recap() : '']);
   const discussing = options.mode === 'discuss';
   const source =
     (origin !== 'telegram' ? '' : options.voice ? ', Telegram voice note' : ', Telegram message') +
@@ -93,6 +124,8 @@ export async function think(
   conversation.push({
     role: 'user',
     content: [
+      ...(earlier ? [{ type: 'text' as const, text: earlier }] : []),
+      ...(showMemory ? [{ type: 'text' as const, text: `<memory>\n${remembered}\n</memory>` }] : []),
       { type: 'text', text: `<current_state>\n${describeItems(store.list())}\n\n${calendarNow}\n\n${weatherNow}\n\n${describeTopics(topics.list())}\n</current_state>` },
       { type: 'text', text: `[${stamp()}${source}] ${input}` },
     ],

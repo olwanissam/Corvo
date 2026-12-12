@@ -47,6 +47,7 @@ export function Board() {
           {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
         </button>
         <button onClick={() => session.showHistory(true)}>History</button>
+        <button onClick={() => session.showMemory(true)}>Memory</button>
         {open && (
           <div className="switches" role="group" aria-label="Cards to show">
             {ALL_CARDS.map((id) => (

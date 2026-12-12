@@ -8,9 +8,13 @@ import { fail, readJson, send } from './http.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
 import { history } from './transcript.ts';
+import { memory } from './memory.ts';
+import { reflect, startReflection } from './reflect.ts';
+import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
 
 restoreZone();
+startReflection();
 
 /**
  * Every /api route. Returns false when the request is not for the API, so
@@ -25,6 +29,10 @@ restoreZone();
  *   POST   /api/topics      save one: { title, note, results }
  *   PATCH  /api/topics/:id  { done } marks it read or unread
  *   DELETE /api/topics/:id  remove one
+ *   GET    /api/memories    what the assistant remembers about the user
+ *   POST   /api/memories    { kind, text } add one
+ *   DELETE /api/memories/:id forget one
+ *   POST   /api/reflect     review recent conversations and tidy the memory now
  *   GET    /api/calendar    today's and tomorrow's calendar events
  *   GET    /api/voice       whether a hosted voice is configured
  *   POST   /api/speak       { text } as MP3 audio in the hosted voice
@@ -75,6 +83,24 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     adoptZone(((await readJson(req)) as { zone?: unknown }).zone);
     return send(res, 200, {});
   }
+
+  if (pathname === '/api/memories') {
+    await memory.ready;
+    if (req.method === 'GET') return send(res, 200, memory.list());
+    if (req.method === 'POST') {
+      const body = (await readJson(req)) as Record<string, unknown>;
+      const text = typeof body.text === 'string' ? body.text.trim().slice(0, 600) : '';
+      if (!text) return fail(res, 400, 'A memory needs some text.');
+      const kind = (MEMORY_KINDS as readonly unknown[]).includes(body.kind) ? (body.kind as MemoryKind) : 'about';
+      return send(res, 201, memory.add(kind, text));
+    }
+  }
+  if (pathname.startsWith('/api/memories/') && req.method === 'DELETE') {
+    await memory.ready;
+    return memory.remove(pathname.slice('/api/memories/'.length)) ? send(res, 200, {}) : fail(res, 404, 'No such memory.');
+  }
+
+  if (pathname === '/api/reflect' && req.method === 'POST') return send(res, 200, await reflect());
 
   if (pathname === '/api/voice' && req.method === 'GET') return send(res, 200, { hosted: hostedVoice(), speed: voiceSpeed() });
   if (pathname === '/api/speak' && req.method === 'POST') return handleSpeak(req, res, await readJson(req));

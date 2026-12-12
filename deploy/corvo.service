@@ -1,0 +1,22 @@
+# Keeps the assistant running all the time: started at boot, restarted if it stops.
+#
+#   npm run build
+#   cp deploy/corvo.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now corvo
+#   loginctl enable-linger $USER     # once, so it runs while you are logged out
+#
+# Logs: journalctl --user -u corvo -f     After changing code: npm run build && systemctl --user restart corvo
+
+[Unit]
+Description=Corvo personal assistant
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/workspace/companion
+ExecStart=/usr/bin/env npm start
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

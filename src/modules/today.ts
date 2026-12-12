@@ -1,4 +1,3 @@
-import { ASSISTANT_NAME } from '../config';
 import { assistant } from '../core/assistant';
 import { board, type CardId } from '../core/board';
 import { calendar, clockOf, eventsOn } from '../core/calendar';
@@ -120,7 +119,7 @@ export async function brief(thenClose = false) {
   wrapUp();
 }
 
-/** Opens the day: a full briefing the first time each day, a short hello after that. */
+/** Opens the day: a full briefing the first time each day, and just a smile on later visits. */
 export const today: AssistantModule = {
   id: 'today',
   start() {
@@ -128,7 +127,6 @@ export const today: AssistantModule = {
       assistant.react('happy', 1800);
       /* The morning briefing shows the cards while it talks about them, then puts them away. */
       if (localStorage.getItem(BRIEFED_KEY) !== new Date().toDateString()) void brief(true);
-      else void assistant.say(`Welcome back. I'm ${ASSISTANT_NAME}.`);
     }, 700);
     return () => {
       clearTimeout(timer);

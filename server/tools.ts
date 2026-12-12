@@ -2,6 +2,9 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { KINDS, dayKey, isClock, isDay, type Finding, type Kind, type Origin } from '../src/core/items.ts';
 import { eventsBetween, calendarConnected } from './calendar.ts';
 import { moveHome, weatherFor, WeatherError } from './weather.ts';
+import { memory } from './memory.ts';
+import { history } from './transcript.ts';
+import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { LedgerError, addEntry, categorizeOpen, createAccount, overview, removeEntry, transactions } from './ledger.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
@@ -86,6 +89,48 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
       type: 'object',
       properties: { id: { type: 'string' } },
       required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'remember',
+    description:
+      "Save one lasting fact about the user to your long-term memory, so you still know it in every future conversation. Use it for what will matter beyond today: who they are and their circumstances, goals and deadlines they are working towards, ongoing projects, things they commit to doing, routines, the people they mention, and how they like to be helped or pushed. Write one self-contained sentence in the third person with concrete details and dates ('Applying for the Stipendium Hungaricum scholarship; deadline 15 January 2027'). Don't save what belongs in a task or reminder, passing moods, or anything already in your memory: update that entry instead.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: [...MEMORY_KINDS], description: "about: who they are; goal: an outcome they want; project: an ongoing effort; commitment: something they said they would do, with when; routine: a habit or schedule; preference: how they want you to work with them; person: someone in their life; feature: an ability you lack that would be worth the user building for you, with what it would do for them." },
+        text: { type: 'string' },
+      },
+      required: ['kind', 'text'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'update_memory',
+    description:
+      "Rewrite an entry in your long-term memory, identified by the id shown in square brackets, when it has changed or you learned more: progress on a goal, a moved deadline, a corrected detail. Give the complete new sentence, not just the change.",
+    input_schema: {
+      type: 'object',
+      properties: { id: { type: 'string' }, text: { type: 'string' }, kind: { type: 'string', enum: [...MEMORY_KINDS] } },
+      required: ['id', 'text'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'forget',
+    description:
+      "Delete an entry from your long-term memory by its id: when the user asks you to forget it, when it turns out to be wrong, or when it is finished and no longer worth knowing (a goal reached, a commitment kept).",
+    input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
+  },
+  {
+    name: 'search_past_conversations',
+    description:
+      "Look through everything you and the user have said to each other before, for when they refer to something your memory doesn't hold ('what did we decide about the visa?', 'that idea I had last week'). Give a few distinctive words; exchanges containing all of them come back, newest first, with dates.",
+    input_schema: {
+      type: 'object',
+      properties: { words: { type: 'string', description: 'One to three distinctive words, not a sentence.' } },
+      required: ['words'],
       additionalProperties: false,
     },
   },
@@ -319,6 +364,35 @@ async function run(name: string, args: Record<string, unknown>, origin: Origin, 
   if (name === 'remove_item') {
     const item = store.remove(String(args.id), origin);
     return item ? { content: `Removed ${JSON.stringify(item.text)}.` } : unknownId(args.id);
+  }
+
+  if (name === 'remember' || name === 'update_memory' || name === 'forget') {
+    const known = () => `The ids in use are: ${memory.list().map((entry) => entry.id).join(', ') || 'none'}.`;
+    const kind = (MEMORY_KINDS as readonly unknown[]).includes(args.kind) ? (args.kind as MemoryKind) : undefined;
+    const words = typeof args.text === 'string' ? args.text.trim().slice(0, 600) : '';
+    if (name === 'forget') {
+      const gone = memory.remove(String(args.id));
+      return gone ? { content: `Forgotten: ${JSON.stringify(gone.text)}.` } : problem(`No memory has the id ${JSON.stringify(args.id)}. ${known()}`);
+    }
+    if (!words) return problem('Give the text to remember.');
+    if (name === 'update_memory') {
+      const changed = memory.update(String(args.id), { text: words, ...(kind && { kind }) });
+      return changed ? { content: `Updated memory ${changed.id}.` } : problem(`No memory has the id ${JSON.stringify(args.id)}. ${known()}`);
+    }
+    if (memory.list().length >= 300) return problem('Your memory is full. Forget or merge entries that no longer matter first.');
+    const saved = memory.add(kind ?? 'about', words);
+    return { content: `Remembered, with id ${saved.id}.` };
+  }
+
+  if (name === 'search_past_conversations') {
+    const wanted = String(args.words ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (wanted.length === 0) return problem('Give one to three words to look for.');
+    const found = (await history(undefined, 1000))
+      .filter((exchange) => wanted.every((word) => `${exchange.heard}\n${exchange.said}`.toLowerCase().includes(word)))
+      .slice(0, 8);
+    if (found.length === 0) return { content: 'Nothing in past conversations contains all of those words. Try fewer or different ones.' };
+    const clip = (words: string) => (words.length > 700 ? `${words.slice(0, 700)}…` : words);
+    return { content: found.map((exchange) => `[${new Date(exchange.at).toLocaleString('en-GB')}]\nUser: ${clip(exchange.heard)}\nYou: ${clip(exchange.said)}`).join('\n\n') };
   }
 
   if (name === 'get_weather' || name === 'set_weather_location') {

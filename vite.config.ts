@@ -12,7 +12,9 @@ const shared = globalThis as { stopCompanionTelegram?: () => void };
  */
 async function middleware(): Promise<Connect.NextHandleFunction> {
   const { handleApi } = await import('./server/api.ts');
-  return (req, res, next) => void (handleApi(req, res) || next());
+  const { guard } = await import('./server/auth.ts');
+  /* The guard comes first, so the page's own files are behind the sign-in as well. */
+  return (req, res, next) => void (guard(req, res) || handleApi(req, res) || next());
 }
 
 const api: Plugin = {
@@ -30,7 +32,7 @@ const api: Plugin = {
 
 export default defineConfig(({ mode }) => {
   /* Server-side secrets from .env; nothing here reaches the browser bundle. */
-  const secrets = loadEnv(mode, process.cwd(), ['ANTHROPIC_', 'TELEGRAM_', 'WHISPER_', 'SUPABASE_', 'VITE_SUPABASE_', 'EXPENSE_', 'CALENDAR_', 'TIMEZONE', 'WEATHER_', 'ELEVENLABS_', 'LOCAL_VOICE', 'PIPER_', 'VOICE_']);
+  const secrets = loadEnv(mode, process.cwd(), ['ANTHROPIC_', 'TELEGRAM_', 'WHISPER_', 'SUPABASE_', 'VITE_SUPABASE_', 'EXPENSE_', 'CALENDAR_', 'TIMEZONE', 'WEATHER_', 'ELEVENLABS_', 'LOCAL_VOICE', 'PIPER_', 'VOICE_', 'ACCESS_']);
   for (const [name, value] of Object.entries(secrets)) process.env[name] ??= value;
 
   return {
