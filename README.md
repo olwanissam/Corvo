@@ -44,6 +44,8 @@ The assistant speaks with the first of these that is available:
    ```
 
    `PIPER_VOICE` picks another downloaded voice, for example `en_GB-alan-medium`.
+
+`VOICE_SPEED` sets how fast it talks with any of the three: `1` is normal, `1.1` a little faster.
 3. The browser's own voice.
 
 ### Calendar and weather

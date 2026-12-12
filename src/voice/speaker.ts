@@ -15,7 +15,7 @@ const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
 const STORAGE_KEY = 'companion.voice';
 const START_TIMEOUT_MS = 5000;
 /** Reading pace for a line with no audio to time it by. */
-const readingSeconds = (text: string) => Math.max(1, text.length * 0.062);
+const readingSeconds = (text: string) => Math.max(1, (text.length * 0.062) / speed);
 const NATURAL = /natural|neural|premium|enhanced|google/i;
 /* Names of men's voices across Edge, Chrome, macOS and Windows; and women's, to avoid. */
 const MALE = /\b(male|guy|andrew|brian|christopher|eric|roger|steffan|davis|tony|jason|ryan|thomas|william|liam|connor|daniel|george|david|mark|james|alex|fred|aaron|arthur|oliver|hamed|shakir|naayf|maged|tarik)\b/i;
@@ -23,9 +23,14 @@ const FEMALE = /\b(female|aria|jenny|michelle|ana|emma|ava|sonia|libby|zira|sama
 
 let enabled = localStorage.getItem(STORAGE_KEY) !== 'off';
 let hosted = false;
+/** The pace set on the server (VOICE_SPEED), applied to the browser's own voice too. */
+let speed = 1;
 void fetch('/api/voice')
   .then((response) => response.json())
-  .then((answer: { hosted?: boolean }) => (hosted = answer.hosted === true))
+  .then((answer: { hosted?: boolean; speed?: number }) => {
+    hosted = answer.hosted === true;
+    if (typeof answer.speed === 'number') speed = answer.speed;
+  })
   .catch(() => {});
 
 interface Line {
@@ -79,7 +84,7 @@ function synthesise(text: string, isCurrent: () => boolean, onStart: () => void)
     if (voice) utterance.voice = voice;
     /* A voice we can't tell is a man's is lowered a little. */
     if (!voice || !MALE.test(voice.name)) utterance.pitch = 0.8;
-    utterance.rate = 1.03;
+    utterance.rate = 1.03 * speed;
     /* A synthesiser that never starts must not leave the character waiting forever. */
     const watchdog = setTimeout(() => {
       if (isCurrent()) synth.cancel();

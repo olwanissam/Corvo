@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { KINDS, isClock, type Kind } from '../src/core/items.ts';
 import { calendarConnected, upcoming } from './calendar.ts';
 import { weatherFor } from './weather.ts';
-import { handleSpeak, hostedVoice } from './speech.ts';
+import { handleSpeak, hostedVoice, voiceSpeed } from './speech.ts';
 import { handleChat } from './chat.ts';
 import { fail, readJson, send } from './http.ts';
 import { store, type ItemPatch } from './store.ts';
@@ -76,7 +76,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     return send(res, 200, {});
   }
 
-  if (pathname === '/api/voice' && req.method === 'GET') return send(res, 200, { hosted: hostedVoice() });
+  if (pathname === '/api/voice' && req.method === 'GET') return send(res, 200, { hosted: hostedVoice(), speed: voiceSpeed() });
   if (pathname === '/api/speak' && req.method === 'POST') return handleSpeak(req, res, await readJson(req));
 
   if (pathname === '/api/weather' && req.method === 'GET') {

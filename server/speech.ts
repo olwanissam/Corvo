@@ -24,6 +24,12 @@ const PIPER = `http://127.0.0.1:${PIPER_PORT}`;
 const ELEVEN_VOICE = 'nPczCjzI2devNBz1zQrb';
 const MAX_CHARS = 1200;
 
+/** VOICE_SPEED: 1 is the voice's normal pace, 1.1 a little faster, 0.9 a little slower. Kept between 0.7 and 1.5. */
+export function voiceSpeed() {
+  const speed = Number(process.env.VOICE_SPEED);
+  return Number.isFinite(speed) && speed > 0 ? Math.min(1.5, Math.max(0.7, speed)) : 1;
+}
+
 const key = () => process.env.ELEVENLABS_API_KEY?.trim();
 const englishVoice = () => process.env.PIPER_VOICE?.trim() || 'en_US-joe-medium';
 const arabicVoice = () => process.env.PIPER_VOICE_AR?.trim() || 'ar_JO-kareem-medium';
@@ -67,7 +73,8 @@ async function piper(text: string, signal: AbortSignal): Promise<Response | null
       const answer = await fetch(`${PIPER}/synthesize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, voice: arabic ? arabicVoice() : englishVoice() }),
+        /* Piper stretches each sound by length_scale, so a faster pace is a smaller number. */
+        body: JSON.stringify({ text, voice: arabic ? arabicVoice() : englishVoice(), length_scale: 1 / voiceSpeed() }),
         signal,
       });
       return answer.ok ? answer : null;
@@ -84,7 +91,10 @@ async function elevenLabs(text: string, signal: AbortSignal): Promise<Response |
   const answer = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}/stream?output_format=mp3_44100_128`, {
     method: 'POST',
     headers: { 'xi-api-key': key()!, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, model_id: process.env.ELEVENLABS_MODEL?.trim() || 'eleven_flash_v2_5' }),
+    body: JSON.stringify({ text, model_id: process.env.ELEVENLABS_MODEL?.trim() || 'eleven_flash_v2_5',
+      /* ElevenLabs accepts speeds from 0.7 to 1.2. */
+      voice_settings: { speed: Math.min(1.2, voiceSpeed()) },
+    }),
     signal,
   });
   if (answer.ok) return answer;
