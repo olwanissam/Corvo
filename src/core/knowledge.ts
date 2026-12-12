@@ -1,0 +1,150 @@
+import { dayKey, isDone, sortItems, type Change, type Item, type Kind } from './items';
+
+/**
+ * The browser's view of what the assistant keeps track of. The server owns
+ * the data; this mirrors it, applies the user's own edits immediately, and
+ * refreshes whenever the server reports a change from anywhere else.
+ */
+
+export { clockKey, dayKey, isDone, isLater, repeatLabel } from './items';
+export type { Item, Kind } from './items';
+
+/** Items saved by the earlier, browser-only version; moved to the server once. */
+const LEGACY_KEY = 'companion.knowledge';
+
+let items: Item[] = [];
+const listeners = new Set<() => void>();
+const changeListeners = new Set<(change: Change) => void>();
+
+function commit(next: Item[]) {
+  items = next;
+  listeners.forEach((listener) => listener());
+}
+
+async function request(path: string, method = 'GET', body?: unknown) {
+  const response = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`${method} ${path} failed with ${response.status}`);
+  return response.json();
+}
+
+async function refresh() {
+  try {
+    commit((await request('/api/items')) as Item[]);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+/** Show an edit at once, send it, and fall back to the server's version if it didn't take. */
+function edit(next: Item[], path: string, method: string, body?: unknown) {
+  commit(next);
+  request(path, method, body).catch(refresh);
+}
+
+async function moveLegacyItems() {
+  const stored = localStorage.getItem(LEGACY_KEY);
+  if (!stored) return;
+  try {
+    for (const { kind, text, time, important } of JSON.parse(stored) as Item[]) {
+      await request('/api/items', 'POST', { kind, text, time, important });
+    }
+    localStorage.removeItem(LEGACY_KEY);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+/* The server may sit in another time zone; tell it the user's, so "today" means the same on both sides. */
+const zoned = request('/api/zone', 'POST', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone }).catch(console.error);
+
+const ready = zoned.then(refresh).then(moveLegacyItems).then(refresh);
+
+/** The server's live channel; other mirrors of server data listen on it too. */
+export const serverEvents = new EventSource('/api/events');
+const events = serverEvents;
+events.onmessage = (event) => {
+  const change = JSON.parse(event.data as string) as Change;
+  void refresh().then(() => changeListeners.forEach((listener) => listener(change)));
+};
+/* After a dropped connection the browser reconnects by itself; catch up on what was missed. */
+events.onopen = () => void refresh();
+
+/** Items of one kind in the order they should be dealt with. */
+export const listOf = (kind: Kind, from: Item[] = items) => sortItems(kind, from);
+
+export const knowledge = {
+  /** Resolves once the items have been loaded for the first time. */
+  ready,
+
+  getItems: () => items,
+
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+
+  /** Called after any change the server reports, including ones made by the assistant. */
+  onChange(listener: (change: Change) => void) {
+    changeListeners.add(listener);
+    return () => {
+      changeListeners.delete(listener);
+    };
+  },
+
+  add(kind: Kind, text: string, time?: string, daily = false) {
+    request('/api/items', 'POST', { kind, text, time: time || undefined, repeat: daily ? 'daily' : undefined }).catch(console.error);
+  },
+
+  /** Switch a task or reminder between coming back every day and being a one-off. */
+  toggleRepeat(id: string) {
+    const repeats = Boolean(items.find((item) => item.id === id)?.repeat);
+    edit(
+      items.map((item) =>
+        item.id === id ? { ...item, repeat: repeats ? undefined : ('daily' as const), weekday: undefined, date: repeats ? item.date : undefined } : item,
+      ),
+      `/api/items/${id}`,
+      'PATCH',
+      { repeat: repeats ? null : 'daily' },
+    );
+  },
+
+  remove(id: string) {
+    edit(items.filter((item) => item.id !== id), `/api/items/${id}`, 'DELETE');
+  },
+
+  toggleDone(id: string) {
+    const doneOn = items.some((item) => item.id === id && isDone(item)) ? null : dayKey();
+    edit(
+      items.map((item) => (item.id === id ? { ...item, doneOn: doneOn ?? undefined } : item)),
+      `/api/items/${id}`,
+      'PATCH',
+      { doneOn },
+    );
+  },
+
+  toggleImportant(id: string) {
+    const important = !items.find((item) => item.id === id)?.important;
+    edit(
+      items.map((item) => (item.id === id ? { ...item, important } : item)),
+      `/api/items/${id}`,
+      'PATCH',
+      { important },
+    );
+  },
+
+  markAnnounced(id: string) {
+    const announcedOn = dayKey();
+    edit(
+      items.map((item) => (item.id === id ? { ...item, announcedOn } : item)),
+      `/api/items/${id}`,
+      'PATCH',
+      { announcedOn },
+    );
+  },
+};

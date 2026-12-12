@@ -1,0 +1,34 @@
+import { useEffect } from 'react';
+import { Character } from './character/Character';
+import { assistant } from './core/assistant';
+import { startModules } from './core/modules';
+import { attention } from './modules/attention';
+import { presence } from './modules/presence';
+import { reminders } from './modules/reminders';
+import { today } from './modules/today';
+import { Board } from './ui/Board';
+import { Composer } from './ui/Composer';
+import { Findings } from './ui/Findings';
+import { History } from './ui/History';
+import { SpeechBubble } from './ui/SpeechBubble';
+import { speaker } from './voice/speaker';
+
+assistant.setVoice(speaker);
+
+/* New capabilities (email, diet, fitness) are added here. */
+const MODULES = [today, reminders, attention, presence];
+
+export function App() {
+  useEffect(() => startModules(MODULES), []);
+
+  return (
+    <main className="stage">
+      <Character />
+      <Board />
+      <Findings />
+      <SpeechBubble />
+      <Composer />
+      <History />
+    </main>
+  );
+}

@@ -1,0 +1,207 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { describeItems, describeTopics, type Finding, type Mode, type Origin, type ReplyEvent } from '../src/core/items.ts';
+import { describeCalendar } from './calendar.ts';
+import { describeWeather } from './weather.ts';
+import { SYSTEM_PROMPT } from './persona.ts';
+import { store } from './store.ts';
+import { TOOLS, runTool } from './tools.ts';
+import { topics } from './topics.ts';
+import { record, type Exchange } from './transcript.ts';
+
+/**
+ * The assistant's thinking: one running conversation with the model, which
+ * can read and change the tracked items through tools. Every channel that
+ * talks to the assistant goes through `think`.
+ */
+
+const MODEL = 'claude-opus-5-5';
+const MAX_STEPS = 8;
+/** Past this many messages the conversation starts over; what matters lives in the store. */
+const MAX_MESSAGES = 120;
+
+type Message = Anthropic.Beta.Messages.BetaMessageParam;
+
+let client: Anthropic | undefined;
+/** Kept whole, thinking and tool blocks included, because the model expects its own turns back unedited. */
+const conversation: Message[] = [];
+let running: { abort: AbortController; checkpoint: number; finished: Promise<void> } | null = null;
+
+export interface ThinkOptions {
+  /** The words came from a recording that was transcribed, so they may be misheard. */
+  voice?: boolean;
+  /** Wait for a turn in progress to finish instead of cancelling it. */
+  wait?: boolean;
+  /** Defaults to 'assist'. */
+  mode?: Mode;
+  /** Told about web searches as they start and as their results come back. */
+  onEvent?: (event: Exclude<ReplyEvent, { type: 'text' }>) => void;
+}
+
+const stamp = () =>
+  new Date().toLocaleString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+/**
+ * Answer one thing the user said. `onText` receives the reply as it is
+ * written. A newer call cancels one still in progress, unless it asks to
+ * wait. Throws on failure, leaving the conversation as it was before the call.
+ */
+export async function think(
+  input: string,
+  origin: Origin,
+  onText: (delta: string) => void,
+  options: ThinkOptions = {},
+) {
+  await Promise.all([store.ready, topics.ready]);
+  while (options.wait && running) await running.finished;
+  if (running) {
+    running.abort.abort();
+    conversation.length = running.checkpoint;
+  }
+  if (conversation.length > MAX_MESSAGES) conversation.length = 0;
+  let finish = () => {};
+  const finished = new Promise<void>((resolve) => (finish = resolve));
+  const turn = (running = { abort: new AbortController(), checkpoint: conversation.length, finished });
+  const { signal } = turn.abort;
+
+  const exchange: Exchange = {
+    at: new Date().toISOString(),
+    channel: origin === 'telegram' ? 'telegram' : 'chat',
+    heard: input,
+    ...(options.voice && { voice: true }),
+    said: '',
+    did: [],
+  };
+  /* Every page found during this turn, for a topic saved from it. */
+  const pages: Finding[] = [];
+  const say = (delta: string) => {
+    exchange.said += delta;
+    onText(delta);
+  };
+
+  const [calendarNow, weatherNow] = await Promise.all([describeCalendar(), describeWeather()]);
+  const discussing = options.mode === 'discuss';
+  const source =
+    (origin !== 'telegram' ? '' : options.voice ? ', Telegram voice note' : ', Telegram message') +
+    (discussing ? ', discussion mode' : '');
+  conversation.push({
+    role: 'user',
+    content: [
+      { type: 'text', text: `<current_state>\n${describeItems(store.list())}\n\n${calendarNow}\n\n${weatherNow}\n\n${describeTopics(topics.list())}\n</current_state>` },
+      { type: 'text', text: `[${stamp()}${source}] ${input}` },
+    ],
+  });
+
+  try {
+    client ??= new Anthropic();
+    let wrote = false;
+
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const stream = client.beta.messages.stream(
+        {
+          model: MODEL,
+          max_tokens: 16000,
+          /* Everyday replies are short and spoken, so favour a quick answer; a discussion earns more thought. */
+          output_config: { effort: discussing ? 'medium' : 'low' },
+          /* If a safety classifier declines a request, let the API retry it on another model. */
+          betas: ['server-side-fallback-2026-07-01'],
+          fallbacks: 'default',
+          cache_control: { type: 'ephemeral' },
+          system: SYSTEM_PROMPT,
+          tools: TOOLS,
+          messages: conversation,
+        },
+        { signal },
+      );
+      let first = true;
+      stream.on('text', (delta) => {
+        /* Text written after a tool call continues the same spoken reply. */
+        if (first && wrote) say(' ');
+        first = false;
+        wrote = true;
+        say(delta);
+      });
+
+      /* Web searches happen inside the request; report each one as it starts and as it returns. */
+      const queries = new Map<string, string>();
+      stream.on('streamEvent', (event, snapshot) => {
+        if (event.type !== 'content_block_start') return;
+        const block = event.content_block;
+        if (block.type === 'server_tool_use' && block.name === 'web_search') options.onEvent?.({ type: 'searching' });
+        if (block.type !== 'web_search_tool_result') return;
+        for (const earlier of snapshot.content) {
+          if (earlier.type === 'server_tool_use') queries.set(earlier.id, String((earlier.input as { query?: unknown }).query ?? ''));
+        }
+        const results: Finding[] = Array.isArray(block.content)
+          ? block.content.map((result) => ({ title: result.title, url: result.url }))
+          : [];
+        const query = queries.get(block.tool_use_id) ?? '';
+        exchange.did.push({ tool: 'web_search', input: { query }, result: results.map((result) => result.url).join('\n') || 'no results' });
+        for (const result of results) if (!pages.some((page) => page.url === result.url)) pages.push(result);
+        options.onEvent?.({ type: 'found', query, results });
+      });
+
+      const message = await stream.finalMessage();
+      conversation.push({ role: 'assistant', content: message.content });
+      /* A long search can pause the turn; asking again with the same conversation resumes it. */
+      if (message.stop_reason === 'pause_turn') continue;
+
+      if (message.stop_reason === 'refusal') {
+        if (!wrote) say("That's not something I can help with.");
+        break;
+      }
+      const calls = message.content.filter((block) => block.type === 'tool_use');
+      if (message.stop_reason !== 'tool_use' || calls.length === 0) {
+        if (!wrote) say("I don't have anything to say to that.");
+        break;
+      }
+
+      conversation.push({
+        role: 'user',
+        content: await Promise.all(
+          calls.map(async (call) => {
+            const outcome = await runTool(call.name, call.input, origin, pages);
+            exchange.did.push({ tool: call.name, input: call.input, result: outcome.content, ...(outcome.is_error && { failed: true }) });
+            return { type: 'tool_result' as const, tool_use_id: call.id, ...outcome };
+          }),
+        ),
+      });
+    }
+  } catch (error) {
+    /* Forget the failed turn so the next one starts from a consistent conversation. */
+    if (running === turn) conversation.length = turn.checkpoint;
+    exchange.problem = signal.aborted ? 'interrupted' : error instanceof Error ? error.message : String(error);
+    throw error;
+  } finally {
+    if (running === turn) running = null;
+    finish();
+    record(exchange);
+  }
+}
+
+/** Turn any failure into a status code and a sentence the character can say out loud. */
+export function explain(error: unknown): [number, string] {
+  if (error instanceof Anthropic.AuthenticationError) {
+    return [503, "My brain's API key was rejected. Check the key and restart me."];
+  }
+  if (error instanceof Anthropic.PermissionDeniedError) {
+    return [503, "My API key isn't allowed to use the model I think with."];
+  }
+  if (error instanceof Anthropic.RateLimitError) {
+    return [429, "I'm being rate limited. Give me a moment and try again."];
+  }
+  if (error instanceof Anthropic.APIConnectionError) {
+    return [502, "I can't reach my brain right now. Check the internet connection."];
+  }
+  if (error instanceof Anthropic.APIError) {
+    return [502, 'My brain returned an error. Try again in a moment.'];
+  }
+  /* The SDK throws a plain error when it finds no credentials at all. */
+  return [503, "My brain isn't connected yet. I need an Anthropic API key before I can think."];
+}

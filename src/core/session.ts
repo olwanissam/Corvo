@@ -1,0 +1,99 @@
+import { assistant } from './assistant';
+import type { Finding, Mode } from './items';
+
+/**
+ * How the user is talking to the assistant right now, and what it last found
+ * on the web for them.
+ */
+
+export type { Finding, Mode } from './items';
+
+export interface Search {
+  /** What was searched for; empty while the first search is still running. */
+  query: string;
+  results: Finding[];
+  /** A search is in progress. */
+  busy: boolean;
+}
+
+export interface SessionState {
+  mode: Mode;
+  /** The web results on screen, or null when the panel is closed. */
+  search: Search | null;
+  /** The chat history screen is open. */
+  history: boolean;
+}
+
+const MODE_KEY = 'companion.mode';
+
+let state: SessionState = {
+  mode: localStorage.getItem(MODE_KEY) === 'discuss' ? 'discuss' : 'assist',
+  search: null,
+  history: false,
+};
+const listeners = new Set<() => void>();
+
+function set(patch: Partial<SessionState>) {
+  state = { ...state, ...patch };
+  listeners.forEach((listener) => listener());
+}
+
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+let glance: ReturnType<typeof setTimeout> | undefined;
+
+/** Turn the character's eyes to the results panel for a moment. */
+async function lookAtResults() {
+  await nextFrame();
+  await nextFrame();
+  const panel = document.querySelector<HTMLElement>('[data-panel="findings"]');
+  if (!panel) return;
+  const box = panel.getBoundingClientRect();
+  assistant.lookAt({ x: box.left + box.width / 2, y: box.top + Math.min(box.height, 240) / 2 });
+  clearTimeout(glance);
+  glance = setTimeout(() => assistant.lookAt(null), 3500);
+}
+
+export const session = {
+  getState: () => state,
+
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+
+  setMode(mode: Mode) {
+    localStorage.setItem(MODE_KEY, mode);
+    set({ mode });
+  },
+
+  /** A web search has started. */
+  searching() {
+    set({ search: { query: state.search?.query ?? '', results: state.search?.results ?? [], busy: true } });
+  },
+
+  /** A web search came back. Results of several searches in one answer are shown together. */
+  found(query: string, results: Finding[], fresh: boolean) {
+    const earlier = fresh ? [] : state.search?.results ?? [];
+    const seen = new Set(earlier.map((result) => result.url));
+    set({ search: { query, busy: false, results: [...earlier, ...results.filter((result) => !seen.has(result.url))] } });
+    void lookAtResults();
+  },
+
+  /** The answer is over; a search still marked as running never came back. */
+  settle() {
+    if (!state.search?.busy) return;
+    set({ search: state.search.results.length > 0 ? { ...state.search, busy: false } : null });
+  },
+
+  showHistory(open: boolean) {
+    set({ history: open });
+  },
+
+  closeSearch() {
+    clearTimeout(glance);
+    set({ search: null });
+    assistant.lookAt(null);
+  },
+};

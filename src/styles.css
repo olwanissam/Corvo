@@ -1,0 +1,1075 @@
+:root {
+  --ink: #0f1b2e;
+  --paper: #f1f6fb;
+  --night: #060b16;
+  --accent: #74ecff;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--paper);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--night);
+  -webkit-font-smoothing: antialiased;
+}
+
+.stage {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 90% 80% at 50% 62%, #1b3358 0%, #0e1a30 52%, var(--night) 100%);
+}
+
+/* The character stands on the bottom edge and fills the screen. */
+.character {
+  position: absolute;
+  inset: auto 0 0 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  user-select: none;
+  touch-action: none;
+}
+
+.character .head {
+  cursor: pointer;
+}
+
+/* What the assistant says, as subtitles along the bottom, just above the message box. */
+.bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 4.4rem);
+  z-index: 2;
+  width: max-content;
+  max-width: min(54rem, calc(100vw - 2rem));
+  padding: 0.25rem 0.9rem;
+  border-radius: 0.45rem;
+  background: rgb(4 8 16 / 0.72);
+  color: #fff;
+  font-size: clamp(1.1rem, 0.95rem + 0.8vw, 1.65rem);
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.bubble[data-open='true'] {
+  opacity: 1;
+}
+
+/* Between the columns of cards, the subtitles keep to the middle. */
+.stage:has(.board) .bubble {
+  max-width: min(54rem, calc(100vw - 46rem));
+}
+
+@media (max-aspect-ratio: 3/2) {
+  .character {
+    height: 82%;
+  }
+
+  /* Above the row of buttons, which sits over the message box here. */
+  .bubble,
+  .stage:has(.board) .bubble {
+    bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 7.9rem);
+    max-width: calc(100vw - 2rem);
+  }
+}
+
+.composer {
+  position: absolute;
+  left: 50%;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.4rem;
+  width: min(36rem, calc(100vw - 2rem));
+  padding: 0.4rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(10 19 34 / 0.65);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 40px rgb(2 6 16 / 0.5);
+}
+
+.composer:focus-within {
+  border-color: rgb(255 255 255 / 0.4);
+}
+
+.composer input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0.9rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+
+.composer input::placeholder {
+  color: rgb(241 246 251 / 0.55);
+}
+
+.composer button {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #06202a;
+  cursor: pointer;
+  transition:
+    opacity 0.2s ease,
+    transform 0.15s ease;
+}
+
+.composer button.quiet,
+.composer button.mic {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--paper);
+}
+
+.composer button.quiet[aria-pressed='false'] {
+  color: rgb(241 246 251 / 0.45);
+}
+
+.composer button.mic[data-live='true'] {
+  background: #ff5d6c;
+  color: #fff;
+  animation: live 1.4s ease-in-out infinite;
+}
+
+@keyframes live {
+  50% {
+    box-shadow: 0 0 0 0.5rem rgb(255 93 108 / 0.25);
+  }
+}
+
+.composer button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.composer button:not(:disabled):active {
+  transform: scale(0.92);
+}
+
+.composer button:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .composer button {
+    transition: none;
+  }
+
+  .composer button.mic[data-live='true'] {
+    animation: none;
+  }
+}
+
+/* The cards showing what the assistant knows. */
+.toggles {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  left: 1.25rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.toggles button {
+  padding: 0.55rem 1.1rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(10 19 34 / 0.65);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggles button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.toggles button:focus-visible,
+.findings button:focus-visible,
+.findings a:focus-visible,
+.card button:focus-visible,
+.card input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Web results and saved topics. They sit where the left-hand cards do. */
+.side {
+  position: absolute;
+  top: 4.75rem;
+  left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: min(23rem, calc(50vw - 36dvh - 2.5rem));
+  max-height: calc(100dvh - 6.5rem);
+  padding: 0.25rem;
+  margin: -0.25rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.findings {
+  flex: none;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 1.1rem;
+  background: rgb(10 19 34 / 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 40px rgb(2 6 16 / 0.45);
+  animation: card-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.toggles button span {
+  display: inline-block;
+  min-width: 1.35rem;
+  margin-left: 0.45rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #06121f;
+  font-size: 0.78rem;
+  line-height: 1.35rem;
+  text-align: center;
+}
+
+.findings details {
+  margin-top: 0.5rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0.8rem;
+}
+
+.findings details[open] {
+  border-color: rgb(116 236 255 / 0.4);
+}
+
+.findings summary {
+  display: block;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.8rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.findings summary::-webkit-details-marker {
+  display: none;
+}
+
+.findings summary:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+
+.findings summary:focus-visible,
+.findings .actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.findings summary strong {
+  display: block;
+  font-size: 0.97rem;
+  line-height: 1.3;
+}
+
+.findings summary span {
+  font-size: 0.8rem;
+  color: var(--accent);
+  opacity: 0.85;
+}
+
+.findings details[data-done='true'] summary {
+  opacity: 0.55;
+}
+
+.findings details[data-done='true'] summary span {
+  color: inherit;
+}
+
+.findings .note {
+  margin: 0.2rem 0.7rem 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+
+.findings details ol {
+  margin: 0.4rem 0.2rem 0;
+}
+
+.findings .actions {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem 0.7rem;
+}
+
+.findings .actions button {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.findings .actions button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.findings h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.findings[aria-busy='true'] h2 span {
+  animation: searching 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes searching {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.findings h2 button {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.findings h2 button:hover {
+  opacity: 1;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.findings .query {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+  opacity: 0.65;
+}
+
+.findings ol {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.findings a {
+  display: block;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.7rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.findings a:hover {
+  background: rgb(255 255 255 / 0.07);
+}
+
+.findings a strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.findings a span {
+  font-size: 0.8rem;
+  color: var(--accent);
+  opacity: 0.85;
+}
+
+.board-col {
+  position: absolute;
+  top: 4.75rem;
+  left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: min(21rem, calc(50vw - 36dvh - 2.5rem));
+  max-height: calc(100dvh - 6.5rem);
+  padding: 0.25rem;
+  margin: -0.25rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.board-col + .board-col {
+  left: auto;
+  right: 1.25rem;
+}
+
+
+.card {
+  flex: none;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 1.1rem;
+  background: rgb(10 19 34 / 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 40px rgb(2 6 16 / 0.45);
+  animation: card-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.card[data-active='true'] {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px rgb(116 236 255 / 0.22),
+    0 12px 40px rgb(2 6 16 / 0.45);
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+}
+
+.card h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(241 246 251 / 0.7);
+}
+
+.card h2 span {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.card[data-kind='calendar'] h2 {
+  color: #b9a7ff;
+}
+
+.card h3 {
+  margin: 0.7rem 0 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.card[data-kind='medication'] h2 {
+  color: #8ff0b6;
+}
+
+.card[data-kind='task'] h2 {
+  color: #ffd27a;
+}
+
+.card[data-kind='reminder'] h2 {
+  color: #ffa5b4;
+}
+
+.card h2 span {
+  color: rgb(241 246 251 / 0.6);
+}
+
+.date-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.date-card strong,
+.date-card span {
+  display: block;
+}
+
+.date-card strong {
+  font-size: 1.35rem;
+}
+
+.date-card span {
+  color: rgb(241 246 251 / 0.7);
+}
+
+.date-card time {
+  font-size: 1.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.card ul {
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.card li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0;
+}
+
+.card li label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.card li input {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.card li[data-done='true'] label span {
+  color: rgb(241 246 251 / 0.45);
+  text-decoration: line-through;
+}
+
+.card li time {
+  font-variant-numeric: tabular-nums;
+  color: rgb(241 246 251 / 0.7);
+}
+
+.card li button {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: rgb(241 246 251 / 0.4);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.card li button:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--paper);
+}
+
+.card button.repeat[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.card li button.star[aria-pressed='true'] {
+  color: #ffd27a;
+}
+
+.card .empty {
+  margin: 0 0 0.6rem;
+  color: rgb(241 246 251 / 0.5);
+}
+
+.card form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.card form input {
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.card form input:not([type='time']) {
+  flex: 1 1 100%;
+}
+
+.card form input[type='time'] {
+  flex: 1;
+}
+
+.card[data-kind='task'] form input {
+  flex: 1 1 0;
+}
+
+.card form input::placeholder {
+  color: rgb(241 246 251 / 0.45);
+}
+
+.card form button {
+  flex: none;
+  width: 2.1rem;
+  min-height: 2.1rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--accent);
+  color: #06202a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.card form button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Narrow screens: the cards become one row across the space above the character. */
+@media (max-aspect-ratio: 3/2) {
+  .toggles {
+    top: auto;
+    bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 4.25rem);
+    left: 1rem;
+  }
+
+  .side {
+    top: calc(15dvh + 2.25rem);
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+    max-height: 32dvh;
+  }
+
+  .board {
+    position: absolute;
+    top: calc(15dvh + 2.25rem);
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.25rem 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .board-col {
+    display: contents;
+  }
+
+  .card {
+    flex: 0 0 min(17rem, 80vw);
+    max-height: 32dvh;
+    overflow-y: auto;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .findings,
+  .findings[aria-busy='true'] h2 span,
+  .card {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* The chat history screen: every conversation, grouped into sessions. */
+.history {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgb(4 9 18 / 0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: history-in 0.2s ease both;
+}
+
+@keyframes history-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.history-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(46rem, 100%);
+  height: min(52rem, 100%);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 1.25rem;
+  background: rgb(10 19 34 / 0.94);
+  box-shadow: 0 24px 80px rgb(2 6 16 / 0.6);
+  outline: none;
+  overflow: hidden;
+}
+
+.history header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 0.9rem 1.25rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.history header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.history header input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+}
+
+.history header input::placeholder {
+  color: inherit;
+  opacity: 0.5;
+}
+
+.history header button {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.history header button:hover {
+  opacity: 1;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.history header input:focus-visible,
+.history button:focus-visible,
+.history summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.history-body {
+  flex: 1;
+  padding: 0.5rem 1.25rem 1.25rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.history .hint {
+  margin: 2rem 0;
+  text-align: center;
+  opacity: 0.65;
+}
+
+.history h3 {
+  margin: 1.1rem 0 0.5rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.history details {
+  margin-bottom: 0.5rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0.9rem;
+}
+
+.history details[open] {
+  border-color: rgb(116 236 255 / 0.35);
+}
+
+.history summary {
+  display: block;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.9rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.history summary::-webkit-details-marker {
+  display: none;
+}
+
+.history summary:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
+.history summary strong {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.history summary span {
+  font-size: 0.82rem;
+  opacity: 0.65;
+}
+
+.history ol,
+.history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history ol {
+  display: grid;
+  gap: 1rem;
+  padding: 0.4rem 0.9rem 1rem;
+}
+
+.history ol > li {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.history p {
+  margin: 0;
+  max-width: 85%;
+  padding: 0.6rem 0.85rem;
+  border-radius: 1rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.history p small {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.75rem;
+  opacity: 0.65;
+}
+
+.history .you {
+  justify-self: end;
+  border-bottom-right-radius: 0.3rem;
+  background: rgb(116 236 255 / 0.14);
+}
+
+.history .them {
+  justify-self: start;
+  border-bottom-left-radius: 0.3rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.history .deeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.history .deeds li {
+  padding: 0.2rem 0.65rem;
+  border: 1px solid rgb(116 236 255 / 0.3);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+
+.history .trouble {
+  padding: 0;
+  font-size: 0.82rem;
+  color: #ffb4a8;
+}
+
+.history .older {
+  display: block;
+  margin: 1rem auto 0;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-aspect-ratio: 3/2) {
+  .history {
+    padding: 0;
+  }
+
+  .history-panel {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history {
+    animation: none;
+  }
+}
+
+.history .deeds li[data-failed='true'] {
+  border-color: rgb(255 255 255 / 0.2);
+  color: inherit;
+  opacity: 0.6;
+}
+
+/* The "repeat every day" switch in a card's add form looks off until pressed. */
+.card form button.repeat {
+  background: rgb(255 255 255 / 0.08);
+  color: rgb(241 246 251 / 0.55);
+  font-weight: 400;
+}
+
+.card form button.repeat[aria-pressed='true'] {
+  background: rgb(116 236 255 / 0.2);
+  color: var(--accent);
+}
+
+/* Weather, as a second line of the date card. */
+.date-card .weather {
+  display: flex;
+  flex-basis: 100%;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+  font-size: 0.9rem;
+}
+
+.date-card .weather strong {
+  font-size: 1.15rem;
+}
+
+.date-card .weather span {
+  display: inline;
+}
+
+.date-card .weather span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/*
+ * Wide screens: a column of cards never scrolls as a whole, which used to
+ * slide the top card under the speech bubble. Each card keeps its heading
+ * and its add form in view and scrolls its own list when space runs out.
+ */
+@media not (max-aspect-ratio: 3/2) {
+  .board-col .card[data-kind] {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 8.5rem;
+  }
+
+  .board-col .card[data-kind] > * {
+    flex: none;
+  }
+
+  .board-col .card[data-kind] > ul {
+    flex: 0 1 auto;
+    min-height: 4.2rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+/* Switches for which cards show, beside the main buttons while the cards are up. */
+.toggles {
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: calc(100vw - 2.5rem);
+}
+
+.toggles .switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-left: 0.5rem;
+}
+
+.toggles .switches button {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  opacity: 0.55;
+}
+
+.toggles .switches button[aria-pressed='true'] {
+  opacity: 1;
+}
