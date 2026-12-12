@@ -2,6 +2,12 @@
 
 A personal assistant that lives on a full screen as an animated character. You talk to it by voice or text, on the screen or through Telegram, and it keeps track of your day.
 
+- [What it does](#what-it-does)
+- [Architecture](#architecture)
+- [How it came to be](#how-it-came-to-be)
+- [Setup](#setup)
+- [Keeping it on, and private](#keeping-it-on-and-private)
+
 ## What it does
 
 - **Conversation** with Claude, spoken aloud with subtitles timed to the voice.
@@ -13,13 +19,173 @@ A personal assistant that lives on a full screen as an animated character. You t
 - **Long-term memory**: lasting facts about you (goals, commitments, routines, people, preferences) that it saves as you talk, reviews every night, and shows on a Memory screen where you can delete anything.
 - **History**: every conversation, grouped into sessions and searchable.
 
-## Requirements
+## Architecture
+
+Corvo is one Node process and one browser page. The server owns everything worth keeping and does all the thinking. The page gives it a face and a voice. Telegram is a second way in to the same server.
+
+```mermaid
+flowchart LR
+  subgraph Browser["Browser page (src/)"]
+    Face["Character, cards, subtitles"]
+    Ears["Microphone and speaker"]
+  end
+
+  Telegram["Telegram chat"]
+
+  subgraph Server["Node server (server/)"]
+    Api["Sign-in and /api routes"]
+    Mind["mind.ts: conversation and tool loop"]
+    Tools["tools.ts: 18 tools"]
+    Lists["Items, topics, memory, transcript"]
+    Review["reflect.ts: nightly review"]
+    Speech["speech.ts: voice"]
+  end
+
+  Claude[("Claude API")]
+  Supabase[("Supabase")]
+  Local[("data/ folder")]
+  Feeds["Calendar feed, Open-Meteo"]
+  Voices["ElevenLabs or local Piper"]
+
+  Face -->|"POST /api/chat"| Api
+  Api -->|"reply stream, change events"| Face
+  Ears -->|"POST /api/speak"| Api
+  Telegram <-->|"long polling"| Mind
+  Api --> Mind
+  Mind <--> Claude
+  Mind --> Tools
+  Tools --> Lists
+  Tools --> Feeds
+  Lists <--> Supabase
+  Lists <--> Local
+  Review --> Claude
+  Review --> Lists
+  Api --> Speech
+  Speech --> Voices
+```
+
+### The stack
+
+| Layer | Choice |
+| --- | --- |
+| Page | React 19, TypeScript, Vite. No state library, router or CSS framework: small hand-written stores read with `useSyncExternalStore`, and one stylesheet. |
+| Server | Node 22 and its built-in HTTP server, no framework. The TypeScript runs as it is (Node strips the types), so server code has no build step. |
+| Model | Claude (`claude-opus-5-5`) through the Anthropic SDK, with streaming, tool use, web search and structured output. |
+| Storage | JSON files in `data/`, mirrored to Supabase (Postgres with row-level security) when it is configured. |
+| Voice | ElevenLabs, or Piper running locally, or the browser's own voice. Whisper, run locally, for Telegram voice notes. |
+
+In development the server code is mounted inside Vite's dev server as a plugin, so `npm run dev` is the whole app. In production `server/index.ts` serves the built page and the same API.
+
+### The server
+
+| Part | Files | What it does |
+| --- | --- | --- |
+| Entry | `index.ts`, `api.ts`, `http.ts`, `auth.ts` | The HTTP server, every `/api` route, and the sign-in that sits in front of all of it. |
+| Thinking | `mind.ts`, `persona.ts`, `tools.ts`, `chat.ts` | The conversation with Claude, the fixed instructions, the tools it can call, and the endpoint that streams its reply. |
+| Memory | `memory.ts`, `reflect.ts`, `transcript.ts` | Long-term facts, the nightly review that tends them, and the permanent record of everything said. |
+| Storage | `synced.ts`, `cloud.ts`, `store.ts`, `topics.ts` | Lists kept locally and in Supabase, and the two lists built on that: tracked items and saved topics. |
+| Channels | `telegram.ts`, `transcribe.ts` | The Telegram bot and voice-note transcription. |
+| World | `calendar.ts`, `weather.ts`, `zone.ts` | Calendar feeds, weather, and the user's time zone. |
+| Money | `ledger.ts`, `tracker.ts` | Reading and writing the expense tracker's database, using that app's own parsing code. |
+| Voice | `speech.ts` | Turns a sentence into audio with ElevenLabs or Piper. |
+
+### The mind
+
+Every channel calls one function, `think` in `mind.ts`. It keeps a single running conversation with Claude and runs the tool loop by hand: the model replies, the server runs whatever tools it asked for, the results go back, and this repeats for up to eight rounds while the text streams out as it is written. Everyday replies ask for low effort so they come quickly; discussion mode asks for medium.
+
+The instructions in `persona.ts` never change. Everything that does change (tracked items, the calendar, the weather, saved topics, the long-term memory) is attached to the user's turn. That keeps the instructions cached, and it is also required: see [Choices worth knowing](#choices-worth-knowing).
+
+The tools cover tracked items, memory, past conversations, weather, the calendar, saved topics and money, plus Anthropic's web search, which runs on their side.
+
+### How a message travels
+
+1. You type, or speak and the browser's speech recognition turns it into text. A Telegram voice note is transcribed on the server by Whisper instead.
+2. The page sends it to `POST /api/chat`, which calls `think`.
+3. The current state is attached and Claude is called. If it uses a tool that changes something, the server announces the change on `GET /api/events` (server-sent events), the cards update, and the character glances at the card that changed.
+4. The reply streams back as one JSON object per line: text, and notices that a web search has started or returned.
+5. The page cuts the text into sentences and asks `POST /api/speak` for the audio of each. The speaker reports the moment each sentence starts playing and how long it lasts, and the subtitles show that sentence a phrase at a time across that span.
+6. The exchange is appended to the transcript.
+
+### Storage
+
+Storage is local first. Each list (items, topics, memories) lives in memory, in a JSON file under `data/`, and in a Supabase table when Supabase is configured. The cloud copy is then the one that counts. Changes are sent up in the background; if that fails, a marker file is left so the local copy is pushed up later instead of being overwritten.
+
+The server signs in to Supabase as the user, so row-level security applies to everything it reads and writes. The transcript is an append-only file, one exchange per line, with a matching table. With no Supabase at all, everything still works from the `data/` folder.
+
+### Memory
+
+There are three layers:
+
+- **The conversation** itself, held in the server process, up to 120 messages.
+- **Long-term memory**: short sentences grouped by kind (goals, projects, commitments, routines, people, preferences, a daily journal). Claude writes them with the `remember`, `update_memory` and `forget` tools. The whole list is handed to it at the start of a conversation and again whenever it has changed.
+- **The transcript**: everything ever said, which Claude can search with a tool. The last eight exchanges are also shown to a conversation that starts fresh, so a restart does not lose the thread.
+
+Every night after 03:00 local time, `reflect.ts` reads the conversations since its last review and asks Claude for a list of additions, updates and removals, returned as structured output and applied to the memory. There are no embeddings and no vector database: the list is small enough to hand over whole.
+
+### The page
+
+| Folder | What is there |
+| --- | --- |
+| `src/core/` | `assistant.ts` holds the character's observable state: mood, reaction, subtitle, where it is looking. Everything drives the character through it and the character only reads from it. The rest are browser mirrors of server data, the board of cards, and `brain.ts`, which talks to `/api/chat`. |
+| `src/character/` | The character, an SVG drawn in code. One animation loop eases between expressions defined as plain numbers, blinks, breathes, follows the pointer and looks at cards. |
+| `src/modules/` | Capabilities as small modules with a start and a stop: the morning briefing, due reminders, glancing at changes, and dozing off when nobody is around. New ones are added to a list in `App.tsx`. |
+| `src/ui/` | The cards, the message box, web results, the history and memory screens, and the subtitles. |
+| `src/voice/` | Speech recognition, and the speaker that queues sentences, plays their audio and keeps time for the subtitles. |
+
+### Outside services
+
+| Service | Used for | Needed |
+| --- | --- | --- |
+| Anthropic API | All of the thinking, web search, the nightly review | Yes |
+| Supabase | Cloud copy of everything, and the expense tracker's data | No |
+| Telegram Bot API | A second channel, by long polling | No |
+| ElevenLabs | A lifelike voice | No |
+| Open-Meteo | Weather and place lookup, no key | No |
+| A calendar's private iCal address | Read-only calendar | No |
+| Whisper and Piper | Transcription and voice, both on your machine | No |
+
+### Choices worth knowing
+
+- **One long-running process, not serverless.** The server holds open connections, polls Telegram, runs a nightly job, starts a local voice process and writes files. It needs a machine that stays on.
+- **The instructions never change during a conversation.** Claude's thinking blocks are only valid under the system prompt they were written with, so changing the prompt partway through makes the next request fail. Anything that changes travels in the user's turns instead, and is only added to.
+- **Server TypeScript runs unbuilt.** Node only strips types, so the server avoids syntax that needs compiling, such as enums and parameter properties, and imports files with their `.ts` extension.
+- **Settings are read when server code loads.** Under Vite the `.env` values are only in place once the config has run, so the server modules are imported inside the plugin instead of at the top of `vite.config.ts`.
+- **Only three tools use strict schemas.** A request may only contain so many nullable parameters across its strict tools, and the full set went over that limit. The three item tools are strict; the rest are plain schemas whose input the server checks itself.
+- **The voice is the clock.** Subtitles are timed by the speaker, not by the text arriving, so they stay with the audio whichever voice is in use. A muted voice still paces them at reading speed.
+- **The server follows the user's time zone.** It may run on a machine set to UTC, so the page reports the browser's zone and the server adopts it. "Today" then means the same on both sides.
+- **The expense tracker's code is loaded, not copied.** `tracker.ts` imports that app's statement parsers and balance logic from its folder, so both apps always agree.
+- **Secrets stay on the server.** Keys and calendar addresses are read from `.env` by the server only and never reach the page.
+
+## How it came to be
+
+Corvo was built in conversation with [Claude Code](https://claude.com/claude-code), one request at a time, over a single long day. Nothing was designed up front beyond the first message. Each step below started as a plain-language request, and most were checked in a real browser or against the live services before the next one began.
+
+1. **A face first.** The opening request was for a character that fills the screen and looks at you, built so that intelligence, a database and trackers could be added later. So the first version was only the character, plus the idea of capabilities as modules that plug into it.
+2. **A mind and a voice.** Claude was connected for conversation, with the browser's speech recognition and speech synthesis for talking. The character was briefly a robot, then changed back to a person.
+3. **Showing what it knows.** A board of cards for medication, tasks and reminders, a spoken morning briefing, and the character turning its eyes to each card as it talks about it.
+4. **More ways in.** Items moved from the browser to the server and Claude got tools to change them, so that speaking, typing and a Telegram bot could all feed the same lists. Telegram voice notes are transcribed locally. Recording every exchange was asked for here too, which is why the transcript is complete from the start.
+5. **The cloud.** Storage moved to Supabase, sharing a project with an existing expense-tracker app, while staying usable from local files alone.
+6. **Money.** Corvo learned to read that expense tracker, record spending said out loud, and import bank statements sent to the bot. Categorising transactions with a model was added to the expense tracker first, as a Supabase Edge Function, and then used from here.
+7. **Thinking together.** A discussion mode with web search and a panel of results. When a search turned up links worth reading later, saved topics were added so that they wait as panels and Corvo knows they are waiting.
+8. **Looking back.** The history screen, built on the transcript that had been collecting since step 4.
+9. **The calendar.** Read-only, through a calendar's private iCal address instead of a full sign-in. Testing it showed that the server's clock was on UTC and the user's was not, which is where time-zone handling came from.
+10. **Repeats and weather.** Daily and weekly repeating tasks, then weather for wherever you say you are.
+11. **Becoming Corvo.** The assistant was renamed, redrawn as a man and given a man's voice.
+12. **Finding a voice.** The browser's voice was not human enough. ElevenLabs was wired in as an option, then a free local voice was asked for. Kokoro came first but took about 6.5 seconds to produce 4 seconds of speech on a two-core server, so Piper replaced it.
+13. **Subtitles.** The speech bubble became subtitles along the bottom. They first scrolled the text as it was written, which did not match the voice, so they were rebuilt to follow the audio a phrase at a time. A setting for speaking speed followed.
+14. **Memory.** Asked how it could remember things, Corvo itself described a first version: a small set of core facts given to every conversation, tools to save notes and read them back, and a nightly reflection, with no vector database. That is what was built. The first test failed whenever a memory was saved mid-conversation, which is how the rule about never changing the instructions was learned.
+15. **Suggesting its own features.** Corvo now notes abilities it lacks that would be worth building, and lists them on the Memory screen.
+16. **Always on, and private.** A password sign-in in front of everything and a service file to keep it running, after working out why a serverless host would not fit.
+
+Still on the list from the first message: email, a diet tracker and a fitness tracker.
+
+## Setup
+
+Requirements:
 
 - Node.js 22.18 or newer
 - An Anthropic API key
 - Optional: a Supabase project (cloud storage and finances), a Telegram bot token, the `whisper` command line tool, Python 3 for the local voice
-
-## Setup
 
 ```sh
 npm install
@@ -45,16 +211,16 @@ The assistant speaks with the first of these that is available:
    ```
 
    `PIPER_VOICE` picks another downloaded voice, for example `en_GB-alan-medium`.
+3. The browser's own voice.
 
 `VOICE_SPEED` sets how fast it talks with any of the three: `1` is normal, `1.1` a little faster.
-3. The browser's own voice.
 
 ### Calendar and weather
 
 - `CALENDAR_ICS_URLS` takes the private iCal address of one or more calendars (read-only).
 - Weather comes from Open-Meteo and needs no key. `WEATHER_HOME` sets the default place.
 
-## Running without the dev server
+### Running without the dev server
 
 ```sh
 npm run build
@@ -63,14 +229,6 @@ npm start
 
 ## Keeping it on, and private
 
-The app needs a machine that stays on, such as a small server: it holds open connections, runs a nightly review and a local voice, and keeps files, so serverless hosts like Vercel do not fit. `deploy/corvo.service` is a systemd unit that starts it at boot and restarts it if it stops; the steps are at the top of that file.
+The app needs a machine that stays on, such as a small server. `deploy/corvo.service` is a systemd unit that starts it at boot and restarts it if it stops; the steps are at the top of that file.
 
 Set `ACCESS_PASSWORD` before reaching it from another device. Every page and API call then needs a signed-in browser. Without a password, only a browser on the same machine is let in. Put it behind HTTPS (a reverse proxy, or `tailscale serve`) so the password and the microphone work safely.
-
-## Layout
-
-| Path | What is there |
-| --- | --- |
-| `src/` | The browser app: character, cards, subtitles, voice |
-| `server/` | The API, the Claude tool loop, Telegram, calendar, weather, speech, storage |
-| `supabase/migrations/` | Database tables |

@@ -8,8 +8,9 @@ import { check, cloud, cloudConfigured } from './cloud.ts';
  * A permanent record of everything said to the assistant and everything it
  * answered. It is always appended to a local file, one JSON object per line,
  * oldest first, and also stored in the companion_exchanges table when the
- * cloud is configured. Nothing reads it yet; it exists so the history is
- * complete from the first conversation on.
+ * cloud is configured. The history screen, the recap a fresh conversation
+ * starts with, the search over past conversations and the nightly review
+ * all read from it.
  */
 
 const TABLE = 'companion_exchanges';
