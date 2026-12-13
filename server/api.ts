@@ -6,7 +6,7 @@ import { JobSearchError, jobSearch, searchJobs, startJobSearch } from './jobsear
 import { calendarConnected, upcoming } from './calendar.ts';
 import { weatherFor } from './weather.ts';
 import { handleSpeak, hostedVoice, voiceSpeed } from './speech.ts';
-import { handleChat } from './chat.ts';
+import { handleChat, handleFile } from './chat.ts';
 import { fail, readJson, send } from './http.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
@@ -26,10 +26,12 @@ startJobSearch();
  * the caller can go on to serve the page.
  *
  *   POST   /api/chat        talk to the assistant
+ *   POST   /api/file        the same, with a file attached (a form: file, text, mode)
  *   GET    /api/items       everything it keeps track of
  *   POST   /api/items       add an item from a card
  *   PATCH  /api/items/:id   change one
  *   DELETE /api/items/:id   remove one
+ *   POST   /api/items/restore  put back one that was just removed
  *   GET    /api/topics      things saved to dig into later
  *   POST   /api/topics      save one: { title, note, results }
  *   PATCH  /api/topics/:id  { done } marks it read or unread
@@ -69,6 +71,7 @@ export function handleApi(req: IncomingMessage, res: ServerResponse): boolean {
 
 async function route(req: IncomingMessage, res: ServerResponse, pathname: string) {
   if (pathname === '/api/chat') return handleChat(req, res);
+  if (pathname === '/api/file') return handleFile(req, res);
   if (pathname === '/api/events' && req.method === 'GET') return events(req, res);
 
   if (pathname === '/api/items') {
@@ -92,6 +95,34 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       );
       return send(res, 201, item);
     }
+  }
+
+  if (pathname === '/api/items/restore' && req.method === 'POST') {
+    const body = (await readJson(req)) as Record<string, unknown>;
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    if (!KINDS.includes(body.kind as Kind) || !text || typeof body.id !== 'string' || !/^[0-9a-f]{4,16}$/.test(body.id)) return fail(res, 400, 'That is not an item I removed.');
+    const kind = body.kind as Kind;
+    const repeat = body.repeat === 'daily' || body.repeat === 'weekly' ? body.repeat : undefined;
+    await store.ready;
+    return send(
+      res,
+      200,
+      store.restore(
+        {
+          id: body.id,
+          kind,
+          text,
+          ...(isClock(body.time) && { time: body.time }),
+          ...(isDay(body.date) && { date: body.date }),
+          ...(repeat && { repeat }),
+          ...(repeat === 'weekly' && Number.isInteger(body.weekday) && { weekday: Math.min(6, Math.max(0, body.weekday as number)) }),
+          ...(body.important === true && { important: true }),
+          ...(isDay(body.doneOn) && { doneOn: body.doneOn }),
+          ...(isDay(body.announcedOn) && { announcedOn: body.announcedOn }),
+        },
+        'screen',
+      ),
+    );
   }
 
   if (pathname === '/api/zone' && req.method === 'POST') {

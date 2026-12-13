@@ -13,6 +13,11 @@ export type { Item, Kind } from './items';
 const LEGACY_KEY = 'companion.knowledge';
 
 let items: Item[] = [];
+/** The item removed a moment ago, while it can still be put back. */
+let removed: Item | null = null;
+let forgetRemoved: ReturnType<typeof setTimeout> | undefined;
+/** How long a removal can be undone for. */
+const UNDO_MS = 8000;
 const listeners = new Set<() => void>();
 const changeListeners = new Set<(change: Change) => void>();
 
@@ -115,7 +120,25 @@ export const knowledge = {
   },
 
   remove(id: string) {
+    removed = items.find((item) => item.id === id) ?? null;
+    clearTimeout(forgetRemoved);
+    forgetRemoved = setTimeout(() => {
+      removed = null;
+      listeners.forEach((listener) => listener());
+    }, UNDO_MS);
     edit(items.filter((item) => item.id !== id), `/api/items/${id}`, 'DELETE');
+  },
+
+  /** The item removed a moment ago, or null once the chance to put it back has passed. */
+  getRemoved: () => removed,
+
+  /** Put back the item that was just removed, exactly as it was. */
+  undoRemove() {
+    const item = removed;
+    if (!item) return;
+    clearTimeout(forgetRemoved);
+    removed = null;
+    edit([...items, item], '/api/items/restore', 'POST', item);
   },
 
   toggleDone(id: string) {

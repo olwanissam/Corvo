@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ask } from '../core/brain';
 import { jobs } from '../core/jobs';
 import { ASSISTANT_NAME } from '../config';
+import { copyText } from '../core/clipboard';
 import { APPLICATION_STATUSES, isFind, type Application, type ApplicationStatus, type Resume } from '../core/items';
 import { session } from '../core/session';
 
@@ -68,10 +69,10 @@ export function Applications() {
     await fetch(`/api/applications/${application.id}`, { method: 'DELETE' });
     void load();
   };
+  /* `copied` is the id of the application whose note was just copied, or that id after a `!` when the browser would not copy it. */
   const copy = async (application: Application) => {
-    await navigator.clipboard.writeText(application.note);
-    setCopied(application.id);
-    setTimeout(() => setCopied(''), 1500);
+    setCopied((await copyText(application.note)) ? application.id : `!${application.id}`);
+    setTimeout(() => setCopied(''), 2000);
   };
   const savePlan = async () => {
     if (!plan) return;
@@ -120,7 +121,7 @@ export function Applications() {
                 <span>
                   {resume
                     ? `On file${resume.name ? `, from ${resume.name}` : ''}: ${resume.text.split(/\s+/).length} words, last changed ${day(resume.updatedAt)}.`
-                    : `Not on file yet. Send it to ${ASSISTANT_NAME} on Telegram as a PDF or Word file, or paste it here.`}{' '}
+                    : `Not on file yet. Attach it to a message to ${ASSISTANT_NAME} as a PDF or Word file, here or on Telegram, or paste it.`}{' '}
                   {notice}
                 </span>
                 <button onClick={() => (setNotice(''), setDraft(resume?.text ?? ''))}>{resume ? 'View or edit' : 'Paste it'}</button>
@@ -278,7 +279,7 @@ export function Applications() {
                       <div className="job-row">
                         <b>Note to send with it</b>
                         <span className="spacer" />
-                        <button onClick={() => void copy(application)}>{copied === application.id ? 'Copied' : 'Copy'}</button>
+                        <button onClick={() => void copy(application)}>{copied === application.id ? 'Copied' : copied === `!${application.id}` ? "Couldn't copy" : 'Copy'}</button>
                       </div>
                       <div className="words">{application.note}</div>
                     </div>

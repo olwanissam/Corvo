@@ -12,7 +12,7 @@ import { memory } from './memory.ts';
 import { history } from './transcript.ts';
 import { SYSTEM_PROMPT } from './persona.ts';
 import { store } from './store.ts';
-import { TOOLS, runTool } from './tools.ts';
+import { TOOLS, runTool, workingOn } from './tools.ts';
 import { topics } from './topics.ts';
 import { record, type Exchange } from './transcript.ts';
 
@@ -257,6 +257,9 @@ export async function think(
       }
 
       if (calls.some((call) => ['remember', 'update_memory', 'forget'].includes(call.name))) ownMemory = true;
+      /* Tell the screen what is taking the time, when something will. */
+      const slow = calls.map((call) => workingOn(call.name, call.input)).find(Boolean);
+      if (slow) options.onEvent?.({ type: 'working', what: slow });
       conversation.push({
         role: 'user',
         content: await Promise.all(

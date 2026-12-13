@@ -35,6 +35,8 @@ export interface SessionState {
   news: boolean;
   /** How many release notes have been added since the user last opened them. */
   unseen: number;
+  /** The screen showing what the model has cost is open. */
+  usage: boolean;
 }
 
 const MODE_KEY = 'companion.mode';
@@ -59,6 +61,7 @@ let state: SessionState = {
   ideas: false,
   news: false,
   unseen: unseenReleases(),
+  usage: false,
 };
 const listeners = new Set<() => void>();
 
@@ -140,6 +143,10 @@ export const session = {
 
   showNews(open: boolean) {
     set({ news: open });
+  },
+
+  showUsage(open: boolean) {
+    set({ usage: open });
   },
 
   /** The user has the release notes in front of them. */

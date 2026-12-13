@@ -10,13 +10,14 @@ A personal assistant that lives on a full screen as an animated character. You t
 
 ## What it does
 
-- **Conversation** with Claude, spoken aloud with subtitles timed to the voice. What you said and the whole reply stay on screen afterwards.
-- **Today board**: date and weather, calendar, medication, tasks and reminders, each of which can be switched on or off. Tasks and reminders can repeat daily or weekly.
+- **Conversation** with Claude, spoken aloud with subtitles timed to the voice. What you said and the whole reply stay on screen afterwards, and slow work such as writing a résumé says what it is doing meanwhile.
+- **Today board**: date and weather, calendar, medication, tasks and reminders, each of which can be switched on or off. Tasks and reminders can repeat daily or weekly, and removing one can be undone for a few seconds.
 - **Morning briefing** and spoken reminders when something comes due or a calendar event is about to start.
 - **Discussion mode** for thinking things through, with web search and a list of saved topics to dig into later.
-- **Finances**: reads an expense-tracker database, records spending you mention, and imports bank statements sent over Telegram.
-- **Telegram**: text, voice notes (transcribed locally with Whisper) and files. A bank statement is imported; any other PDF, Word or text file is read and answered like a message.
-- **Usage log**: what every request to the model cost, by day and purpose.
+- **Finances**: reads an expense-tracker database, records spending you mention, and imports bank statements sent as a file.
+- **Files**: attach one to a message on the screen (the paperclip, a drop anywhere on the page, or a paste) or send it on Telegram. A bank statement is imported; any other PDF, Word or text file is read and answered like a message.
+- **Telegram**: text, voice notes (transcribed locally with Whisper) and files.
+- **Usage**: what every request to the model cost, by day and purpose, on a screen of its own and from `npm run usage`.
 - **Job applications**: keeps your résumé on file. Paste a job posting, or send it as a file, and it writes a résumé tailored to that job (delivered as a Word file) and a short note to send with it, logs the application, and sets a reminder to follow up once you say you have sent it. A Jobs screen lists every application with its status, résumé and note.
 - **A job search every morning**: say what you are looking for and each morning it searches the web, reads the postings, weighs them against your résumé and sends the best few on Telegram with why each fits and what is missing. "Prepare the second one" has the résumé tailored and the note written. Off until you set it up.
 - **Long-term memory**: lasting facts about you (goals, commitments, routines, people, preferences) that it saves as you talk, reviews every night, and shows on a Memory screen where you can delete anything.
@@ -90,14 +91,14 @@ In development the server code is mounted inside Vite's dev server as a plugin, 
 | Part | Files | What it does |
 | --- | --- | --- |
 | Entry | `index.ts`, `api.ts`, `http.ts`, `auth.ts` | The HTTP server, every `/api` route, and the sign-in that sits in front of all of it. |
-| Thinking | `mind.ts`, `persona.ts`, `tools.ts`, `chat.ts` | The conversation with Claude, the fixed instructions, the tools it can call, and the endpoint that streams its reply. |
+| Thinking | `mind.ts`, `persona.ts`, `tools.ts`, `chat.ts` | The conversation with Claude, the fixed instructions, the tools it can call, and the endpoints that stream its reply to a message or to a message with a file. |
 | Memory | `memory.ts`, `reflect.ts`, `transcript.ts` | Long-term facts, the nightly review that tends them, and the permanent record of everything said. |
 | Storage | `synced.ts`, `cloud.ts`, `store.ts`, `topics.ts` | Lists kept locally and in Supabase, and the two lists built on that: tracked items and saved topics. |
 | Job hunt | `applications.ts`, `writer.ts`, `docx.ts`, `jobsearch.ts` | The résumé on file, the applications with what was written for each, the writer that tailors a résumé and note in a request of its own, the Word file a résumé is delivered as, and the morning search that finds jobs to apply for. |
 | Cost | `models.ts`, `usage.ts` | Which model does what, and a log of what every request cost. |
 | Channels | `telegram.ts`, `transcribe.ts`, `files.ts` | The Telegram bot, voice-note transcription, and reading the words out of PDF and Word files. |
 | World | `calendar.ts`, `weather.ts`, `zone.ts` | Calendar feeds, weather, and the user's time zone. |
-| Money | `ledger.ts`, `tracker.ts` | Reading and writing the expense tracker's database, using that app's own parsing code. |
+| Money | `ledger.ts`, `tracker.ts`, `statements.ts` | Reading and writing the expense tracker's database, using that app's own parsing code, and putting the result of a statement import into words. |
 | Voice | `speech.ts` | Turns a sentence into audio with ElevenLabs or Piper. |
 
 ### The mind
@@ -111,9 +112,9 @@ The tools cover tracked items, memory, past conversations, weather, the calendar
 ### How a message travels
 
 1. You type, or speak and the browser's speech recognition turns it into text. A Telegram voice note is transcribed on the server by Whisper instead.
-2. The page sends it to `POST /api/chat`, which calls `think`.
+2. The page sends it to `POST /api/chat`, which calls `think`. A message with a file attached goes to `POST /api/file` as a form instead; the server reads the words out of the file and carries on the same way.
 3. The current state is attached and Claude is called. If it uses a tool that changes something, the server announces the change on `GET /api/events` (server-sent events), the cards update, and the character glances at the card that changed.
-4. The reply streams back as one JSON object per line: text, and notices that a web search has started or returned.
+4. The reply streams back as one JSON object per line: text, notices that a web search has started or returned, and a line to show while a slow tool runs.
 5. The page cuts the text into sentences and asks `POST /api/speak` for the audio of each. The speaker reports the moment each sentence starts playing and how long it lasts, and the subtitles show that sentence a phrase at a time across that span.
 6. The exchange is appended to the transcript.
 
@@ -137,15 +138,15 @@ Every night after 03:00 local time, `reflect.ts` reads the conversations since i
 
 | Folder | What is there |
 | --- | --- |
-| `src/core/` | `assistant.ts` holds the character's observable state: mood, reaction, subtitle, the last exchange, where it is looking. Everything drives the character through it and the character only reads from it. The rest are browser mirrors of server data, the board of cards, and `brain.ts`, which talks to `/api/chat`. |
+| `src/core/` | `assistant.ts` holds the character's observable state: mood, reaction, subtitle, the last exchange, where it is looking. Everything drives the character through it and the character only reads from it. The rest are browser mirrors of server data, the board of cards, and `brain.ts`, which talks to `/api/chat` and `/api/file`. |
 | `src/character/` | The character, an SVG drawn in code. One animation loop eases between expressions defined as plain numbers, blinks, breathes, follows the pointer and looks at cards. |
 | `src/modules/` | Capabilities as small modules with a start and a stop: the morning briefing, due reminders, glancing at changes, and dozing off when nobody is around. New ones are added to a list in `App.tsx`. |
-| `src/ui/` | The cards, the message box, web results, the history, memory, job application, ideas and release note screens, and the subtitles. |
+| `src/ui/` | The cards and the toolbar with its menu, the message box, web results, the history, memory, job application, ideas, usage and release note screens, and the subtitles. |
 | `src/voice/` | Speech recognition, and the speaker that queues sentences, plays their audio and keeps time for the subtitles. |
 
 ### What it costs, and what keeps that down
 
-Every request to the model is logged to `data/usage.jsonl` with its token counts and an estimated cost. `npm run usage` prints the last two weeks by day and purpose, and `/api/usage` returns the same as JSON. The design choices below all come from one fact: the model is sent the whole conversation every time, and what it has seen within the last hour is re-read from a cache at a twentieth of the price.
+Every request to the model is logged to `data/usage.jsonl` with its token counts and an estimated cost. `npm run usage` prints the last two weeks by day and purpose, `/api/usage` returns the same as JSON, and the Usage screen in the menu shows the last thirty days. The design choices below all come from one fact: the model is sent the whole conversation every time, and what it has seen within the last hour is re-read from a cache at a twentieth of the price.
 
 - **An hour of cache.** The instructions and tool definitions (about 18,000 tokens, measured) and the conversation are cached for an hour, not the default five minutes, because the gaps between a person's messages are usually longer than five minutes.
 - **A fresh start after an hour.** Once the cache has lapsed, carrying a long conversation forward means paying for all of it again, so the conversation starts over from a recap, the memory and the state.
@@ -218,6 +219,7 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 19. **A job search every morning.** Another of Corvo's own suggestions, built the day he made it: the server searches for jobs each morning, weighs them against the résumé and sends the best few on Telegram. It reuses the job applications from step 17 by logging each find as an application that has not been prepared yet.
 20. **Costing less.** The API credit ran out during testing, which prompted a look at where the tokens went. Eight changes followed, listed under "What it costs, and what keeps that down": a usage log first, then the cache lifetime, shorter conversations, moving résumé writing out of the conversation, a cheaper model for everyday talk, and cheaper scheduled jobs.
 21. **A look at the interface.** Screenshots of every screen at phone width showed the row of buttons wrapping across the character's face, and nothing of the conversation staying on screen. The buttons moved to the top on narrow screens, and the last exchange now stays above the message box.
+22. **The rest of that list.** The toolbar had seven buttons of three different kinds; it became Today, Discuss and a menu for the screens. Files could only arrive through Telegram, so the page gained a paperclip, drag and drop, and `POST /api/file`, which reuses the Telegram file handling. The message box became a text area that grows. A `working` event tells the page what a slow tool is doing. Removing an item can be undone, which needed a way to put an item back under its old id, because reminders to follow up on an application are tied to it by id. Panels became opaque, and the usage log got a screen.
 
 Still on the list from the first message: email, a diet tracker and a fitness tracker.
 
@@ -273,4 +275,4 @@ npm start
 
 The app needs a machine that stays on, such as a small server. `deploy/corvo.service` is a systemd unit that starts it at boot and restarts it if it stops; the steps are at the top of that file.
 
-Set `ACCESS_PASSWORD` before reaching it from another device. Every page and API call then needs a signed-in browser. Without a password, only a browser on the same machine is let in. Put it behind HTTPS (a reverse proxy, or `tailscale serve`) so the password and the microphone work safely.
+Set `ACCESS_PASSWORD` before reaching it from another device. Every page and API call then needs a signed-in browser. Without a password, only a browser on the same machine is let in. Put it behind HTTPS (a reverse proxy, or `tailscale serve`) so the password and the microphone work safely. A request that arrives through either counts as coming from another device, so it needs the password. The development server (`npm run dev`) answers to `localhost` and to Tailscale's `ts.net` names; any other host name goes in `ALLOWED_HOSTS`. The production server (`npm start`) has no such check.

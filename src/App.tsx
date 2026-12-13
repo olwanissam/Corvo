@@ -15,6 +15,7 @@ import { Ideas } from './ui/Ideas';
 import { Memory } from './ui/Memory';
 import { Releases } from './ui/Releases';
 import { SpeechBubble } from './ui/SpeechBubble';
+import { Usage } from './ui/Usage';
 import { speaker } from './voice/speaker';
 
 assistant.setVoice(speaker);
@@ -37,6 +38,7 @@ export function App() {
       <Applications />
       <Ideas />
       <Releases />
+      <Usage />
     </main>
   );
 }

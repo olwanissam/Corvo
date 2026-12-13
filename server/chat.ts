@@ -1,8 +1,50 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ReplyEvent } from '../src/core/items.ts';
+import { FileError, isPdf, lastFile, readWords, type ReadFile } from './files.ts';
+import { BodyTooLarge, fail, readBytes, readJson } from './http.ts';
+import { isStatement } from './ledger.ts';
 import { explain, think } from './mind.ts';
-import { fail, readJson } from './http.ts';
+import { importAndDescribe } from './statements.ts';
+import { record } from './transcript.ts';
+
+/** The largest file taken from the page, the same as Telegram allows. */
+const MAX_FILE_BYTES = 20_000_000;
+
+/** Writes the reply as it comes: one JSON object per line. The headers go out with the first of them. */
+function streamTo(res: ServerResponse) {
+  return (event: ReplyEvent) => {
+    if (res.destroyed) return;
+    if (!res.headersSent) {
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Accel-Buffering': 'no',
+      });
+    }
+    res.write(`${JSON.stringify(event)}\n`);
+  };
+}
+
+/** Think about what was said and stream the answer. Failures before the first byte come back as a JSON `{ error }`. */
+async function answer(res: ServerResponse, text: string, discuss: boolean, file?: ReadFile) {
+  try {
+    const write = streamTo(res);
+    await think(text, 'assistant', (delta) => write({ type: 'text', delta }), {
+      mode: discuss ? 'discuss' : 'assist',
+      file,
+      onEvent: write,
+    });
+    res.end();
+  } catch (error) {
+    /* A newer message, or the user leaving, cancelled this one. */
+    if (error instanceof Anthropic.APIUserAbortError || res.destroyed) return void res.end();
+    if (res.headersSent) return void res.end();
+    const [status, sentence] = explain(error);
+    if (status >= 500) console.error('[chat]', error);
+    fail(res, status, sentence);
+  }
+}
 
 /**
  * POST /api/chat  { text, mode? }  ->  the reply as a stream of ReplyEvent
@@ -23,30 +65,65 @@ export async function handleChat(req: IncomingMessage, res: ServerResponse) {
   } catch {
     return fail(res, 400, "I couldn't read that message.");
   }
+  await answer(res, text, discuss);
+}
 
+/**
+ * POST /api/file  (a form with `file`, and optionally `text` and `mode`)
+ * A file attached to a message on the page, handled as one sent on
+ * Telegram is: a bank statement goes into the expense tracker, anything
+ * else is read and answered like a message. The reply is the same stream
+ * as /api/chat gives.
+ */
+export async function handleFile(req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== 'POST') return fail(res, 405, 'That is not how to send me a file.');
+
+  let name: string;
+  let bytes: Uint8Array;
+  let caption: string;
+  let discuss: boolean;
   try {
-    const write = (event: ReplyEvent) => {
-      if (res.destroyed) return;
-      if (!res.headersSent) {
-        res.writeHead(200, {
-          'Content-Type': 'application/x-ndjson; charset=utf-8',
-          'Cache-Control': 'no-store',
-          'X-Accel-Buffering': 'no',
-        });
-      }
-      res.write(`${JSON.stringify(event)}\n`);
-    };
-    await think(text, 'assistant', (delta) => write({ type: 'text', delta }), {
-      mode: discuss ? 'discuss' : 'assist',
-      onEvent: write,
-    });
-    res.end();
+    const body = await readBytes(req, MAX_FILE_BYTES + 200_000);
+    /* The platform's own form parser, so no dependency is needed for this. */
+    const form = await new Response(new Blob([new Uint8Array(body)]), { headers: { 'Content-Type': req.headers['content-type'] ?? '' } }).formData();
+    const file = form.get('file');
+    if (!(file instanceof File)) throw new Error('No file');
+    if (file.size > MAX_FILE_BYTES) throw new BodyTooLarge();
+    name = file.name.replace(/[\r\n"]/g, ' ').trim().slice(0, 200) || 'file';
+    bytes = new Uint8Array(await file.arrayBuffer());
+    caption = String(form.get('text') ?? '').trim();
+    discuss = form.get('mode') === 'discuss';
   } catch (error) {
-    /* A newer message, or the user leaving, cancelled this one. */
-    if (error instanceof Anthropic.APIUserAbortError || res.destroyed) return void res.end();
-    if (res.headersSent) return void res.end();
-    const [status, sentence] = explain(error);
-    if (status >= 500) console.error('[chat]', error);
-    fail(res, status, sentence);
+    return error instanceof BodyTooLarge
+      ? fail(res, 413, 'That file is too big for me. Twenty megabytes is the most I can take.')
+      : fail(res, 400, "I couldn't read what you sent.");
   }
+
+  const write = streamTo(res);
+  /* A reply that needs no thinking: say it, and keep it in the history. */
+  const say = (reply: string, problem?: string) => {
+    record({ at: new Date().toISOString(), channel: 'chat', heard: `[file: ${name}] ${caption}`.trim(), said: reply, did: [], ...(problem && { problem }) });
+    write({ type: 'text', delta: reply });
+    res.end();
+  };
+
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  if (/\.xlsx?$/i.test(name) || (isPdf(bytes) && (await isStatement(name, buffer)))) {
+    write({ type: 'working', what: 'Importing the statement…' });
+    const { reply, problem } = await importAndDescribe(name, buffer);
+    return say(reply, problem);
+  }
+
+  let read: ReadFile;
+  try {
+    read = await readWords(name, bytes);
+    if (read.text.length < 20) {
+      throw new FileError("I couldn't find any words in that file. If it is a scan or a photo of a page, I can only read files whose text can be selected.");
+    }
+  } catch (error) {
+    if (!(error instanceof FileError)) console.error('[chat] reading a file', error);
+    return say(error instanceof FileError ? error.message : 'Something went wrong while I was reading that file.', error instanceof Error ? error.message : String(error));
+  }
+  lastFile.set(read);
+  await answer(res, `[file: ${name}] ${caption || '(sent with no message)'}`, discuss, read);
 }

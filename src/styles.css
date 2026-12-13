@@ -52,7 +52,7 @@ body {
 .exchange {
   position: absolute;
   left: 50%;
-  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 4.1rem);
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--composer-height, 3.5rem) + 0.6rem);
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -156,6 +156,23 @@ body {
   }
 }
 
+/* What is taking the time, while there is nothing to say yet. */
+.exchange .working {
+  margin: 0;
+  padding: 0.3rem 0.85rem;
+  border-radius: 1.1rem;
+  background: rgb(6 11 22 / 0.8);
+  color: rgb(255 255 255 / 0.9);
+  font-size: 0.92rem;
+  animation: working 1.6s ease-in-out infinite;
+}
+
+@keyframes working {
+  50% {
+    opacity: 0.55;
+  }
+}
+
 .bubble {
   width: max-content;
   max-width: 100%;
@@ -218,11 +235,12 @@ body {
   bottom: max(1.25rem, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   display: flex;
-  gap: 0.4rem;
+  flex-direction: column;
+  gap: 0.35rem;
   width: min(36rem, calc(100vw - 2rem));
   padding: 0.4rem;
   border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
+  border-radius: 1.7rem;
   background: rgb(10 19 34 / 0.65);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -233,21 +251,82 @@ body {
   border-color: rgb(255 255 255 / 0.4);
 }
 
-.composer input {
+/* In discussion mode the box is edged in the accent colour, so the mode is visible where the typing happens. */
+.composer[data-mode='discuss'] {
+  border-color: rgb(116 236 255 / 0.55);
+}
+
+.composer[data-drop='true'] {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px rgb(116 236 255 / 0.25),
+    0 12px 40px rgb(2 6 16 / 0.5);
+}
+
+.composer .row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+/* One line tall until more is typed or pasted; the script sets its height. */
+.composer textarea {
   flex: 1;
-  text-overflow: ellipsis;
   min-width: 0;
-  padding: 0.6rem 0.9rem;
+  max-height: 140px;
+  padding: 0.6rem 0.4rem;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
   font-size: 1rem;
+  line-height: 1.4rem;
   outline: none;
+  resize: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.composer input::placeholder {
+.composer textarea::placeholder {
+  overflow: hidden;
   color: rgb(241 246 251 / 0.55);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The file waiting to go with the message. */
+.composer .attached {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.1rem 0.2rem 0;
+  padding: 0.25rem 0.35rem 0.25rem 0.8rem;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.08);
+  font-size: 0.9rem;
+}
+
+.composer .attached span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer .attached button {
+  width: 1.7rem;
+  height: 1.7rem;
+  background: none;
+  color: rgb(241 246 251 / 0.7);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.composer .attached button:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
 }
 
 .composer button {
@@ -267,6 +346,7 @@ body {
 }
 
 .composer button.quiet,
+.composer button.attach,
 .composer button.mic {
   background: rgb(255 255 255 / 0.08);
   color: var(--paper);
@@ -309,7 +389,8 @@ body {
   }
 
   .exchange .heard,
-  .exchange .said {
+  .exchange .said,
+  .exchange .working {
     animation: none;
   }
 
@@ -393,6 +474,8 @@ body {
   font-size: 0.78rem;
   line-height: 1.35rem;
   text-align: center;
+  /* Taller than the label beside it; this keeps a button with a count the same height as one without. */
+  margin-block: -0.2rem;
 }
 
 .findings details {
@@ -722,21 +805,74 @@ body {
 }
 
 .card li time {
+  display: block;
+  margin-top: 0.05rem;
+  font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
-  color: rgb(241 246 251 / 0.7);
+  color: rgb(241 246 251 / 0.65);
 }
 
 .card li button {
   flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.9rem;
+  height: 1.9rem;
   border: 0;
   border-radius: 50%;
   background: none;
-  color: rgb(241 246 251 / 0.4);
+  color: rgb(241 246 251 / 0.62);
   font: inherit;
   line-height: 1;
   cursor: pointer;
+}
+
+/* Side by side the controls need no gap of their own, which leaves the room to the text. */
+.card li button + button {
+  margin-left: -0.3rem;
+}
+
+/* Under a finger rather than a mouse, the controls need more room. */
+@media (pointer: coarse) {
+  .card li button {
+    width: 2.4rem;
+    height: 2.4rem;
+    font-size: 1.1rem;
+  }
+}
+
+/* For a few seconds after removing something, the way to get it back. */
+.card .undo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.6rem;
+  padding: 0.3rem 0.35rem 0.3rem 0.7rem;
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.07);
+  font-size: 0.88rem;
+}
+
+.card .undo span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card .undo button {
+  flex: none;
+  padding: 0.25rem 0.6rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card .undo button:hover {
+  background: rgb(116 236 255 / 0.12);
 }
 
 .card li button:hover {
@@ -878,7 +1014,7 @@ body {
   height: min(52rem, 100%);
   border: 1px solid rgb(255 255 255 / 0.14);
   border-radius: 1.25rem;
-  background: rgb(10 19 34 / 0.94);
+  background: #0a1322;
   box-shadow: 0 24px 80px rgb(2 6 16 / 0.6);
   outline: none;
   overflow: hidden;
@@ -1178,6 +1314,55 @@ body {
   display: contents;
 }
 
+/* The screens behind one button, so the row holds only what changes the main view. */
+.toggles {
+  z-index: 4;
+}
+
+.more {
+  position: relative;
+  z-index: 5;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 12.5rem;
+  padding: 0.35rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 1rem;
+  background: #0c1728;
+  box-shadow: 0 16px 48px rgb(2 6 16 / 0.6);
+}
+
+.toggles .menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.55rem 0.8rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-weight: 500;
+  text-align: left;
+}
+
+.toggles .menu button:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.toggles .menu button span {
+  margin-left: 0;
+}
+
 @media (max-aspect-ratio: 3/2) {
   /* One column down from the top edge: the buttons, the card switches, the cards. */
   .deck {
@@ -1217,6 +1402,21 @@ body {
 
   .toggles .switches {
     margin-left: 0;
+  }
+
+  /* The menu opens towards the middle of the screen, where there is room for it. */
+  .menu {
+    left: auto;
+    right: 0;
+  }
+
+  .composer button {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+
+  .composer textarea {
+    padding-block: 0.5rem;
   }
 }
 
@@ -1646,4 +1846,108 @@ body {
   border-color: rgb(116 236 255 / 0.3);
   border-left: 3px solid var(--accent);
   background: rgb(116 236 255 / 0.04);
+}
+
+/* What the model has cost. It borrows the history screen's frame. */
+.usage .spacer {
+  flex: 1;
+}
+
+.usage p {
+  max-width: none;
+  padding: 0;
+}
+
+.usage .totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin: 0.9rem 0 0.3rem;
+}
+
+.usage .totals div {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.04);
+}
+
+.usage dt {
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.usage dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.45rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage section {
+  padding: 0.9rem 0 0.7rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.usage h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 0.35rem;
+  color: inherit;
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.usage h3 span {
+  font-variant-numeric: tabular-nums;
+}
+
+.usage table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage th,
+.usage td {
+  padding: 0.3rem 0.45rem;
+  font-weight: 400;
+  text-align: right;
+}
+
+.usage thead th {
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.usage th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.usage th:last-child,
+.usage td:last-child {
+  padding-right: 0;
+}
+
+.usage small {
+  opacity: 0.6;
+}
+
+@media (max-aspect-ratio: 3/2) {
+  /* The token counts give way on a narrow screen; the share from cache and the cost say what matters. */
+  .usage .wide {
+    display: none;
+  }
+
+  .usage dd {
+    font-size: 1.15rem;
+  }
 }

@@ -455,6 +455,17 @@ const chase = (application: Application) =>
     : '';
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+/** A line for the screen while a tool that takes more than a moment runs; null for the quick ones. */
+export function workingOn(name: string, input: unknown): string | null {
+  const args = (input ?? {}) as Record<string, unknown>;
+  if (name === 'prepare_application') return args.request ? 'Rewriting your application…' : 'Writing your résumé and a note to go with it…';
+  if (name === 'categorize_transactions') return 'Sorting your transactions…';
+  if (name === 'get_finances' || name === 'find_transactions') return 'Looking at your finances…';
+  if (name === 'search_past_conversations') return 'Looking through our past conversations…';
+  if (name === 'read_file') return 'Reading further into the file…';
+  return null;
+}
+
 /** Run one tool call. The input comes from the model, so every field is checked before use. */
 export async function runTool(name: string, input: unknown, turn: Turn): Promise<Outcome> {
   const args = (input ?? {}) as Record<string, unknown>;
@@ -607,7 +618,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
 
   if (name === 'get_resume') {
     const kept = resume.get();
-    if (!kept) return problem('No résumé is on file. Ask the user to send it as a PDF or Word file on Telegram, or to paste it, then save it with save_resume.');
+    if (!kept) return problem('No résumé is on file. Ask the user to send it as a PDF or Word file, attached on the screen or on Telegram, or to paste it, then save it with save_resume.');
     return { content: `Last changed ${kept.updatedAt.slice(0, 10)}.\n\n${kept.text}` };
   }
 
@@ -640,7 +651,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
 
   if (name === 'prepare_application') {
     const kept = resume.get();
-    if (!kept) return problem('No résumé is on file, so there is nothing to tailor. Ask the user to send it as a PDF or Word file on Telegram, or to paste it, and save it with save_resume first.');
+    if (!kept) return problem('No résumé is on file, so there is nothing to tailor. Ask the user to send it as a PDF or Word file, attached on the screen or on Telegram, or to paste it, and save it with save_resume first.');
     const before = args.id != null ? applications.get(String(args.id)) : null;
     if (args.id != null && !before) return noSuchApplication(args.id);
     const company = before?.company ?? text(args.company);

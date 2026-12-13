@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { ASSISTANT_NAME } from '../config';
+import { copyText } from '../core/clipboard';
 import { ideas } from '../core/ideas';
 import { session } from '../core/session';
 
@@ -27,10 +28,10 @@ export function Ideas() {
     await ideas.add(text.trim());
     setText('');
   };
+  /* `copied` is the id of the idea just copied, or that id after a `!` when the browser would not copy it. */
   const copy = async (id: string, words: string) => {
-    await navigator.clipboard.writeText(words);
-    setCopied(id);
-    setTimeout(() => setCopied(''), 1500);
+    setCopied((await copyText(words)) ? id : `!${id}`);
+    setTimeout(() => setCopied(''), 2000);
   };
 
   return (
@@ -57,7 +58,7 @@ export function Ideas() {
                 <div>
                   <small>Noted {day(idea.savedAt)}</small>
                   <span className="spacer" />
-                  <button onClick={() => void copy(idea.id, idea.text)}>{copied === idea.id ? 'Copied' : 'Copy'}</button>
+                  <button onClick={() => void copy(idea.id, idea.text)}>{copied === idea.id ? 'Copied' : copied === `!${idea.id}` ? "Couldn't copy" : 'Copy'}</button>
                   <button className="quiet" title="Take it off the list: it is built, or not wanted" onClick={() => ideas.remove(idea.id)}>
                     Remove
                   </button>

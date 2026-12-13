@@ -32,11 +32,19 @@ const api: Plugin = {
 
 export default defineConfig(({ mode }) => {
   /* Server-side secrets from .env; nothing here reaches the browser bundle. */
-  const secrets = loadEnv(mode, process.cwd(), ['ANTHROPIC_', 'TELEGRAM_', 'WHISPER_', 'SUPABASE_', 'VITE_SUPABASE_', 'EXPENSE_', 'CALENDAR_', 'TIMEZONE', 'WEATHER_', 'ELEVENLABS_', 'LOCAL_VOICE', 'PIPER_', 'VOICE_', 'ACCESS_']);
+  const secrets = loadEnv(mode, process.cwd(), ['ANTHROPIC_', 'TELEGRAM_', 'WHISPER_', 'SUPABASE_', 'VITE_SUPABASE_', 'EXPENSE_', 'CALENDAR_', 'TIMEZONE', 'WEATHER_', 'ELEVENLABS_', 'LOCAL_VOICE', 'PIPER_', 'VOICE_', 'ACCESS_', 'MODEL_', 'ALLOWED_HOSTS']);
   for (const [name, value] of Object.entries(secrets)) process.env[name] ??= value;
+
+  /*
+   * Vite refuses requests for a host name it was not told about. Tailscale's names (anything.ts.net) are
+   * let through, so `tailscale serve` works as it is; others, such as a domain behind a reverse proxy,
+   * go in ALLOWED_HOSTS, separated by commas.
+   */
+  const allowedHosts = ['.ts.net', ...(process.env.ALLOWED_HOSTS ?? '').split(',').map((host) => host.trim()).filter(Boolean)];
 
   return {
     plugins: [react(), api],
-    server: { port: 5180 },
+    server: { port: 5180, allowedHosts },
+    preview: { allowedHosts },
   };
 });

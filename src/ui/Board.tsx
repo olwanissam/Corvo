@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { ALL_CARDS, board, type CardId } from '../core/board';
 import { calendar, clockOf, eventsOn } from '../core/calendar';
 import { weather } from '../core/weather';
@@ -27,6 +27,34 @@ export function Board() {
   const foundJobs = useSyncExternalStore(jobs.subscribe, jobs.getState).waiting;
   const waiting = useSyncExternalStore(topics.subscribe, topics.getAll).filter((topic) => !topic.doneOn).length;
   const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id });
+  const [menu, setMenu] = useState(false);
+  const more = useRef<HTMLDivElement>(null);
+
+  /* The menu closes on a click anywhere else, and on Escape. */
+  useEffect(() => {
+    if (!menu) return;
+    const onPointer = (event: PointerEvent) => !more.current?.contains(event.target as Node) && setMenu(false);
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setMenu(false);
+    window.addEventListener('pointerdown', onPointer);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menu]);
+
+  /* The screens behind the menu, each with what is waiting on it. */
+  const jobsBadge = fresh ? 'new' : foundJobs > 0 ? String(foundJobs) : '';
+  const screens: { name: string; hint: string; badge: string; open: () => void }[] = [
+    { name: 'History', hint: 'Everything said, to search or reread', badge: '', open: () => session.showHistory(true) },
+    { name: 'Memory', hint: 'What is remembered about you', badge: '', open: () => session.showMemory(true) },
+    { name: 'Jobs', hint: 'Applications, your résumé and the morning search', badge: jobsBadge, open: () => session.showJobs(true) },
+    { name: 'Ideas', hint: 'Abilities worth building next', badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
+    { name: 'Usage', hint: 'What the model has cost', badge: '', open: () => session.showUsage(true) },
+    { name: "What's new", hint: 'Release notes', badge: unseen > 0 ? String(unseen) : '', open: () => session.showNews(true) },
+  ];
+  /* On the button itself, only what is new since the user last looked. */
+  const attention = (fresh ? 1 : foundJobs) + unseen;
 
   /* Discussing is about the conversation, so the day's cards step aside. */
   const toggleDiscuss = () => {
@@ -51,20 +79,30 @@ export function Board() {
             Discuss
             {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
           </button>
-          <button onClick={() => session.showHistory(true)}>History</button>
-          <button onClick={() => session.showMemory(true)}>Memory</button>
-          <button onClick={() => session.showJobs(true)} title="Job applications, and the résumé and note written for each">
-            Jobs
-            {fresh ? <span aria-label="Something new was written">new</span> : foundJobs > 0 && <span aria-label={`${foundJobs} found for you`}>{foundJobs}</span>}
-          </button>
-          <button onClick={() => session.showIdeas(true)} title="Abilities worth building next">
-            Ideas
-            {waitingIdeas > 0 && <span aria-label={`${waitingIdeas} worth building`}>{waitingIdeas}</span>}
-          </button>
-          <button onClick={() => session.showNews(true)} title="Release notes: what changed with each feature added or bug fixed">
-            What's new
-            {unseen > 0 && <span aria-label={`${unseen} you have not seen`}>{unseen}</span>}
-          </button>
+          <div className="more" ref={more}>
+            <button aria-haspopup="menu" aria-expanded={menu} title="History, memory, jobs, ideas, usage and release notes" onClick={() => setMenu(!menu)}>
+              Menu
+              {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
+            </button>
+            {menu && (
+              <div className="menu" role="menu">
+                {screens.map((screen) => (
+                  <button
+                    key={screen.name}
+                    role="menuitem"
+                    title={screen.hint}
+                    onClick={() => {
+                      setMenu(false);
+                      screen.open();
+                    }}
+                  >
+                    {screen.name}
+                    {screen.badge && <span>{screen.badge}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         {open && (
           <div className="switches" role="group" aria-label="Cards to show">
@@ -187,6 +225,8 @@ function ListCard({ kind, ...props }: { kind: Kind }) {
   const [daily, setDaily] = useState(false);
   const left = items.filter((item) => !isDone(item) && !isLater(item)).length;
 
+  const removed = useSyncExternalStore(knowledge.subscribe, knowledge.getRemoved);
+
   const onAdd = (event: FormEvent) => {
     event.preventDefault();
     if (!text.trim()) return;
@@ -211,9 +251,12 @@ function ListCard({ kind, ...props }: { kind: Kind }) {
             <li key={item.id} data-done={isDone(item)}>
               <label>
                 <input type="checkbox" checked={isDone(item)} onChange={() => knowledge.toggleDone(item.id)} />
-                <span>{item.text}</span>
+                <span>
+                  {item.text}
+                  {/* On a line of its own, so a date never squeezes the text into a column of single words. */}
+                  {(item.time || isLater(item)) && <time>{[isLater(item) && (item.date ? dayLabel(item.date) : WEEKDAYS[item.weekday ?? 0].slice(0, 3)), item.time].filter(Boolean).join(' ')}</time>}
+                </span>
               </label>
-              {(item.time || isLater(item)) && <time>{[isLater(item) && (item.date ? dayLabel(item.date) : WEEKDAYS[item.weekday ?? 0].slice(0, 3)), item.time].filter(Boolean).join(' ')}</time>}
               {kind !== 'medication' && (
                 <button
                   className="repeat"
@@ -242,6 +285,13 @@ function ListCard({ kind, ...props }: { kind: Kind }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {removed?.kind === kind && (
+        <p className="undo" role="status">
+          <span>Removed “{removed.text}”.</span>
+          <button onClick={knowledge.undoRemove}>Undo</button>
+        </p>
       )}
 
       <form onSubmit={onAdd}>

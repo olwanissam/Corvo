@@ -24,6 +24,8 @@ export interface AssistantState {
   caption: string | null;
   /** What the user last said, kept on screen with the answer; null when the assistant spoke unprompted. */
   heard: string | null;
+  /** What is taking the time while there is nothing to say yet, such as writing a résumé; null otherwise. */
+  working: string | null;
   /** The whole of the last thing said, left on screen to reread once the subtitles end; null while speaking, and once cleared. */
   said: string | null;
   /** A point on screen (client pixels) the character is looking at instead of the user. */
@@ -51,7 +53,7 @@ const CAPTION_LINGER_MS = 1400;
 const PHRASE_CHARS = 62;
 const SENTENCE = /^[\s\S]*?[.!?؟。\n]+["')\]]*\s/;
 
-let state: AssistantState = { mood: 'idle', reaction: null, speech: null, caption: null, heard: null, said: null, lookAt: null };
+let state: AssistantState = { mood: 'idle', reaction: null, speech: null, caption: null, heard: null, working: null, said: null, lookAt: null };
 const listeners = new Set<() => void>();
 
 /** Bumped whenever a new utterance starts, so an older one stops. */
@@ -183,7 +185,7 @@ export const assistant = {
         unspoken = unspoken.slice(match[0].length);
       }
       text += chunk;
-      set({ speech: text });
+      set({ speech: text, working: null });
     }
     if (id !== utterance) return false;
 
@@ -191,7 +193,7 @@ export const assistant = {
     await voice?.idle();
     if (id !== utterance) return false;
 
-    set({ mood: 'idle', said: text.trim() || null });
+    set({ mood: 'idle', working: null, said: text.trim() || null });
     lingerTimer = setTimeout(() => id === utterance && set({ speech: null, caption: null }), CAPTION_LINGER_MS);
     return true;
   },
@@ -202,13 +204,18 @@ export const assistant = {
     clearTimeout(lingerTimer);
     clearCaptions();
     voice?.stop();
-    set({ speech: null, caption: null, said: state.speech?.trim() || state.said, lookAt: null, mood: state.mood === 'speaking' ? 'idle' : state.mood });
+    set({ speech: null, caption: null, working: null, said: state.speech?.trim() || state.said, lookAt: null, mood: state.mood === 'speaking' ? 'idle' : state.mood });
   },
 
   /** Note what the user just said; the next thing spoken is the answer to it. */
   hear(words: string) {
     answering = true;
     set({ heard: words, said: null });
+  },
+
+  /** Say on screen what is taking the time; null once it is over. Words arriving clear it too. */
+  work(what: string | null) {
+    if (state.working !== what) set({ working: what });
   },
 
   /** Clear the last exchange off the screen. */

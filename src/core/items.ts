@@ -226,6 +226,8 @@ function describeFinds(finds: Application[]) {
 export type ReplyEvent =
   | { type: 'text'; delta: string }
   | { type: 'searching' }
+  /** Something that takes more than a moment has started; `what` is a line to show meanwhile. */
+  | { type: 'working'; what: string }
   | { type: 'found'; query: string; results: Finding[] }
   | { type: 'application'; id: string; company: string; role: string; resume: boolean; note: boolean };
 

@@ -17,6 +17,23 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'Files on the screen, a tidier toolbar and a Usage screen',
+    changes: [
+      { kind: 'new', text: 'Files can be attached on the screen: the paperclip in the message box, dropping a file anywhere on the page, or pasting one. A bank statement is imported and anything else is read, as on Telegram.' },
+      { kind: 'new', text: 'A Usage screen shows what the model has cost today, over the last week and over the last month, by day and by what it was doing.' },
+      { kind: 'new', text: 'Removing a task, reminder or medication offers an Undo for a few seconds.' },
+      { kind: 'new', text: 'While something slow is under way, such as writing a résumé or reading a file, a line above the message box says what.' },
+      { kind: 'improved', text: 'The toolbar is down to Today, Discuss and a Menu holding History, Memory, Jobs, Ideas, Usage and What\'s new. The Menu button carries the count of anything new.' },
+      { kind: 'improved', text: 'The message box grows to several lines, so a pasted job posting can be looked over before it is sent. Enter sends; Shift and Enter starts a new line.' },
+      { kind: 'improved', text: 'In discussion mode the message box is edged in blue and its prompt changes, so the mode is visible where you type.' },
+      { kind: 'improved', text: 'On the cards the date of a reminder sits under its text instead of squeezing it, and the repeat, star and remove buttons are larger and easier to see.' },
+      { kind: 'fixed', text: 'The cards no longer show faintly through an open History, Memory, Jobs or Ideas screen.' },
+      { kind: 'fixed', text: 'The Copy buttons on the Ideas and Jobs screens did nothing when the page was opened from another device over plain HTTP. They copy there now, and say so if the browser refuses.' },
+      { kind: 'fixed', text: 'The development server now answers when reached through Tailscale (a ts.net name) instead of refusing the host. Other names can be listed in ALLOWED_HOSTS.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'Easier on a phone, and replies that stay',
     changes: [
       { kind: 'new', text: 'What you said and the whole reply now stay above the message box until your next message, so a long answer can be reread without opening History. The × clears them.' },

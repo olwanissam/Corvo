@@ -6,7 +6,8 @@ import type { Finding } from '../src/core/items.ts';
 import { applications } from './applications.ts';
 import { resumeAsWord, resumeFileName } from './docx.ts';
 import { FileError, isPdf, lastFile, readWords, type ReadFile } from './files.ts';
-import { LedgerError, importStatement, isStatement } from './ledger.ts';
+import { isStatement } from './ledger.ts';
+import { importAndDescribe } from './statements.ts';
 import { explain, think } from './mind.ts';
 import { record } from './transcript.ts';
 import { transcribe } from './transcribe.ts';
@@ -237,29 +238,7 @@ export function startTelegram(): () => void {
   /** Import a bank statement into the expense tracker and say what came of it. */
   async function statement(chat: number, name: string, bytes: ArrayBuffer) {
     const done = busy(chat);
-    let reply: string;
-    let problem: string | undefined;
-    try {
-      const result = await importStatement(name, bytes);
-      const rows = (count: number) => `${count} transaction${count === 1 ? '' : 's'}`;
-      reply = [
-        `Imported the ${result.bank} statement for ${result.period} into ${result.account}${result.createdAccount ? ', an account I created for it' : ''}.`,
-        `Added ${rows(result.added)}${result.duplicates ? `, skipped ${result.duplicates} already there` : ''}.`,
-        result.added > 0 && `Categorised ${result.categorized} of them${result.categorized < result.added ? '; the rest I wasn\'t sure about' : ''}.`,
-        result.closingBalance && `Closing balance: ${result.closingBalance}.`,
-        result.possibleTransfers > 0 &&
-          `${result.possibleTransfers} of them look like transfers between your own accounts. Link them on the Import or Transactions page of the expense tracker so they don't count as spending.`,
-        result.warnings.length > 0 && `The statement raised ${result.warnings.length} warning${result.warnings.length === 1 ? '' : 's'}:\n${result.warnings.slice(0, 5).join('\n')}`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-    } catch (error) {
-      if (!(error instanceof LedgerError)) console.error('[telegram] statement', error);
-      problem = error instanceof Error ? error.message : String(error);
-      reply = error instanceof LedgerError ? problem : "Something went wrong while importing that file, and nothing was added.";
-    } finally {
-      done();
-    }
+    const { reply, problem } = await importAndDescribe(name, bytes).finally(done);
     record({ at: new Date().toISOString(), channel: 'telegram', heard: `[file] ${name}`, said: reply, did: [], ...(problem && { problem }) });
     await send(chat, reply);
   }

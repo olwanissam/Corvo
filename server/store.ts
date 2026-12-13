@@ -96,6 +96,14 @@ export const store = {
     return current;
   },
 
+  /** Put back an item that was removed, as it was. Does nothing when it is still there. */
+  restore(item: Item, origin: Origin): Item {
+    const current = items.get().find((other) => other.id === item.id);
+    if (current) return current;
+    save([...store.list(), item], { kind: item.kind, origin });
+    return item;
+  },
+
   onChange(listener: (change: Change) => void) {
     listeners.add(listener);
     return () => {
