@@ -1,5 +1,6 @@
 import { assistant } from './assistant';
 import { board } from './board';
+import { controls } from './control';
 import type { ReplyEvent } from './items';
 import { session } from './session';
 
@@ -28,18 +29,22 @@ const serverBrain: Brain = {
 
     try {
       const { mode } = session.getState();
+      /* What the page can do and how it is set, for the tools that change it. */
+      const page = controls.page();
+      controls.sent();
       let response: Response;
       if (file) {
         const form = new FormData();
         form.set('file', file);
         form.set('text', input);
         form.set('mode', mode);
+        if (page) form.set('page', JSON.stringify(page));
         response = await fetch('/api/file', { method: 'POST', body: form, signal: controller.signal });
       } else {
         response = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: input, mode, ...(spokenOver && { spokenOver }) }),
+          body: JSON.stringify({ text: input, mode, ...(spokenOver && { spokenOver }), ...(page && { page }) }),
           signal: controller.signal,
         });
       }
@@ -48,7 +53,7 @@ const serverBrain: Brain = {
         throw new BrainError(problem?.error ?? "I can't reach my brain right now.");
       }
 
-      /* One JSON event per line: words to speak, and news of web searches. */
+      /* One JSON event per line: words to speak, news of web searches, and changes to make on the page. */
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let pending = '';
       let searched = false;
@@ -63,6 +68,7 @@ const serverBrain: Brain = {
           if (event.type === 'text') yield event.delta;
           else if (event.type === 'application') session.wrote(event.id);
           else if (event.type === 'working') assistant.work(event.what);
+          else if (event.type === 'control') controls.apply(event);
           else {
             /* The results panel takes the place of the day's cards. */
             board.close();
@@ -109,8 +115,11 @@ export async function ask(input: string, file?: File, spokenOver?: string) {
   if (file) assistant.work(`Reading ${file.name}…`);
   try {
     /* Being hushed cancels the request at once, even before the first word of the reply has arrived. */
-    return await assistant.say(brain.respond(input, file, spokenOver), () => brain.cancel?.());
+    const answered = await assistant.say(brain.respond(input, file, spokenOver), () => brain.cancel?.());
+    controls.done(answered);
+    return answered;
   } catch (error) {
+    controls.done(false);
     console.error(error);
     assistant.hear(heard);
     await assistant.say(

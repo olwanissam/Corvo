@@ -3,6 +3,7 @@ import { Character } from './character/Character';
 import { assistant } from './core/assistant';
 import { startModules } from './core/modules';
 import { attention } from './modules/attention';
+import { control } from './modules/control';
 import { presence } from './modules/presence';
 import { reminders } from './modules/reminders';
 import { today } from './modules/today';
@@ -24,7 +25,7 @@ import { speaker } from './voice/speaker';
 assistant.setVoice(speaker);
 
 /* New capabilities (email, diet, fitness) are added here. */
-const MODULES = [today, reminders, attention, presence];
+const MODULES = [today, reminders, attention, presence, control];
 
 export function App() {
   useEffect(() => startModules(MODULES), []);

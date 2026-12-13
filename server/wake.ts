@@ -24,7 +24,7 @@ const STOCK = 'hey_jarvis_v0.1.onnx';
 const STOCK_PHRASE = 'Hey Jarvis';
 
 const wordFile = () => (process.env.WAKE_WORD_MODEL?.trim() || STOCK).replace(/^.*[\\/]/, '');
-const phrase = () => process.env.WAKE_WORD_PHRASE?.trim() || (wordFile() === STOCK ? STOCK_PHRASE : wordFile().replace(/(_v[\d.]+)?\.onnx$/i, '').replace(/[_-]+/g, ' '));
+export const wakePhrase = () => process.env.WAKE_WORD_PHRASE?.trim() || (wordFile() === STOCK ? STOCK_PHRASE : wordFile().replace(/(_v[\d.]+)?\.onnx$/i, '').replace(/[_-]+/g, ' '));
 
 const fetching = new Map<string, Promise<Buffer>>();
 
@@ -56,7 +56,7 @@ function model(name: string): Promise<Buffer> {
  */
 export async function handleWake(req: IncomingMessage, res: ServerResponse, pathname: string) {
   if (req.method !== 'GET') return fail(res, 405, 'These can only be read.');
-  if (pathname === '/api/wake') return send(res, 200, { phrase: phrase(), files: [...SHARED, wordFile()] });
+  if (pathname === '/api/wake') return send(res, 200, { phrase: wakePhrase(), files: [...SHARED, wordFile()] });
   const name = pathname.slice('/api/wake/'.length);
   if (![...SHARED, wordFile()].includes(name)) return fail(res, 404, 'No such file.');
   try {

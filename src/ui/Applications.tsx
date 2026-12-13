@@ -196,7 +196,7 @@ export function Applications() {
             <section>
               <h3>Found for you</h3>
               {finds.map((application) => (
-                <details key={application.id} className="find">
+                <details key={application.id} data-id={application.id} className="find">
                   <summary>
                     <strong>
                       {application.role} at {application.company}
@@ -235,7 +235,7 @@ export function Applications() {
               </p>
             )}
             {logged?.map((application) => (
-              <details key={application.id} open={application.id === fresh}>
+              <details key={application.id} data-id={application.id} open={application.id === fresh}>
                 <summary>
                   <strong>
                     {application.role} at {application.company}

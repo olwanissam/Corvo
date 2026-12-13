@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { APPLICATION_STATUSES, KINDS, dayKey, isClock, isDay, type Application, type ApplicationStatus, type Finding, type Kind, type Origin } from '../src/core/items.ts';
+import { APPLICATION_STATUSES, KINDS, SCREENS, dayKey, isClock, isDay, type Application, type ApplicationStatus, type Finding, type Kind, type Origin, type PageState, type Screen, type ScreenControl } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
 import { jobSearch, searchJobs } from './jobsearch.ts';
 import { lastFile, passages, stretch } from './files.ts';
@@ -13,6 +13,7 @@ import { LedgerError, addEntry, categorizeOpen, createAccount, overview, removeE
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
 import { activity, clip } from './activity.ts';
+import { wakePhrase } from './wake.ts';
 
 /**
  * What the model can do: change the things it keeps track of, and read and
@@ -100,7 +101,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'remember',
     description:
-      "Save one lasting fact about the user to your long-term memory, so you still know it in every future conversation. Use it for what will matter beyond today: who they are and their circumstances, goals and deadlines they are working towards, ongoing projects, things they commit to doing, routines, the people they mention, and how they like to be helped or pushed. Write one self-contained sentence in the third person with concrete details and dates ('Applying for the Stipendium Hungaricum scholarship; deadline 15 January 2027'). Don't save what belongs in a task or reminder, passing moods, or anything already in your memory: update that entry instead.",
+      "Save one lasting fact about the user to your long-term memory, so you still know it in every future conversation. Use it for what will matter beyond today: who they are and their circumstances, goals and deadlines they are working towards, ongoing projects, things they commit to doing, routines, the people they mention, and how they like to be helped or pushed. Write one self-contained sentence in the third person with concrete details and dates ('Applying for the Stipendium Hungaricum scholarship; deadline 15 January 2027'). Don't save what belongs in a task or reminder, passing moods, or anything already in your memory: update that entry instead. A memory can hold 600 characters; an idea of kind feature, being a small design, 1,500.",
     input_schema: {
       type: 'object',
       properties: {
@@ -420,6 +421,44 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
       "Read the user's job applications. With an id, one application in full: the posting, the résumé written for it and the note, which you need before revising either, drafting a follow-up message or helping them prepare for an interview. Without an id, a line for every application ever logged, including the rejected and withdrawn ones the current state leaves out.",
     input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: [], additionalProperties: false },
   },
+  {
+    name: 'show_screen',
+    description:
+      "Change what is on the user's screen: open one of the app's screens, and optionally bring one thing on it into view and highlight it. Use it when the user asks to see or open something (\"open my jobs\", \"show me that idea\", \"go to the activity log\", \"close that\"), and right after you have added or found something at their request that is easier to look at than to listen to, to show it where it now lives. Do not use it otherwise: a screen that changes unasked is an interruption. It works only while the user is talking to you on the screen, not on Telegram.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        screen: {
+          type: 'string',
+          enum: [...SCREENS],
+          description:
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, ideas, usage (what the model has cost), voice (voice settings), news (release notes).",
+        },
+        id: {
+          type: 'string',
+          description: 'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic (discuss), a memory (memory), an idea (ideas) or a job application (jobs). Leave out to just open the screen.',
+        },
+        asked: { type: 'boolean', description: 'True when the user asked in this message to see it. False when showing it is your own idea: then, if they are busy on another screen, they are offered it instead of being taken there.' },
+      },
+      required: ['screen', 'asked'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_sound',
+    description:
+      "Switch your voice, your listening or the wake word on or off on the user's screen, when they ask (\"go quiet\", \"mute yourself\", \"talk to me again\", \"stop listening\", \"start listening\", \"turn the wake word off\"). Give only what should change. It works only while the user is talking to you on the screen, not on Telegram. The result says how they can reach you afterwards; pass that on in a few words when it matters, as once you stop listening you cannot hear them ask you to start again.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        voice: { type: 'boolean', description: 'false mutes you: your replies are then shown as text only. true gives you your voice back.' },
+        microphone: { type: 'boolean', description: 'false ends the spoken conversation after this reply. true starts listening once this reply has been spoken.' },
+        wake_word: { type: 'boolean', description: 'Whether saying the wake phrase starts a conversation while the page is open.' },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
 ];
 
 /** What a tool may need to know about the message being answered. */
@@ -431,6 +470,10 @@ export interface Turn {
   pages: Finding[];
   /** Called when a résumé or note was written for an application, so the channel can hand it over. */
   wrote?: (application: Application, parts: { resume: boolean; note: boolean }) => void;
+  /** Changes what is on the page the message came from, or its sound. Absent when it came from somewhere with no page. */
+  control?: (change: ScreenControl) => void;
+  /** What that page said about itself, when it did. */
+  page?: PageState;
 }
 
 type Outcome = { content: string; is_error?: boolean };
@@ -484,9 +527,109 @@ export async function runTool(name: string, input: unknown, turn: Turn): Promise
 
 /** The most text kept for one posting, résumé or note. */
 const MAX_TEXT = 40_000;
+/** The longest a memory may be. An idea worth building is a small design, so it gets more room than a fact. */
+const MAX_MEMORY = 600;
+const MAX_IDEA = 1500;
+
+const NO_SCREEN = 'The user is not at the screen: this message came from Telegram, which has no screen to change. Nothing was done.';
+const SCREEN_NAMES: Record<Screen, string> = {
+  home: 'Every screen is closed',
+  today: "The day's cards are open",
+  discuss: 'Discussion mode is on and the saved topics are listed',
+  history: 'The History screen is open',
+  activity: 'The Activity screen is open',
+  memory: 'The Memory screen is open',
+  jobs: 'The Jobs screen is open',
+  ideas: 'The Ideas screen is open',
+  usage: 'The Usage screen is open',
+  voice: 'The Voice settings are open',
+  news: 'The release notes are open',
+};
+
+/** Open a screen on the page, checking first that what is to be highlighted is really there. */
+function showScreen(args: Record<string, unknown>, turn: Turn): Outcome {
+  if (!turn.control) return problem(NO_SCREEN);
+  if (!(SCREENS as readonly unknown[]).includes(args.screen)) return problem(`screen must be one of: ${SCREENS.join(', ')}.`);
+  let screen = args.screen as Screen;
+  const id = text(args.id);
+  let shown = '';
+  if (id) {
+    if (screen === 'today') {
+      const item = store.list().find((entry) => entry.id === id);
+      if (!item) return unknownId(id);
+      shown = `the ${item.kind} ${JSON.stringify(clip(item.text, 80))}`;
+    } else if (screen === 'discuss') {
+      const topic = topics.list().find((entry) => entry.id === id);
+      if (!topic) return problem(`No saved topic has the id ${JSON.stringify(id)}. The ids in use are: ${topics.list().map((entry) => entry.id).join(', ') || 'none'}.`);
+      shown = `the saved topic ${JSON.stringify(clip(topic.title, 80))}`;
+    } else if (screen === 'memory' || screen === 'ideas') {
+      const entry = memory.list().find((other) => other.id === id);
+      if (!entry) return problem(`No memory has the id ${JSON.stringify(id)}. The ids in use are: ${memory.list().map((other) => other.id).join(', ') || 'none'}.`);
+      /* Ideas are memories of one kind, with a screen of their own. */
+      screen = entry.kind === 'feature' ? 'ideas' : 'memory';
+      shown = `${entry.kind === 'feature' ? 'the idea' : 'the memory'} ${JSON.stringify(clip(entry.text, 80))}`;
+    } else if (screen === 'jobs') {
+      const application = applications.list().find((entry) => entry.id === id);
+      if (!application) return problem(`No application has the id ${JSON.stringify(id)}. The ids in use are: ${applications.list().map((entry) => entry.id).join(', ') || 'none'}.`);
+      shown = `${application.role} at ${application.company}`;
+    } else {
+      return problem(`Nothing can be highlighted on ${screen}. Give an id only with today, discuss, memory, ideas or jobs.`);
+    }
+  }
+  const asked = args.asked === true;
+  turn.control({ open: screen, ...(id && { id }), asked });
+  return {
+    content:
+      `${SCREEN_NAMES[screen]}${shown ? `, with ${shown} highlighted` : ''}.` +
+      (asked ? '' : ' If the user was in the middle of something on another screen, they were shown a notice with a Show button instead of being taken there.') +
+      (screen === 'discuss' ? ' Their next message starts the discussion.' : ''),
+  };
+}
+
+/** Switch the voice, the listening or the wake word on the page. */
+function setSound(args: Record<string, unknown>, turn: Turn): Outcome {
+  if (!turn.control) return problem(NO_SCREEN);
+  const { page } = turn;
+  const change: ScreenControl = {};
+  const said: string[] = [];
+  const phrase = wakePhrase();
+  const wakeOn = typeof args.wake_word === 'boolean' ? args.wake_word && page?.wake !== 'none' : page?.wake === 'on';
+
+  if (typeof args.wake_word === 'boolean') {
+    if (args.wake_word && page?.wake === 'none') {
+      said.push('The wake word cannot be used in this browser: it needs a computer, and a page opened over HTTPS or on the machine itself.');
+    } else {
+      change.wake = args.wake_word;
+      said.push(args.wake_word ? `The wake word is on: while this page is open, saying "${phrase}" starts a conversation. The browser may ask them to allow the microphone.` : 'The wake word is off.');
+    }
+  }
+  if (typeof args.voice === 'boolean') {
+    change.voice = args.voice;
+    said.push(args.voice ? 'Your voice is on, from this reply onwards.' : 'You are muted: this reply and those after it are shown as text, not spoken. They can ask you to unmute, or press the speaker button.');
+  }
+  if (typeof args.microphone === 'boolean') {
+    if (args.microphone && page && !page.hears) {
+      said.push('This browser cannot listen: it has no speech recognition, or the page was not opened over HTTPS.');
+    } else {
+      change.microphone = args.microphone;
+      said.push(
+        args.microphone
+          ? 'You will start listening as soon as this reply has been spoken.'
+          : `You stop listening after this reply. To talk to you again they press the microphone button${wakeOn ? `, or say "${phrase}"` : ''}; typing still reaches you.` +
+              (wakeOn ? ` The wake word itself is still on, which means the browser keeps listening for that phrase and nothing else; set wake_word to false as well if they want the microphone closed altogether.` : ''),
+      );
+    }
+  }
+  if (said.length === 0) return problem('Say what to change: voice, microphone or wake_word.');
+  if (Object.keys(change).length > 0) turn.control(change);
+  return { content: said.join(' ') };
+}
 
 async function run(name: string, args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
   const { origin, pages } = turn;
+
+  if (name === 'show_screen') return showScreen(args, turn);
+  if (name === 'set_sound') return setSound(args, turn);
 
   if (name === 'add_item') {
     const text = typeof args.text === 'string' ? args.text.trim() : '';
@@ -544,12 +687,16 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
   if (name === 'remember' || name === 'update_memory' || name === 'forget') {
     const known = () => `The ids in use are: ${memory.list().map((entry) => entry.id).join(', ') || 'none'}.`;
     const kind = (MEMORY_KINDS as readonly unknown[]).includes(args.kind) ? (args.kind as MemoryKind) : undefined;
-    const words = typeof args.text === 'string' ? args.text.trim().slice(0, 600) : '';
+    const words = typeof args.text === 'string' ? args.text.trim() : '';
     if (name === 'forget') {
       const gone = memory.remove(String(args.id));
       return gone ? { content: `Forgotten: ${JSON.stringify(gone.text)}.` } : problem(`No memory has the id ${JSON.stringify(args.id)}. ${known()}`);
     }
     if (!words) return problem('Give the text to remember.');
+    /* Said, not cut: a memory that stops in the middle of a sentence has lost what came after without anyone knowing. */
+    const kept = name === 'update_memory' ? (kind ?? memory.list().find((entry) => entry.id === String(args.id))?.kind) : (kind ?? 'about');
+    const most = kept === 'feature' ? MAX_IDEA : MAX_MEMORY;
+    if (words.length > most) return problem(`That is ${words.length} characters and ${kept === 'feature' ? 'an idea' : 'a memory'} can hold ${most}. Nothing was saved. Say it more briefly, keeping every decision in it, and save it again.`);
     if (name === 'update_memory') {
       const changed = memory.update(String(args.id), { text: words, ...(kind && { kind }) });
       return changed ? { content: `Updated memory ${changed.id}.` } : problem(`No memory has the id ${JSON.stringify(args.id)}. ${known()}`);

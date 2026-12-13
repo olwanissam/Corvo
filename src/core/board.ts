@@ -37,6 +37,8 @@ function set(patch: Partial<BoardState>) {
 }
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+/** The board was opened on purpose while a glance had it up, so the glance ending must not close it. */
+let kept = false;
 
 export const board = {
   getState: () => state,
@@ -55,7 +57,13 @@ export const board = {
     set({ open: true, revealed: cards });
   },
 
+  /** Keep the board up when the glance that opened it is over. */
+  keep() {
+    kept = true;
+  },
+
   close() {
+    kept = false;
     set({ open: false, revealed: [], active: null });
     assistant.lookAt(null);
   },
@@ -78,7 +86,7 @@ export const board = {
     void board.focus(card);
     return () => {
       if (state.active === card) void board.focus(null);
-      if (!wasOpen && state.open) board.close();
+      if (!wasOpen && state.open && !kept) board.close();
     };
   },
 

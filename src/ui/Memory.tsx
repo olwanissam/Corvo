@@ -96,7 +96,7 @@ export function Memory() {
                 <h3>{TITLES[group]}</h3>
                 <ul className="memories">
                   {mine.map((entry) => (
-                    <li key={entry.id}>
+                    <li key={entry.id} data-id={entry.id}>
                       <span>{entry.text}</span>
                       <button aria-label={`Forget: ${entry.text}`} title="Forget this" onClick={() => void forget(entry.id)}>
                         ×

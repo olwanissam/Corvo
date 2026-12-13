@@ -76,7 +76,7 @@ export function Findings() {
 function SavedTopic({ topic }: { topic: Topic }) {
   const done = Boolean(topic.doneOn);
   return (
-    <details data-done={done}>
+    <details data-id={topic.id} data-done={done}>
       <summary>
         <strong>{topic.title}</strong>
         <span>

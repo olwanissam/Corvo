@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { describeItems, describeTopics, type Finding, type Mode, type Origin, type ReplyEvent } from '../src/core/items.ts';
+import { describeItems, describeTopics, type Finding, type Mode, type Origin, type PageState, type ReplyEvent } from '../src/core/items.ts';
 import { describeReleases } from '../src/core/releases.ts';
 import { applications } from './applications.ts';
 import { jobSearch } from './jobsearch.ts';
@@ -87,8 +87,12 @@ export interface ThinkOptions {
   file?: ReadFile;
   /** The user cut the last spoken reply short by speaking over it; this is the last of it they heard. */
   spokenOver?: string;
-  /** Told about web searches as they start and as their results come back, and about anything written for a job application. */
+  /** Told about web searches as they start and as their results come back, about anything written for a job application, and about changes to make on the screen. */
   onEvent?: (event: Exclude<ReplyEvent, { type: 'text' }>) => void;
+  /** The message came from the page, which can be told to change what it shows. */
+  screen?: boolean;
+  /** What that page said about itself. */
+  page?: PageState;
 }
 
 const stamp = () =>
@@ -277,6 +281,7 @@ export async function think(
                 heard: input,
                 pages,
                 wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
+                ...(options.screen && options.onEvent && { control: (change) => options.onEvent?.({ type: 'control', ...change }), page: options.page }),
               }),
             );
             exchange.did.push({ tool: call.name, input: call.input, result: outcome.content, ...(outcome.is_error && { failed: true }) });

@@ -2387,3 +2387,30 @@ body {
     animation: none;
   }
 }
+
+/* What the assistant is pointing out: lit for a few seconds, then let go. */
+[data-spot='true'] {
+  border-radius: 0.5rem;
+  animation: spot 4.5s ease-out both;
+}
+
+@keyframes spot {
+  0%,
+  70% {
+    background-color: rgb(116 236 255 / 0.14);
+    box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
+  }
+
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-spot='true'] {
+    animation: none;
+    background-color: rgb(116 236 255 / 0.14);
+    box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
+  }
+}

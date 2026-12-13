@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { ACTOR_NAMES, activityLog, type Toast } from '../core/activity';
+import { controls } from '../core/control';
 import { session } from '../core/session';
 
 /** How many of a toast's changes are spelled out; the rest are counted. */
@@ -11,10 +12,26 @@ const heading = (toast: Toast) =>
 /** Heads-up notes for changes that happen out of sight, one per reply, search or review. */
 export function Toasts() {
   const { toasts } = useSyncExternalStore(activityLog.subscribe, activityLog.getState);
-  if (toasts.length === 0) return null;
+  /* Something the assistant would have shown, had the user not been busy elsewhere. */
+  const offer = useSyncExternalStore(controls.subscribe, controls.getOffer);
+  if (toasts.length === 0 && !offer) return null;
 
   return (
     <div className="toasts" role="status" aria-live="polite">
+      {offer && (
+        <div className="toast offer" data-by="assistant">
+          <button className="toast-body" title={`Show ${offer.what}`} onClick={controls.accept}>
+            <strong>{ACTOR_NAMES.assistant}</strong>
+            <span>Wants to show you {offer.what}.</span>
+          </button>
+          <div className="toast-actions">
+            <button onClick={controls.accept}>Show</button>
+            <button aria-label="Dismiss" title="Dismiss" onClick={controls.dismiss}>
+              ×
+            </button>
+          </div>
+        </div>
+      )}
       {toasts.map((toast) => {
         const undoable = toast.entries.filter((entry) => entry.undoable).length;
         return (

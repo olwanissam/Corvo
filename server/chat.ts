@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { ReplyEvent } from '../src/core/items.ts';
+import type { PageState, ReplyEvent } from '../src/core/items.ts';
 import { FileError, isPdf, lastFile, readWords, type ReadFile } from './files.ts';
 import { BodyTooLarge, fail, readBytes, readJson } from './http.ts';
 import { isStatement } from './ledger.ts';
@@ -26,8 +26,23 @@ function streamTo(res: ServerResponse) {
   };
 }
 
+/** What the page said about itself, taken only in the shape expected. */
+function pageState(value: unknown): PageState | undefined {
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!value || typeof value !== 'object') return undefined;
+  const { voice, hears, wake } = value as Record<string, unknown>;
+  if (typeof voice !== 'boolean' || typeof hears !== 'boolean') return undefined;
+  return { voice, hears, wake: wake === 'on' || wake === 'off' ? wake : 'none' };
+}
+
 /** Think about what was said and stream the answer. Failures before the first byte come back as a JSON `{ error }`. */
-async function answer(res: ServerResponse, text: string, discuss: boolean, file?: ReadFile, spokenOver?: string) {
+async function answer(res: ServerResponse, text: string, discuss: boolean, page: PageState | undefined, file?: ReadFile, spokenOver?: string) {
   try {
     const write = streamTo(res);
     await think(text, 'assistant', (delta) => write({ type: 'text', delta }), {
@@ -35,6 +50,8 @@ async function answer(res: ServerResponse, text: string, discuss: boolean, file?
       file,
       spokenOver,
       onEvent: write,
+      screen: true,
+      page,
     });
     res.end();
   } catch (error) {
@@ -48,7 +65,7 @@ async function answer(res: ServerResponse, text: string, discuss: boolean, file?
 }
 
 /**
- * POST /api/chat  { text, mode?, spokenOver? }  ->  the reply as a stream of ReplyEvent
+ * POST /api/chat  { text, mode?, spokenOver?, page? }  ->  the reply as a stream of ReplyEvent
  * objects, one JSON object per line. Failures before the first byte come
  * back as a JSON `{ error }` with an error status, where the error is a
  * sentence the character can say out loud.
@@ -59,8 +76,10 @@ export async function handleChat(req: IncomingMessage, res: ServerResponse) {
   let text: string;
   let discuss = false;
   let spokenOver: string | undefined;
+  let page: PageState | undefined;
   try {
-    const body = (await readJson(req)) as { text?: unknown; mode?: unknown; spokenOver?: unknown };
+    const body = (await readJson(req)) as { text?: unknown; mode?: unknown; spokenOver?: unknown; page?: unknown };
+    page = pageState(body.page);
     if (typeof body.text !== 'string' || !body.text.trim()) throw new Error('No text');
     text = body.text.trim();
     discuss = body.mode === 'discuss';
@@ -68,11 +87,11 @@ export async function handleChat(req: IncomingMessage, res: ServerResponse) {
   } catch {
     return fail(res, 400, "I couldn't read that message.");
   }
-  await answer(res, text, discuss, undefined, spokenOver);
+  await answer(res, text, discuss, page, undefined, spokenOver);
 }
 
 /**
- * POST /api/file  (a form with `file`, and optionally `text` and `mode`)
+ * POST /api/file  (a form with `file`, and optionally `text`, `mode` and `page`)
  * A file attached to a message on the page, handled as one sent on
  * Telegram is: a bank statement goes into the expense tracker, anything
  * else is read and answered like a message. The reply is the same stream
@@ -85,6 +104,7 @@ export async function handleFile(req: IncomingMessage, res: ServerResponse) {
   let bytes: Uint8Array;
   let caption: string;
   let discuss: boolean;
+  let page: PageState | undefined;
   try {
     const body = await readBytes(req, MAX_FILE_BYTES + 200_000);
     /* The platform's own form parser, so no dependency is needed for this. */
@@ -96,6 +116,7 @@ export async function handleFile(req: IncomingMessage, res: ServerResponse) {
     bytes = new Uint8Array(await file.arrayBuffer());
     caption = String(form.get('text') ?? '').trim();
     discuss = form.get('mode') === 'discuss';
+    page = pageState(form.get('page'));
   } catch (error) {
     return error instanceof BodyTooLarge
       ? fail(res, 413, 'That file is too big for me. Twenty megabytes is the most I can take.')
@@ -128,5 +149,5 @@ export async function handleFile(req: IncomingMessage, res: ServerResponse) {
     return say(error instanceof FileError ? error.message : 'Something went wrong while I was reading that file.', error instanceof Error ? error.message : String(error));
   }
   lastFile.set(read);
-  await answer(res, `[file: ${name}] ${caption || '(sent with no message)'}`, discuss, read);
+  await answer(res, `[file: ${name}] ${caption || '(sent with no message)'}`, discuss, page, read);
 }

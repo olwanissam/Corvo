@@ -263,7 +263,43 @@ export type ReplyEvent =
   /** Something that takes more than a moment has started; `what` is a line to show meanwhile. */
   | { type: 'working'; what: string }
   | { type: 'found'; query: string; results: Finding[] }
-  | { type: 'application'; id: string; company: string; role: string; resume: boolean; note: boolean };
+  | { type: 'application'; id: string; company: string; role: string; resume: boolean; note: boolean }
+  /** The assistant changes what is on the screen, or its own sound: see `ScreenControl`. */
+  | ({ type: 'control' } & ScreenControl);
+
+/**
+ * The places on the page the assistant can take the user to. `home` is the
+ * character with nothing in front of it, `today` the day's cards, `discuss`
+ * discussion mode with its saved topics, and the rest the screens in the Menu.
+ */
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'ideas', 'usage', 'voice', 'news'] as const;
+export type Screen = (typeof SCREENS)[number];
+
+/** What the assistant asks of the page, sent with the reply it belongs to. */
+export interface ScreenControl {
+  /** The screen to open. */
+  open?: Screen;
+  /** The one thing on that screen to bring into view and highlight. */
+  id?: string;
+  /** The user asked to see it in this message. Otherwise showing it is the assistant's idea, and it gives way to a user who is busy elsewhere. */
+  asked?: boolean;
+  /** Switch the assistant's voice on or off. */
+  voice?: boolean;
+  /** Start listening once the reply has been spoken, or stop listening. */
+  microphone?: boolean;
+  /** Switch the wake word on or off. */
+  wake?: boolean;
+}
+
+/** What the page says about itself with each message, so the assistant's tools can answer for what they did. */
+export interface PageState {
+  /** The assistant's voice is on. */
+  voice: boolean;
+  /** This browser can listen to speech. */
+  hears: boolean;
+  /** The wake word: listening, switched off, or not possible in this browser. */
+  wake: 'on' | 'off' | 'none';
+}
 
 /** Sent to the browser whenever the stored items change. */
 export interface Change {

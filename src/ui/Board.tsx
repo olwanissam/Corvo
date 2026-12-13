@@ -252,7 +252,7 @@ function ListCard({ kind, ...props }: { kind: Kind }) {
       ) : (
         <ul>
           {items.map((item) => (
-            <li key={item.id} data-done={isDone(item)}>
+            <li key={item.id} data-id={item.id} data-done={isDone(item)}>
               <label>
                 <input type="checkbox" checked={isDone(item)} onChange={() => knowledge.toggleDone(item.id)} />
                 <span>

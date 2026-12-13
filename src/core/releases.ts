@@ -17,6 +17,18 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'Corvo can work the screen',
+    changes: [
+      { kind: 'new', text: 'Ask Corvo to open or close any screen and he does it: Today, Discuss, History, Activity, Memory, Jobs, Ideas, Usage, the Voice settings or What\'s new ("open my jobs", "show me the activity log", "close that"). It is made for talking: with a screen open the message box is covered, but he still hears you.' },
+      { kind: 'new', text: 'He can point at things. Asked to show a task, a memory, an idea, a saved topic or a job application, he opens its screen, scrolls to it and lights it up for a few seconds. When he has just saved an idea or prepared an application for you, he may take you to it himself.' },
+      { kind: 'new', text: 'He does not move the screen under you. If showing something was his own idea and you have touched the page since you asked, you get a notice with a Show button instead.' },
+      { kind: 'new', text: 'He can switch his own sound: "go quiet" and "speak again" mute and unmute him, "stop listening" ends a spoken conversation, "start listening" begins one, and the wake word can be switched on or off by asking. After "stop listening" he tells you how to get him back: the microphone button, or the wake word if it is on.' },
+      { kind: 'improved', text: 'The day\'s cards stay up when you asked to see them, instead of closing again after a few seconds.' },
+      { kind: 'fixed', text: 'A long idea was cut off at 600 characters without anyone being told, which is how the guitar practice idea lost its second half. An idea may now run to 1,500 characters, and one that is still too long is sent back to be said more briefly rather than cut.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'A record of every change, and a wake word',
     changes: [
       { kind: 'new', text: 'An Activity screen in the Menu lists every change: to tasks, reminders, medications, memories, topics, money, job applications and settings, with when it happened and whether Corvo made it, you made it on a card, it came from Telegram, or the job search or the nightly review made it. Most changes have an Undo there.' },

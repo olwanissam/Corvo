@@ -53,7 +53,7 @@ export function Ideas() {
           {list.length === 0 && <p className="hint">Nothing waiting. {ASSISTANT_NAME} adds an idea here when he runs into something he can't do for you yet.</p>}
           <ul>
             {list.map((idea) => (
-              <li key={idea.id}>
+              <li key={idea.id} data-id={idea.id}>
                 <p>{idea.text}</p>
                 <div>
                   <small>Noted {day(idea.savedAt)}</small>
