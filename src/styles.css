@@ -48,14 +48,117 @@ body {
   cursor: pointer;
 }
 
-/* What the assistant says, as subtitles along the bottom, just above the message box. */
-.bubble {
+/* The conversation, just above the message box: what the user said, then the subtitles or the whole reply. */
+.exchange {
   position: absolute;
   left: 50%;
-  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 4.4rem);
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 4.1rem);
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  width: min(54rem, calc(100vw - 2rem));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.exchange .heard,
+.exchange .said {
+  width: min(36rem, 100%);
+  margin: 0;
+}
+
+/* What the user said, to the right as in the history, so a mishearing is caught at a glance. */
+.exchange .heard {
+  display: flex;
+  justify-content: flex-end;
+  animation: exchange-in 0.2s ease both;
+}
+
+.exchange .heard > span {
+  max-width: 85%;
+  padding: 0.3rem 0.75rem;
+  border-radius: 0.9rem 0.9rem 0.25rem 0.9rem;
+  background: rgb(22 50 68 / 0.88);
+  color: rgb(255 255 255 / 0.85);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+/* Two lines at most; the rest is in the history. */
+.exchange .heard > span > span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* The whole reply, once it has been spoken. */
+.exchange .said {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 0.9rem;
+  background: rgb(6 11 22 / 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  pointer-events: auto;
+  animation: exchange-in 0.25s ease both;
+}
+
+/* A long reply scrolls inside its frame, fading out at the bottom edge to show there is more. */
+.exchange .said p {
+  max-height: 9.2rem;
+  margin: 0;
+  padding: 0.6rem 2.2rem 0.9rem 0.9rem;
+  overflow-y: auto;
+  font-size: 1rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.1rem), transparent);
+}
+
+.exchange .said button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.3rem;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: rgb(255 255 255 / 0.6);
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.exchange .said button:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+.exchange .said button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@keyframes exchange-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.3rem);
+  }
+}
+
+.bubble {
   width: max-content;
-  max-width: min(54rem, calc(100vw - 2rem));
+  max-width: 100%;
   padding: 0.25rem 0.9rem;
   border-radius: 0.45rem;
   background: rgb(4 8 16 / 0.72);
@@ -68,30 +171,44 @@ body {
   overflow-wrap: anywhere;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
   opacity: 0;
-  transform: translateX(-50%);
   transition: opacity 0.2s ease;
-  pointer-events: none;
 }
 
 .bubble[data-open='true'] {
   opacity: 1;
 }
 
-/* Between the columns of cards, the subtitles keep to the middle. */
-.stage:has(.board) .bubble {
-  max-width: min(54rem, calc(100vw - 46rem));
+.bubble[hidden] {
+  display: none;
+}
+
+/* Between the columns of cards, the conversation keeps to the middle. */
+.stage:has(.board) .exchange {
+  width: min(54rem, calc(100vw - 46rem));
 }
 
 @media (max-aspect-ratio: 3/2) {
+  /* Drawn larger than the screen is wide, so the face fills it and the shoulders run off the sides. */
   .character {
+    left: -20%;
+    right: auto;
+    width: 140%;
     height: 82%;
   }
 
-  /* Above the row of buttons, which sits over the message box here. */
-  .bubble,
-  .stage:has(.board) .bubble {
-    bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 7.9rem);
-    max-width: calc(100vw - 2rem);
+  .exchange,
+  .stage:has(.board) .exchange {
+    width: calc(100vw - 1.5rem);
+  }
+
+  .exchange .said p {
+    max-height: 7.7rem;
+  }
+
+  /* One line of what was said, so it stays clear of the face. */
+  .exchange .heard > span > span {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
   }
 }
 
@@ -118,6 +235,7 @@ body {
 
 .composer input {
   flex: 1;
+  text-overflow: ellipsis;
   min-width: 0;
   padding: 0.6rem 0.9rem;
   border: 0;
@@ -188,6 +306,11 @@ body {
   .bubble,
   .composer button {
     transition: none;
+  }
+
+  .exchange .heard,
+  .exchange .said {
+    animation: none;
   }
 
   .composer button.mic[data-live='true'] {
@@ -685,32 +808,24 @@ body {
   cursor: default;
 }
 
-/* Narrow screens: the cards become one row across the space above the character. */
+/* Narrow screens: the buttons run across the top, and the cards become one row to swipe through beneath them, above the character. */
 @media (max-aspect-ratio: 3/2) {
-  .toggles {
-    top: auto;
-    bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 4.25rem);
-    left: 1rem;
-  }
-
   .side {
-    top: calc(15dvh + 2.25rem);
-    left: 1rem;
-    right: 1rem;
+    top: calc(max(0.75rem, env(safe-area-inset-top)) + 5.6rem);
+    left: 0.75rem;
+    right: 0.75rem;
     width: auto;
-    max-height: 32dvh;
+    max-height: 30dvh;
   }
 
   .board {
-    position: absolute;
-    top: calc(15dvh + 2.25rem);
-    left: 0;
-    right: 0;
     display: flex;
     align-items: flex-start;
-    gap: 0.75rem;
-    padding: 0.25rem 1rem;
+    gap: 0.6rem;
+    padding: 0.25rem 0.75rem;
     overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 0.75rem;
     scrollbar-width: none;
   }
 
@@ -718,12 +833,13 @@ body {
     display: contents;
   }
 
+  /* Narrower than the screen, so the edge of the next card shows there is more to swipe to. */
   .card {
-    flex: 0 0 min(17rem, 80vw);
-    max-height: 32dvh;
+    flex: 0 0 min(19rem, 84vw);
+    max-height: 28dvh;
     overflow-y: auto;
+    scroll-snap-align: start;
   }
-
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1054,6 +1170,54 @@ body {
   flex-wrap: wrap;
   align-items: center;
   max-width: calc(100vw - 2.5rem);
+}
+
+/* On wide screens the buttons and the cards place themselves; these two only group them for narrow ones. */
+.deck,
+.tabs {
+  display: contents;
+}
+
+@media (max-aspect-ratio: 3/2) {
+  /* One column down from the top edge: the buttons, the card switches, the cards. */
+  .deck {
+    position: absolute;
+    top: max(0.75rem, env(safe-area-inset-top));
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    pointer-events: none;
+  }
+
+  .deck > * {
+    pointer-events: auto;
+  }
+
+  .toggles {
+    position: static;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+    max-width: none;
+    padding: 0 0.75rem;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .tabs button {
+    padding: 0.42rem 0.8rem;
+    font-size: 0.9rem;
+  }
+
+  .toggles .switches {
+    margin-left: 0;
+  }
 }
 
 .toggles .switches {

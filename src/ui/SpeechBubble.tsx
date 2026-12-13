@@ -1,12 +1,38 @@
 import { useSyncExternalStore } from 'react';
 import { assistant } from '../core/assistant';
+import { speaker } from '../voice/speaker';
 
-/** Subtitles: the phrase the assistant is saying right now. */
+/**
+ * The conversation on screen, just above the message box: what the user
+ * last said, and what the assistant says back. While he speaks, the phrase
+ * being said shows as a subtitle; when he has finished, the whole reply
+ * stays to be reread until the next message or until it is cleared.
+ */
 export function SpeechBubble() {
-  const caption = useSyncExternalStore(assistant.subscribe, () => assistant.getState().caption);
+  const { caption, heard, said, speech } = useSyncExternalStore(assistant.subscribe, assistant.getState);
+  const voiceOn = useSyncExternalStore(speaker.subscribe, speaker.isEnabled);
+  /* With the voice off there is nothing to keep time with, so the words appear as they are written. */
+  const whole = !voiceOn && speech ? speech : caption === null ? said : null;
   return (
-    <div className="bubble" data-open={caption !== null} aria-live="polite">
-      {caption}
+    <div className="exchange">
+      {heard && (
+        <p className="heard" dir="auto" title={heard}>
+          <span>
+            <span>{heard}</span>
+          </span>
+        </p>
+      )}
+      <div className="bubble" data-open={caption !== null && !whole} hidden={Boolean(whole)} aria-live="polite">
+        {whole ? null : caption}
+      </div>
+      {whole && (
+        <div className="said">
+          <p dir="auto">{whole}</p>
+          <button aria-label="Clear the last exchange" title="Clear" onClick={assistant.dismiss}>
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 }

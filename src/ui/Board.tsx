@@ -35,35 +35,37 @@ export function Board() {
   };
 
   return (
-    <>
+    <div className="deck">
       <div className="toggles">
-        <button aria-pressed={open} onClick={() => (open ? board.close() : board.open())}
-          onDoubleClick={() => void brief()}
-          title="Show or hide the cards. Double-click to hear the day's briefing.">
-          Today
-        </button>
-        <button
-          aria-pressed={mode === 'discuss'}
-          title={mode === 'discuss' ? 'Discussion mode is on: thinking things through together' : 'Switch to discussing thoughts and ideas'}
-          onClick={toggleDiscuss}
-        >
-          Discuss
-          {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
-        </button>
-        <button onClick={() => session.showHistory(true)}>History</button>
-        <button onClick={() => session.showMemory(true)}>Memory</button>
-        <button onClick={() => session.showJobs(true)} title="Job applications, and the résumé and note written for each">
-          Jobs
-          {fresh ? <span aria-label="Something new was written">new</span> : foundJobs > 0 && <span aria-label={`${foundJobs} found for you`}>{foundJobs}</span>}
-        </button>
-        <button onClick={() => session.showIdeas(true)} title="Abilities worth building next">
-          Ideas
-          {waitingIdeas > 0 && <span aria-label={`${waitingIdeas} worth building`}>{waitingIdeas}</span>}
-        </button>
-        <button onClick={() => session.showNews(true)} title="Release notes: what changed with each feature added or bug fixed">
-          What's new
-          {unseen > 0 && <span aria-label={`${unseen} you have not seen`}>{unseen}</span>}
-        </button>
+        <div className="tabs">
+          <button aria-pressed={open} onClick={() => (open ? board.close() : board.open())}
+            onDoubleClick={() => void brief()}
+            title="Show or hide the cards. Double-click to hear the day's briefing.">
+            Today
+          </button>
+          <button
+            aria-pressed={mode === 'discuss'}
+            title={mode === 'discuss' ? 'Discussion mode is on: thinking things through together' : 'Switch to discussing thoughts and ideas'}
+            onClick={toggleDiscuss}
+          >
+            Discuss
+            {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
+          </button>
+          <button onClick={() => session.showHistory(true)}>History</button>
+          <button onClick={() => session.showMemory(true)}>Memory</button>
+          <button onClick={() => session.showJobs(true)} title="Job applications, and the résumé and note written for each">
+            Jobs
+            {fresh ? <span aria-label="Something new was written">new</span> : foundJobs > 0 && <span aria-label={`${foundJobs} found for you`}>{foundJobs}</span>}
+          </button>
+          <button onClick={() => session.showIdeas(true)} title="Abilities worth building next">
+            Ideas
+            {waitingIdeas > 0 && <span aria-label={`${waitingIdeas} worth building`}>{waitingIdeas}</span>}
+          </button>
+          <button onClick={() => session.showNews(true)} title="Release notes: what changed with each feature added or bug fixed">
+            What's new
+            {unseen > 0 && <span aria-label={`${unseen} you have not seen`}>{unseen}</span>}
+          </button>
+        </div>
         {open && (
           <div className="switches" role="group" aria-label="Cards to show">
             {ALL_CARDS.map((id) => (
@@ -87,7 +89,7 @@ export function Board() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

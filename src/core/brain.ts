@@ -79,11 +79,13 @@ export function setBrain(next: Brain) {
  */
 export async function ask(input: string) {
   assistant.hush();
+  assistant.hear(input);
   assistant.setMood('thinking');
   try {
     return await assistant.say(brain.respond(input));
   } catch (error) {
     console.error(error);
+    assistant.hear(input);
     await assistant.say(
       error instanceof BrainError ? error.message : "I can't reach my brain right now.",
     );

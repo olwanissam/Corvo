@@ -22,6 +22,10 @@ export interface AssistantState {
   speech: string | null;
   /** The phrase being spoken right now, shown as a subtitle; null between utterances. */
   caption: string | null;
+  /** What the user last said, kept on screen with the answer; null when the assistant spoke unprompted. */
+  heard: string | null;
+  /** The whole of the last thing said, left on screen to reread once the subtitles end; null while speaking, and once cleared. */
+  said: string | null;
   /** A point on screen (client pixels) the character is looking at instead of the user. */
   lookAt: { x: number; y: number } | null;
 }
@@ -47,7 +51,7 @@ const CAPTION_LINGER_MS = 1400;
 const PHRASE_CHARS = 62;
 const SENTENCE = /^[\s\S]*?[.!?؟。\n]+["')\]]*\s/;
 
-let state: AssistantState = { mood: 'idle', reaction: null, speech: null, caption: null, lookAt: null };
+let state: AssistantState = { mood: 'idle', reaction: null, speech: null, caption: null, heard: null, said: null, lookAt: null };
 const listeners = new Set<() => void>();
 
 /** Bumped whenever a new utterance starts, so an older one stops. */
@@ -56,6 +60,8 @@ let reactionTimer: ReturnType<typeof setTimeout> | undefined;
 let lingerTimer: ReturnType<typeof setTimeout> | undefined;
 let captionTimers: ReturnType<typeof setTimeout>[] = [];
 let voice: VoiceOutput | null = null;
+/** The next utterance answers something the user said. */
+let answering = false;
 
 function set(patch: Partial<AssistantState>) {
   state = { ...state, ...patch };
@@ -157,6 +163,9 @@ export const assistant = {
     clearTimeout(lingerTimer);
     clearCaptions();
     voice?.stop();
+    /* Something said unprompted, such as a reminder, is not an answer to the last message. */
+    set({ said: null, ...(answering ? {} : { heard: null }) });
+    answering = false;
     const speak = (sentence: string) => {
       if (!sentence.trim()) return;
       if (voice) voice.speak(sentence, (seconds) => id === utterance && caption(sentence, seconds));
@@ -182,17 +191,28 @@ export const assistant = {
     await voice?.idle();
     if (id !== utterance) return false;
 
-    set({ mood: 'idle' });
+    set({ mood: 'idle', said: text.trim() || null });
     lingerTimer = setTimeout(() => id === utterance && set({ speech: null, caption: null }), CAPTION_LINGER_MS);
     return true;
   },
 
-  /** Stop talking, clear the bubble and look back at the user. */
+  /** Stop talking, clear the subtitles and look back at the user. What was said so far stays to be read. */
   hush() {
     utterance++;
     clearTimeout(lingerTimer);
     clearCaptions();
     voice?.stop();
-    set({ speech: null, caption: null, lookAt: null, mood: state.mood === 'speaking' ? 'idle' : state.mood });
+    set({ speech: null, caption: null, said: state.speech?.trim() || state.said, lookAt: null, mood: state.mood === 'speaking' ? 'idle' : state.mood });
+  },
+
+  /** Note what the user just said; the next thing spoken is the answer to it. */
+  hear(words: string) {
+    answering = true;
+    set({ heard: words, said: null });
+  },
+
+  /** Clear the last exchange off the screen. */
+  dismiss() {
+    set({ heard: null, said: null });
   },
 };

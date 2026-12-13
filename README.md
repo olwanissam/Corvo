@@ -10,7 +10,7 @@ A personal assistant that lives on a full screen as an animated character. You t
 
 ## What it does
 
-- **Conversation** with Claude, spoken aloud with subtitles timed to the voice.
+- **Conversation** with Claude, spoken aloud with subtitles timed to the voice. What you said and the whole reply stay on screen afterwards.
 - **Today board**: date and weather, calendar, medication, tasks and reminders, each of which can be switched on or off. Tasks and reminders can repeat daily or weekly.
 - **Morning briefing** and spoken reminders when something comes due or a calendar event is about to start.
 - **Discussion mode** for thinking things through, with web search and a list of saved topics to dig into later.
@@ -137,7 +137,7 @@ Every night after 03:00 local time, `reflect.ts` reads the conversations since i
 
 | Folder | What is there |
 | --- | --- |
-| `src/core/` | `assistant.ts` holds the character's observable state: mood, reaction, subtitle, where it is looking. Everything drives the character through it and the character only reads from it. The rest are browser mirrors of server data, the board of cards, and `brain.ts`, which talks to `/api/chat`. |
+| `src/core/` | `assistant.ts` holds the character's observable state: mood, reaction, subtitle, the last exchange, where it is looking. Everything drives the character through it and the character only reads from it. The rest are browser mirrors of server data, the board of cards, and `brain.ts`, which talks to `/api/chat`. |
 | `src/character/` | The character, an SVG drawn in code. One animation loop eases between expressions defined as plain numbers, blinks, breathes, follows the pointer and looks at cards. |
 | `src/modules/` | Capabilities as small modules with a start and a stop: the morning briefing, due reminders, glancing at changes, and dozing off when nobody is around. New ones are added to a list in `App.tsx`. |
 | `src/ui/` | The cards, the message box, web results, the history, memory, job application, ideas and release note screens, and the subtitles. |
@@ -186,7 +186,7 @@ The settings (what to look for, the hour, on or off) and the list of jobs alread
 - **Server TypeScript runs unbuilt.** Node only strips types, so the server avoids syntax that needs compiling, such as enums and parameter properties, and imports files with their `.ts` extension.
 - **Settings are read when server code loads.** Under Vite the `.env` values are only in place once the config has run, so the server modules are imported inside the plugin instead of at the top of `vite.config.ts`.
 - **Only three tools use strict schemas.** A request may only contain so many nullable parameters across its strict tools, and the full set went over that limit. The three item tools are strict; the rest are plain schemas whose input the server checks itself.
-- **The voice is the clock.** Subtitles are timed by the speaker, not by the text arriving, so they stay with the audio whichever voice is in use. A muted voice still paces them at reading speed.
+- **The voice is the clock.** Subtitles are timed by the speaker, not by the text arriving, so they stay with the audio whichever voice is in use. A muted voice still paces them at reading speed, though with the voice off the whole reply is shown as it is written instead, and once an answer has been spoken its full text stays above the message box.
 - **The server follows the user's time zone.** It may run on a machine set to UTC, so the page reports the browser's zone and the server adopts it. "Today" then means the same on both sides.
 - **Long texts are passed by reference.** Saving a résumé or logging a posting would otherwise mean the model typing out again what the user just sent. The tools instead accept "the file just sent" or "this message" and the server copies the words itself, which is faster and cannot alter them.
 - **A tailored résumé is plain text until it is delivered.** Claude writes it in a handful of line conventions (`#`, `##`, `###`, `-`), and `docx.ts` turns that into a one-column Word file. The user's original layout is not kept: only the words of a résumé are read.
@@ -217,6 +217,7 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 18. **Ideas and release notes.** The ideas Corvo keeps for what to build next were moved from the Memory screen to a screen of their own, and release notes were added. The notes live in `src/core/releases.ts`, are shown on the What's new screen, and are given to Corvo at the start of a conversation, so he can say what changed and drop an idea from his list once it exists.
 19. **A job search every morning.** Another of Corvo's own suggestions, built the day he made it: the server searches for jobs each morning, weighs them against the résumé and sends the best few on Telegram. It reuses the job applications from step 17 by logging each find as an application that has not been prepared yet.
 20. **Costing less.** The API credit ran out during testing, which prompted a look at where the tokens went. Eight changes followed, listed under "What it costs, and what keeps that down": a usage log first, then the cache lifetime, shorter conversations, moving résumé writing out of the conversation, a cheaper model for everyday talk, and cheaper scheduled jobs.
+21. **A look at the interface.** Screenshots of every screen at phone width showed the row of buttons wrapping across the character's face, and nothing of the conversation staying on screen. The buttons moved to the top on narrow screens, and the last exchange now stays above the message box.
 
 Still on the list from the first message: email, a diet tracker and a fitness tracker.
 

@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'Easier on a phone, and replies that stay',
+    changes: [
+      { kind: 'new', text: 'What you said and the whole reply now stay above the message box until your next message, so a long answer can be reread without opening History. The × clears them.' },
+      { kind: 'improved', text: 'What you said shows as soon as it is sent, which makes a misheard voice message obvious at once.' },
+      { kind: 'improved', text: 'With the voice switched off, the reply appears as it is written instead of a phrase at a time.' },
+      { kind: 'improved', text: 'On a phone the buttons sit along the top instead of across the face, the character is drawn larger, and the cards are a row to swipe through.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'Costing less to run',
     changes: [
       { kind: 'new', text: 'Every request to the model is logged with what it cost. Running npm run usage on the server prints the last two weeks by day and purpose.' },
