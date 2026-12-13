@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'He speaks as the screen opens',
+    changes: [
+      { kind: 'improved', text: 'When you ask Corvo to open a screen, he used to open it and then go quiet for three to four seconds before speaking. The screen was opened first and only then was he asked for his words. Now he says them along with opening it, so you hear him as the screen appears.' },
+      { kind: 'improved', text: 'Those replies also cost less: opening a screen now takes one request to the model instead of two.' },
+      { kind: 'improved', text: 'Before something slow, such as a web search or preparing a job application, he may say a short line first ("Let me look that up") so the wait is not silent.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'One message at a time, and a livelier screen',
     changes: [
       { kind: 'fixed', text: 'In a spoken conversation, a new message could repeat what you had said before it ("close the screen I want to look at you now okay that\'s good…"), so Corvo answered old sentences again. If you spoke again before he had started to answer, your last message was put back in the box in front of the new words. Now the box starts empty every time and each message holds only what you just said.' },

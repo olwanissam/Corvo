@@ -424,7 +424,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'show_screen',
     description:
-      "Change what is on the user's screen: open one of the app's screens, and optionally bring one thing on it into view and highlight it. Use it when the user asks to see or open something (\"open my jobs\", \"show me that idea\", \"go to the activity log\", \"close that\"), and right after you have added or found something at their request that is easier to look at than to listen to, to show it where it now lives. Do not use it otherwise: a screen that changes unasked is an interruption. It works only while the user is talking to you on the screen, not on Telegram.",
+      "Change what is on the user's screen: open one of the app's screens, and optionally bring one thing on it into view and highlight it. Use it when the user asks to see or open something (\"open my jobs\", \"show me that idea\", \"go to the activity log\", \"close that\"), and right after you have added or found something at their request that is easier to look at than to listen to, to show it where it now lives. Do not use it otherwise: a screen that changes unasked is an interruption. It works only while the user is talking to you on the screen, not on Telegram. Say what you have to say first and call this in the same turn: when it succeeds, your reply ends there.",
     input_schema: {
       type: 'object',
       properties: {

@@ -58,7 +58,33 @@ let lastRequestAt = 0;
  * and a part is sent again only when it has changed.
  */
 let shown: Record<string, string> = {};
-let running: { abort: AbortController; checkpoint: number; finished: Promise<void>; shown: Record<string, string>; exchange: Exchange } | null = null;
+interface Running {
+  abort: AbortController;
+  /** How long the conversation was before this turn. */
+  checkpoint: number;
+  /** When this turn's message was added to a user turn already waiting there: how many blocks that turn held before. */
+  joined: number | null;
+  finished: Promise<void>;
+  shown: Record<string, string>;
+  exchange: Exchange;
+}
+let running: Running | null = null;
+
+/** Take a turn back out of the conversation, leaving it as it was before the turn began. */
+function takeBack(turn: Running) {
+  conversation.length = turn.checkpoint;
+  const waiting = conversation.at(-1);
+  if (turn.joined !== null && waiting && Array.isArray(waiting.content)) waiting.content.length = turn.joined;
+}
+
+/**
+ * Tools whose call can be the end of a reply. The model is told to say its
+ * words first and call these in the same turn, so that it is heard as the
+ * screen changes. When they succeed there is nothing left to say, and the
+ * second request, which is where a reply after a tool call normally gets
+ * written and what the user used to sit waiting for, is not made at all.
+ */
+const SPOKEN_WITH = new Set(['show_screen']);
 
 /** How much of the last conversation a fresh one is shown. */
 const RECAP_EXCHANGES = 8;
@@ -162,7 +188,7 @@ export async function think(
   let cut: Exchange | null = null;
   if (running) {
     running.abort.abort();
-    conversation.length = running.checkpoint;
+    takeBack(running);
     shown = running.shown;
     cut = running.exchange;
   }
@@ -187,7 +213,7 @@ export async function think(
     said: '',
     did: [],
   };
-  const turn = (running = { abort: new AbortController(), checkpoint: conversation.length, finished, shown: { ...shown }, exchange });
+  const turn: Running = (running = { abort: new AbortController(), checkpoint: conversation.length, joined: null, finished, shown: { ...shown }, exchange });
   const { signal } = turn.abort;
 
   /* Every page found during this turn, for a topic saved from it. */
@@ -219,28 +245,38 @@ export async function think(
   const source =
     (origin !== 'telegram' ? '' : options.voice ? ', Telegram voice note' : ', Telegram message') +
     (discussing ? ', discussion mode' : '');
-  conversation.push({
-    role: 'user',
-    content: [
-      ...(earlier ? [{ type: 'text' as const, text: earlier }] : []),
-      ...(showMemory ? [{ type: 'text' as const, text: `<memory>\n${remembered}\n</memory>` }] : []),
-      /* They only change when the server is restarted with new code, so once per conversation is enough. */
-      ...(starting ? [{ type: 'text' as const, text: `<release_notes>\n${describeReleases()}\n</release_notes>` }] : []),
-      ...(changed.length > 0
-        ? [
-            {
-              type: 'text' as const,
-              text: `<current_state>\n${whole ? '' : 'Only the parts that have changed since you were last shown them. Everything else stands as it was.\n\n'}${changed.map(([, text]) => text).join('\n\n')}\n</current_state>`,
-            },
-          ]
-        : []),
-      /* A long file is shown a stretch at a time, so that what stays in the conversation stays small. */
-      ...(options.file ? [{ type: 'text' as const, text: `<file name=${JSON.stringify(options.file.name)}>\n${stretch(options.file)}\n</file>` }] : []),
-      /* Said with the message, not by changing the reply already in the conversation, which stays as it was written. */
-      ...(interrupted ? [{ type: 'text' as const, text: interrupted }] : []),
-      { type: 'text', text: `[${stamp()}${source}] ${input}` },
-    ],
-  });
+  const opening: Anthropic.Beta.BetaContentBlockParam[] = [
+    ...(earlier ? [{ type: 'text' as const, text: earlier }] : []),
+    ...(showMemory ? [{ type: 'text' as const, text: `<memory>\n${remembered}\n</memory>` }] : []),
+    /* They only change when the server is restarted with new code, so once per conversation is enough. */
+    ...(starting ? [{ type: 'text' as const, text: `<release_notes>\n${describeReleases()}\n</release_notes>` }] : []),
+    ...(changed.length > 0
+      ? [
+          {
+            type: 'text' as const,
+            text: `<current_state>\n${whole ? '' : 'Only the parts that have changed since you were last shown them. Everything else stands as it was.\n\n'}${changed.map(([, text]) => text).join('\n\n')}\n</current_state>`,
+          },
+        ]
+      : []),
+    /* A long file is shown a stretch at a time, so that what stays in the conversation stays small. */
+    ...(options.file ? [{ type: 'text' as const, text: `<file name=${JSON.stringify(options.file.name)}>\n${stretch(options.file)}\n</file>` }] : []),
+    /* Said with the message, not by changing the reply already in the conversation, which stays as it was written. */
+    ...(interrupted ? [{ type: 'text' as const, text: interrupted }] : []),
+    { type: 'text', text: `[${stamp()}${source}] ${input}` },
+  ];
+  /*
+   * A reply that ended on its tool calls (see SPOKEN_WITH) left their results
+   * as the last thing in the conversation, in a user turn that has not been
+   * sent yet. This message joins that turn, results first, as the model
+   * expects to be given them.
+   */
+  const waiting = conversation.at(-1);
+  if (waiting?.role === 'user' && Array.isArray(waiting.content)) {
+    turn.joined = waiting.content.length;
+    waiting.content.push(...opening);
+  } else {
+    conversation.push({ role: 'user', content: opening });
+  }
 
   try {
     client ??= new Anthropic();
@@ -268,7 +304,10 @@ export async function think(
         { signal },
       );
       let first = true;
+      /* Whether this request has put words in the reply, as opposed to an earlier one. */
+      let spoke = false;
       stream.on('text', (delta) => {
+        if (delta.trim()) spoke = true;
         /* Text written after a tool call continues the same spoken reply. */
         if (first && wrote) say(' ');
         first = false;
@@ -315,31 +354,35 @@ export async function think(
       /* Tell the screen what is taking the time, when something will. */
       const slow = calls.map((call) => workingOn(call.name, call.input)).find(Boolean);
       if (slow) options.onEvent?.({ type: 'working', what: slow });
-      conversation.push({
-        role: 'user',
-        content: await Promise.all(
-          calls.map(async (call) => {
-            const outcome = await changes(() =>
-              runTool(call.name, call.input, {
-                origin,
-                heard: input,
-                pages,
-                wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
-                ...(options.screen && options.onEvent && { control: (change) => options.onEvent?.({ type: 'control', ...change }), page: options.page }),
-              }),
-            );
-            exchange.did.push({ tool: call.name, input: call.input, result: outcome.content, ...(outcome.is_error && { failed: true }) });
-            return { type: 'tool_result' as const, tool_use_id: call.id, ...outcome };
-          }),
-        ),
-      });
+      const results = await Promise.all(
+        calls.map(async (call) => {
+          const outcome = await changes(() =>
+            runTool(call.name, call.input, {
+              origin,
+              heard: input,
+              pages,
+              wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
+              ...(options.screen && options.onEvent && { control: (change) => options.onEvent?.({ type: 'control', ...change }), page: options.page }),
+            }),
+          );
+          exchange.did.push({ tool: call.name, input: call.input, result: outcome.content, ...(outcome.is_error && { failed: true }) });
+          return { type: 'tool_result' as const, tool_use_id: call.id, ...outcome };
+        }),
+      );
+      conversation.push({ role: 'user', content: results });
+      /*
+       * Said and done in one request: the words came with the call and the
+       * call worked, so the reply is complete. The results stay as the last
+       * thing in the conversation and the user's next message joins them.
+       */
+      if (spoke && calls.every((call) => SPOKEN_WITH.has(call.name)) && results.every((result) => !result.is_error)) break;
     }
     /* What it changed in its own memory it already knows from doing it, so that needs no second telling. */
     if (running === turn && ownMemory) shown.memory = memory.describe();
   } catch (error) {
     /* Forget the failed turn so the next one starts from a consistent conversation, and shows again what this one was shown. */
     if (running === turn) {
-      conversation.length = turn.checkpoint;
+      takeBack(turn);
       shown = turn.shown;
     }
     exchange.problem = signal.aborted ? 'interrupted' : error instanceof Error ? error.message : String(error);
