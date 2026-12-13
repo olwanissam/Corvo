@@ -31,8 +31,8 @@ export interface ConversationState {
 /** One go at listening. */
 interface Ear {
   handle: Listening | null;
-  /** Words this message carries on from. */
-  carried: string;
+  /** It began by cutting a reply off before any of that reply was heard, so the user is still owed an answer to what they said before. */
+  unheard: boolean;
 }
 
 /**
@@ -53,7 +53,11 @@ let standby: Ear | null = null;
 let turn = 0;
 /** The message being answered. */
 let lastSaid = '';
-/** How far the assistant had got when it was last spoken over; sent along with the next message. */
+/**
+ * How far the assistant had got when it was last spoken over, sent along
+ * with the next message: the last phrase heard, or an empty string when the
+ * reply was stopped before any of it was heard. Null when there is nothing to tell.
+ */
 let spokenOver: string | null = null;
 let speakingSince = 0;
 
@@ -74,7 +78,6 @@ assistant.subscribe(() => {
 function attend(ear: Ear, quiet: boolean, hold = false) {
   ear.handle = listen({
     pause: hold ? 0 : voiceSettings.get().pause,
-    prefix: ear.carried,
     quiet,
     voiced: ears.voiced,
     onInterim: (text) => taking === ear && set({ interim: text }),
@@ -82,12 +85,12 @@ function attend(ear: Ear, quiet: boolean, hold = false) {
   });
 }
 
-/** Take down what the user says next. */
-function hear(carried = '', hold = false) {
+/** Take down what the user says next. Every message starts from nothing: what was said before has gone, and is not said again. */
+function hear(hold = false) {
   turn++;
-  const ear: Ear = { handle: null, carried };
+  const ear: Ear = { handle: null, unheard: false };
   taking = ear;
-  set({ live: true, interim: carried, armed: false });
+  set({ live: true, interim: '', armed: false });
   assistant.setMood('listening');
   attend(ear, false, hold);
 }
@@ -107,7 +110,7 @@ function arm() {
    * voice at all. The browser's own synthesiser would be heard as the user.
    */
   if (!interrupt || !ears.available || !(speaker.isHosted() || !speaker.isEnabled())) return;
-  const ear: Ear = { handle: null, carried: '' };
+  const ear: Ear = { handle: null, unheard: false };
   standby = ear;
   set({ armed: true });
   attend(ear, true);
@@ -122,16 +125,23 @@ function bargeIn() {
   standby = null;
   const { caption, said } = assistant.getState();
   const heardSome = caption !== null || said !== null;
-  /* Spoken over before a word of the answer was heard: the user had not finished, so this carries on from what they said. */
-  ear.carried = heardSome ? '' : lastSaid;
-  spokenOver = heardSome ? (caption ?? '') : null;
+  /*
+   * What is said now is a message of its own. It used to be joined on to the
+   * one before whenever the reply had not started yet, so that a thought cut
+   * short could be carried on; but then every message repeated the last, the
+   * old sentences were answered again, and anything already done for them
+   * was done twice. The server is told what went unheard instead (see
+   * `think` in server/mind.ts), and the model takes the two together.
+   */
+  ear.unheard = !heardSome;
+  spokenOver = heardSome ? caption : '';
   turn++;
   /* Stops the voice, empties its queue and, by ending the reply's stream, tells the server to stop writing it. */
   assistant.hush();
   taking = ear;
-  set({ live: true, interim: ear.carried, armed: false });
+  set({ live: true, interim: '', armed: false });
   assistant.setMood('listening');
-  if (ear.handle) ear.handle.begin(ear.carried);
+  if (ear.handle) ear.handle.begin();
   else attend(ear, false);
 }
 
@@ -157,15 +167,19 @@ ears.onVoice(() => {
   bargeIn();
 });
 
-/** Send what was said and speak the answer, with the microphone open if the user may speak over it. */
-async function answer(text: string) {
+/**
+ * Send what was said and speak the answer, with the microphone open if the
+ * user may speak over it. `again`: the same message once more, because its
+ * reply was cut off by a sound that turned out to be nothing.
+ */
+async function answer(text: string, again = false) {
   const mine = ++turn;
   lastSaid = text;
   const over = spokenOver;
   spokenOver = null;
   const handsFree = voiceSettings.get().talk === 'tap';
   if (handsFree) arm();
-  const answered = await ask(text, undefined, over ?? undefined);
+  const answered = await ask(text, undefined, over ?? undefined, again);
   /* Spoken over, or the conversation went another way. */
   if (mine !== turn) return;
   disarm();
@@ -185,8 +199,8 @@ function ended(ear: Ear, heard: Heard) {
   taking = null;
   set({ live: false, interim: '' });
   if ('text' in heard) return void answer(heard.text);
-  /* Nothing more came. A thought that was being carried on still stands as it was first said. */
-  if (ear.carried) return void answer(ear.carried);
+  /* Nothing was said after all: a cough, or a noise. The reply it cut off had not been heard, so it is asked for again. */
+  if (ear.unheard && lastSaid) return void answer(lastSaid, true);
   conversation.end();
   if (heard.problem === 'blocked') void assistant.say("I can't hear you. Microphone access is blocked for this page.");
   else if (heard.problem === 'error') void assistant.say("I couldn't reach the speech recognition service.");
@@ -221,7 +235,7 @@ export const conversation = {
     if (taking) return;
     quit();
     assistant.hush();
-    hear('', true);
+    hear(true);
   },
 
   /** Hold to talk: the button came up. */

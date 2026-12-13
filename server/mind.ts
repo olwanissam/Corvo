@@ -58,7 +58,7 @@ let lastRequestAt = 0;
  * and a part is sent again only when it has changed.
  */
 let shown: Record<string, string> = {};
-let running: { abort: AbortController; checkpoint: number; finished: Promise<void>; shown: Record<string, string> } | null = null;
+let running: { abort: AbortController; checkpoint: number; finished: Promise<void>; shown: Record<string, string>; exchange: Exchange } | null = null;
 
 /** How much of the last conversation a fresh one is shown. */
 const RECAP_EXCHANGES = 8;
@@ -85,14 +85,54 @@ export interface ThinkOptions {
   mode?: Mode;
   /** A file that came with the message, already turned into words. */
   file?: ReadFile;
-  /** The user cut the last spoken reply short by speaking over it; this is the last of it they heard. */
+  /** The user cut the last spoken reply short by speaking over it; this is the last of it they heard, or empty when they heard none. */
   spokenOver?: string;
+  /** The same message once more: its reply was cut off, unheard, by a sound that turned out to be nothing. */
+  again?: boolean;
   /** Told about web searches as they start and as their results come back, about anything written for a job application, and about changes to make on the screen. */
   onEvent?: (event: Exclude<ReplyEvent, { type: 'text' }>) => void;
   /** The message came from the page, which can be told to change what it shows. */
   screen?: boolean;
   /** What that page said about itself. */
   page?: PageState;
+}
+
+/** Tools that only look something up. Cut off, they have changed nothing, and may simply be called again. */
+const READS = new Set(['web_search', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications']);
+
+const short = (value: unknown, most: number) => {
+  const words = (typeof value === 'string' ? value : JSON.stringify(value ?? '')).replace(/\s+/g, ' ').trim();
+  return words.length > most ? `${words.slice(0, most - 1)}…` : words;
+};
+
+/**
+ * What to tell the model when its last reply did not reach the user whole.
+ *
+ * `cut` is a turn that was still being written when this message arrived:
+ * it was stopped and taken back out of the conversation, so the model has
+ * no memory of the message it answered, nor of anything it had already
+ * done for it. Both are said here, in this message, so that the page never
+ * has to send the user's earlier words a second time: sent again they were
+ * answered again, and what had been done for them was done twice.
+ */
+function interruption(cut: Exchange | null, options: ThinkOptions): string | null {
+  const heardNone = options.spokenOver === '';
+  if (!cut) {
+    if (options.spokenOver === undefined) return null;
+    if (options.again) return '[A sound on the user\'s side cut your last reply off before they heard any of it. This is their message again: give them the answer, without doing again anything you already did for it.]';
+    return heardNone
+      ? '[The user spoke again before hearing any of your last reply. Take this message together with it.]'
+      : `[The user spoke over your last reply and stopped it. The last of it they heard was: ${JSON.stringify(options.spokenOver)}]`;
+  }
+  const done = cut.did.filter((step) => !step.failed && !READS.has(step.tool)).slice(0, 6).map((step) => `${step.tool} ${short(step.input, 120)}, which returned ${JSON.stringify(short(step.result, 140))}`);
+  return (
+    '[' +
+    (options.again ? 'This is the same message again.' : `Just before this the user said: ${JSON.stringify(short(cut.heard, 500))}.`) +
+    ` Your reply to ${options.again ? 'it' : 'that'} was cut off ${options.spokenOver ? `after they had heard ${JSON.stringify(options.spokenOver)}` : 'before they heard any of it'}, and it is not in this conversation.` +
+    (done.length > 0 ? ` For it you had already done the following, which stands: ${done.join('; ')}. Do not do any of that again.` : '') +
+    (options.again ? ' Give them the answer.' : ' Answer whatever of it is still open together with this message.') +
+    ']'
+  );
 }
 
 const stamp = () =>
@@ -118,10 +158,13 @@ export async function think(
 ) {
   await Promise.all([store.ready, topics.ready, memory.ready, applications.ready]);
   while (options.wait && running) await running.finished;
+  /* A turn still being written is stopped and taken back out; this message is told what it was. */
+  let cut: Exchange | null = null;
   if (running) {
     running.abort.abort();
     conversation.length = running.checkpoint;
     shown = running.shown;
+    cut = running.exchange;
   }
   const mode: Mode = options.mode === 'discuss' ? 'discuss' : 'assist';
   const discussing = mode === 'discuss';
@@ -136,9 +179,6 @@ export async function think(
   const effort = discussing ? 'medium' : 'low';
   let finish = () => {};
   const finished = new Promise<void>((resolve) => (finish = resolve));
-  const turn = (running = { abort: new AbortController(), checkpoint: conversation.length, finished, shown: { ...shown } });
-  const { signal } = turn.abort;
-
   const exchange: Exchange = {
     at: new Date().toISOString(),
     channel: origin === 'telegram' ? 'telegram' : 'chat',
@@ -147,6 +187,9 @@ export async function think(
     said: '',
     did: [],
   };
+  const turn = (running = { abort: new AbortController(), checkpoint: conversation.length, finished, shown: { ...shown }, exchange });
+  const { signal } = turn.abort;
+
   /* Every page found during this turn, for a topic saved from it. */
   const pages: Finding[] = [];
   /* Whatever this reply changes goes into the activity log as one batch, under the channel it came through. */
@@ -157,6 +200,7 @@ export async function think(
   };
 
   const starting = conversation.length === 0;
+  const interrupted = interruption(cut, options);
   const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), starting ? recap() : '']);
   /* Each part of the state, and which of them this conversation has not seen as they are now. */
   const parts: Record<string, string> = {
@@ -193,7 +237,7 @@ export async function think(
       /* A long file is shown a stretch at a time, so that what stays in the conversation stays small. */
       ...(options.file ? [{ type: 'text' as const, text: `<file name=${JSON.stringify(options.file.name)}>\n${stretch(options.file)}\n</file>` }] : []),
       /* Said with the message, not by changing the reply already in the conversation, which stays as it was written. */
-      ...(options.spokenOver ? [{ type: 'text' as const, text: `[The user spoke over your last reply and stopped it. The last of it they heard was: ${JSON.stringify(options.spokenOver)}]` }] : []),
+      ...(interrupted ? [{ type: 'text' as const, text: interrupted }] : []),
       { type: 'text', text: `[${stamp()}${source}] ${input}` },
     ],
   });

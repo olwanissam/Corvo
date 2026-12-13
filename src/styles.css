@@ -493,7 +493,7 @@ body {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 12px 40px rgb(2 6 16 / 0.45);
-  animation: card-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation: card-in 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 
 .toggles button span {
@@ -708,7 +708,7 @@ body {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 12px 40px rgb(2 6 16 / 0.45);
-  animation: card-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation: card-in 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
   transition:
     border-color 0.25s ease,
     box-shadow 0.25s ease;
@@ -1477,7 +1477,8 @@ body {
 }
 
 .memory .memories {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.35rem;
 }
 
@@ -1750,7 +1751,8 @@ body {
 }
 
 .ideas ul {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.6rem;
 }
 
@@ -2280,10 +2282,11 @@ body {
   animation: toast-in 0.25s ease both;
 }
 
+/* In from the corner they sit in. Going, they shrink away: see `Fold` in src/ui/motion.tsx. */
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(-0.5rem);
+    transform: var(--toast-from, translateX(1.5rem)) scale(0.96);
   }
 }
 
@@ -2379,6 +2382,8 @@ body {
     top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.4rem);
     right: 0.75rem;
     width: calc(100% - 1.5rem);
+    /* Across the width here, so they come down from the toolbar instead of in from the side. */
+    --toast-from: translateY(-0.6rem);
   }
 }
 
@@ -2412,5 +2417,144 @@ body {
     animation: none;
     background-color: rgb(116 236 255 / 0.14);
     box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
+  }
+}
+
+/*
+ * Movement. Things arrive and go in about a fifth of a second instead of
+ * popping. Arriving is plain CSS. Leaving needs the element kept a moment
+ * longer, marked `data-leaving`, which src/ui/motion.tsx does; rows that
+ * grow in and fold away at their own height are animated there too.
+ */
+:root {
+  --enter: 200ms;
+  --leave: 170ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Whatever is on its way out can no longer be pressed. */
+[data-leaving] {
+  pointer-events: none;
+}
+
+/* Screens: the backdrop fades and the panel rises into place, and both go back the way they came. */
+.history-panel {
+  animation: panel-in var(--enter) var(--ease) both;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.97);
+  }
+}
+
+.history[data-leaving] {
+  animation: history-out var(--leave) ease both;
+}
+
+.history[data-leaving] .history-panel {
+  animation: panel-out var(--leave) ease both;
+}
+
+@keyframes history-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.97);
+  }
+}
+
+/* The menu opens out of its button. */
+.menu {
+  transform-origin: top left;
+  animation: menu-in 150ms var(--ease) both;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.3rem) scale(0.94);
+  }
+}
+
+.menu[data-leaving] {
+  animation: menu-out 120ms ease both;
+}
+
+@keyframes menu-out {
+  to {
+    opacity: 0;
+    transform: translateY(-0.2rem) scale(0.96);
+  }
+}
+
+/* The row of card switches slides out from the toolbar with the board. */
+.toggles .switches {
+  animation: switches-in var(--enter) var(--ease) both;
+}
+
+@keyframes switches-in {
+  from {
+    opacity: 0;
+    transform: translateX(-0.5rem);
+  }
+}
+
+/* The side panels (web results, saved topics) leave towards the edge they came from. */
+.findings[data-leaving] {
+  animation: findings-out var(--leave) ease both;
+}
+
+@keyframes findings-out {
+  to {
+    opacity: 0;
+    transform: translateX(-0.6rem) scale(0.97);
+  }
+}
+
+/* Ticking something off: the line through it and the fading are eased, not switched. */
+.card li label span {
+  text-decoration: line-through;
+  text-decoration-color: transparent;
+  transition:
+    color var(--enter) ease,
+    text-decoration-color var(--enter) ease;
+}
+
+.card li[data-done='true'] label span {
+  text-decoration-color: currentcolor;
+}
+
+/* The toolbar's buttons give a little under the finger. */
+.toggles button {
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.12s ease;
+}
+
+.toggles button:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-panel,
+  .menu,
+  .toggles .switches,
+  .toggles button,
+  .card li label span {
+    animation: none;
+    transition: none;
+  }
+
+  .toggles button:active {
+    transform: none;
   }
 }

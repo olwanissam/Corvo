@@ -32,11 +32,8 @@ export interface Listening {
   stop(): void;
   /** Stop and report nothing at all. */
   cancel(): void;
-  /**
-   * For a listener started quiet: what is heard from now on counts.
-   * `prefix` is put in front of it, for a thought being carried on.
-   */
-  begin(prefix?: string): void;
+  /** For a listener started quiet: what is heard from now on counts. */
+  begin(): void;
 }
 
 export interface ListenOptions {
@@ -46,8 +43,6 @@ export interface ListenOptions {
   onEnd(heard: Heard): void;
   /** Milliseconds of quiet after the last word before the message is taken as finished. 0: only `stop()` ends it. */
   pause: number;
-  /** Words already said, which what is heard carries on from. */
-  prefix?: string;
   /** Start quiet: listen, but report nothing and never finish, until `begin()`. Used while the assistant is talking. */
   quiet?: boolean;
   /** Whether a voice can be heard right now, when something can tell. The message is not finished while one can. */
@@ -88,7 +83,6 @@ export function listen(options: ListenOptions): Listening {
   }
 
   let engine: Recognition | null = null;
-  let prefix = options.prefix?.trim() ?? '';
   /** Words from the recogniser's earlier runs, and from its present one. */
   let earlier = '';
   let now = '';
@@ -106,8 +100,8 @@ export function listen(options: ListenOptions): Listening {
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
   let startTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /* Only what this one call has heard. Each message gets a listener of its own, so nothing from the message before can be in it. */
   const said = () => [earlier, now].filter(Boolean).join(' ');
-  const text = () => [prefix, earlier, now].filter(Boolean).join(' ');
 
   const clearTimers = () => {
     clearTimeout(pauseTimer);
@@ -119,7 +113,7 @@ export function listen(options: ListenOptions): Listening {
     if (over) return;
     over = true;
     clearTimers();
-    options.onEnd(said() ? { text: text() } : { problem });
+    options.onEnd(said() ? { text: said() } : { problem });
   };
 
   /** Ask the recogniser for its last word on what it heard, then report. */
@@ -145,7 +139,7 @@ export function listen(options: ListenOptions): Listening {
       /* Nothing yet. The recogniser gives up on silence by itself, except after `begin()`, which sets its own limit. */
       return;
     }
-    const patience = options.pause * (UNFINISHED.test(text()) ? UNFINISHED_FACTOR : 1);
+    const patience = options.pause * (UNFINISHED.test(said()) ? UNFINISHED_FACTOR : 1);
     const check = () => {
       const quietFor = Date.now() - lastWordAt;
       /* Still making sound, with the words not there yet: give it longer, within reason. */
@@ -174,7 +168,7 @@ export function listen(options: ListenOptions): Listening {
         if (lastWordAt - firstWordAt > QUIET_REFRESH_MS) refresh();
         return;
       }
-      options.onInterim(text());
+      options.onInterim(said());
       expect();
     };
     recognition.onerror = ({ error }) => {
@@ -251,13 +245,12 @@ export function listen(options: ListenOptions): Listening {
       }
     },
 
-    begin(carried) {
+    begin() {
       if (!quiet || over) return;
       quiet = false;
-      if (carried?.trim()) prefix = carried.trim();
       /* Words from longer ago than the voice that set this off are not the user's. */
       if (said() && (earlier || Date.now() - firstWordAt > OWN_WORDS_MS)) refresh();
-      options.onInterim(text());
+      options.onInterim(said());
       if (said()) return expect();
       if (!options.pause) return;
       const giveUp = () => {

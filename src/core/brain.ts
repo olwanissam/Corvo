@@ -10,8 +10,11 @@ import { session } from './session';
  * which holds the API key and calls the language model.
  */
 export interface Brain {
-  /** `spokenOver`: the user spoke over the last reply, and this is the last of it they heard. */
-  respond(input: string, file?: File, spokenOver?: string): AsyncIterable<string>;
+  /**
+   * `spokenOver`: the user spoke over the last reply, and this is the last of it they heard; empty when they heard none.
+   * `again`: the same message once more, its reply having been cut off unheard.
+   */
+  respond(input: string, file?: File, spokenOver?: string, again?: boolean): AsyncIterable<string>;
   /** Give up on the reply being written, if there is one. */
   cancel?(): void;
 }
@@ -23,7 +26,7 @@ let inflight: AbortController | null = null;
 
 /** Talks to this app's server, which holds the conversation and the API key. */
 const serverBrain: Brain = {
-  async *respond(input, file, spokenOver) {
+  async *respond(input, file, spokenOver, again) {
     inflight?.abort();
     const controller = (inflight = new AbortController());
 
@@ -44,7 +47,7 @@ const serverBrain: Brain = {
         response = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: input, mode, ...(spokenOver && { spokenOver }), ...(page && { page }) }),
+          body: JSON.stringify({ text: input, mode, ...(spokenOver !== undefined && { spokenOver }), ...(again && { again }), ...(page && { page }) }),
           signal: controller.signal,
         });
       }
@@ -105,9 +108,11 @@ export function setBrain(next: Brain) {
  * Hand the user's words, and a file if they attached one, to the brain and
  * speak the answer. Resolves true when the answer was spoken to the end.
  * `spokenOver` is passed when the user cut the last reply short by speaking:
- * the last of it they heard, so the model does not assume they heard it all.
+ * the last of it they heard (empty when none), so the model does not assume
+ * they heard it all. `again` marks a message sent a second time because its
+ * reply was cut off by a noise.
  */
-export async function ask(input: string, file?: File, spokenOver?: string) {
+export async function ask(input: string, file?: File, spokenOver?: string, again?: boolean) {
   const heard = file ? (input ? `${file.name}: ${input}` : file.name) : input;
   assistant.hush();
   assistant.hear(heard);
@@ -115,7 +120,7 @@ export async function ask(input: string, file?: File, spokenOver?: string) {
   if (file) assistant.work(`Reading ${file.name}…`);
   try {
     /* Being hushed cancels the request at once, even before the first word of the reply has arrived. */
-    const answered = await assistant.say(brain.respond(input, file, spokenOver), () => brain.cancel?.());
+    const answered = await assistant.say(brain.respond(input, file, spokenOver, again), () => brain.cancel?.());
     controls.done(answered);
     return answered;
   } catch (error) {

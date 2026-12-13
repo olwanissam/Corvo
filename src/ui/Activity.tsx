@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ACTOR_NAMES, activityLog, type Activity as Entry, type Actor } from '../core/activity';
 import { session } from '../core/session';
+import { usePresence } from './motion';
 
 const FILTERS: { name: string; by: Actor[] | null }[] = [
   { name: 'Everything', by: null },
@@ -24,6 +25,7 @@ function dayName(at: string) {
 /** Every change made to what the assistant keeps, by whom and when, newest first. */
 export function Activity() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().activity);
+  const { shown, leaving } = usePresence(open);
   const { entries, more } = useSyncExternalStore(activityLog.subscribe, activityLog.getState);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState(0);
@@ -45,7 +47,7 @@ export function Activity() {
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!shown) return null;
 
   const wanted = FILTERS[filter].by;
   const listed = (entries ?? []).filter((entry) => !wanted || wanted.includes(entry.by));
@@ -59,7 +61,7 @@ export function Activity() {
   };
 
   return (
-    <div className="history activity" role="dialog" aria-modal="true" aria-label="Activity" onClick={() => session.showActivity(false)}>
+    <div className="history activity" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label="Activity" onClick={() => session.showActivity(false)}>
       <div className="history-panel" onClick={(event) => event.stopPropagation()}>
         <header>
           <h2>Activity</h2>

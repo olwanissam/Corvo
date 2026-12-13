@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { ASSISTANT_NAME } from '../config';
 import type { PastExchange } from '../core/items';
 import { session } from '../core/session';
+import { usePresence } from './motion';
 
 /** A pause this long between two exchanges starts a new session. */
 const SESSION_GAP_MS = 30 * 60_000;
@@ -97,6 +98,7 @@ const matches = (exchange: PastExchange, words: string) =>
 /** Every conversation with the assistant, grouped into sessions, newest first. */
 export function History() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().history);
+  const { shown, leaving } = usePresence(open);
   const [exchanges, setExchanges] = useState<PastExchange[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [more, setMore] = useState(false);
@@ -133,11 +135,11 @@ export function History() {
     return intoSessions(wanted ? exchanges.filter((exchange) => matches(exchange, wanted)) : exchanges);
   }, [exchanges, words]);
 
-  if (!open) return null;
+  if (!shown) return null;
   const searching = words.trim() !== '';
 
   return (
-    <div className="history" role="dialog" aria-modal="true" aria-label="Chat history" onClick={() => session.showHistory(false)}>
+    <div className="history" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label="Chat history" onClick={() => session.showHistory(false)}>
       <div className="history-panel" ref={panel} tabIndex={-1} onClick={(event) => event.stopPropagation()}>
         <header>
           <h2>History</h2>

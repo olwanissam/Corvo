@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type Ref } from 'react';
 import { ALL_CARDS, board, type CardId } from '../core/board';
 import { calendar, clockOf, eventsOn } from '../core/calendar';
 import { weather } from '../core/weather';
@@ -10,6 +10,7 @@ import { activityLog } from '../core/activity';
 import { session } from '../core/session';
 import { topics } from '../core/topics';
 import { brief } from '../modules/today';
+import { Fold, useFold, useLingering, usePresence } from './motion';
 
 const LISTS: Record<Kind, { title: string; empty: string; add: string; timed: boolean }> = {
   medication: { title: 'Medication', empty: 'No medications yet.', add: 'Add a medication', timed: true },
@@ -31,6 +32,14 @@ export function Board() {
   const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id });
   const [menu, setMenu] = useState(false);
   const more = useRef<HTMLDivElement>(null);
+  /* The menu and the cards stay a moment while they go, so they can be seen going. */
+  const menuPresence = usePresence(menu);
+  const boardPresence = usePresence(open);
+  /* Cards that come with the board arrive by its own animation; one switched on afterwards grows into its place. */
+  const settled = useRef(false);
+  useEffect(() => {
+    settled.current = open;
+  }, [open]);
 
   /* The menu closes on a click anywhere else, and on Escape. */
   useEffect(() => {
@@ -88,8 +97,8 @@ export function Board() {
               Menu
               {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
             </button>
-            {menu && (
-              <div className="menu" role="menu">
+            {menuPresence.shown && (
+              <div className="menu" role="menu" data-leaving={menuPresence.leaving || undefined}>
                 {screens.map((screen) => (
                   <button
                     key={screen.name}
@@ -118,21 +127,47 @@ export function Board() {
           </div>
         )}
       </div>
-      {open && (
-        <div className="board">
+      {boardPresence.shown && (
+        <div className="board" data-leaving={boardPresence.leaving || undefined}>
           <div className="board-col">
-            {shows('date') && <DateCard {...card('date')} />}
-            {shows('calendar') && <CalendarCard {...card('calendar')} />}
-            {shows('medication') && <ListCard kind="medication" {...card('medication')} />}
+            <Slot when={shows('date')} grow={settled.current}>{(motion) => <DateCard {...card('date')} {...motion} />}</Slot>
+            <Slot when={shows('calendar')} grow={settled.current}>{(motion) => <CalendarCard {...card('calendar')} {...motion} />}</Slot>
+            <Slot when={shows('medication')} grow={settled.current}>{(motion) => <ListCard kind="medication" {...card('medication')} {...motion} />}</Slot>
           </div>
           <div className="board-col">
-            {shows('task') && <ListCard kind="task" {...card('task')} />}
-            {shows('reminder') && <ListCard kind="reminder" {...card('reminder')} />}
+            <Slot when={shows('task')} grow={settled.current}>{(motion) => <ListCard kind="task" {...card('task')} {...motion} />}</Slot>
+            <Slot when={shows('reminder')} grow={settled.current}>{(motion) => <ListCard kind="reminder" {...card('reminder')} {...motion} />}</Slot>
           </div>
         </div>
       )}
     </div>
   );
+}
+
+interface CardMotion {
+  ref: Ref<HTMLElement>;
+  'data-leaving'?: true;
+}
+
+/**
+ * One card's place on the board. A card switched on while the board is up
+ * grows into its place, and one switched off, or closed with the board,
+ * folds away, so the cards around it move instead of jumping.
+ */
+function Slot({ when, grow, children }: { when: boolean; grow: boolean; children: (motion: CardMotion) => ReactNode }) {
+  const { shown, leaving } = usePresence(when);
+  return shown ? (
+    <Folding grow={grow} leaving={leaving}>
+      {children}
+    </Folding>
+  ) : null;
+}
+
+function Folding({ grow, leaving, children }: { grow: boolean; leaving: boolean; children: (motion: CardMotion) => ReactNode }) {
+  /* Decided once, when the card arrives. */
+  const [entering] = useState(grow);
+  const ref = useFold<HTMLElement>(entering, leaving);
+  return children({ ref, ...(leaving && { 'data-leaving': true as const }) });
 }
 
 function DateCard(props: object) {
@@ -230,6 +265,8 @@ function ListCard({ kind, ...props }: { kind: Kind }) {
   const left = items.filter((item) => !isDone(item) && !isLater(item)).length;
 
   const removed = useSyncExternalStore(knowledge.subscribe, knowledge.getRemoved);
+  /* A row just removed stays a moment to fold away, and a new one grows in. */
+  const rows = useLingering(items, (item) => item.id);
 
   const onAdd = (event: FormEvent) => {
     event.preventDefault();
@@ -247,12 +284,12 @@ function ListCard({ kind, ...props }: { kind: Kind }) {
         {items.length > 0 && <span>{left ? `${left} left` : 'all done'}</span>}
       </h2>
 
-      {items.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="empty">{empty}</p>
       ) : (
         <ul>
-          {items.map((item) => (
-            <li key={item.id} data-id={item.id} data-done={isDone(item)}>
+          {rows.map(({ item, entering, leaving }) => (
+            <Fold key={item.id} entering={entering} leaving={leaving} data-id={item.id} data-done={isDone(item)}>
               <label>
                 <input type="checkbox" checked={isDone(item)} onChange={() => knowledge.toggleDone(item.id)} />
                 <span>
@@ -286,7 +323,7 @@ function ListCard({ kind, ...props }: { kind: Kind }) {
               <button aria-label={`Remove ${item.text}`} title="Remove" onClick={() => knowledge.remove(item.id)}>
                 ×
               </button>
-            </li>
+            </Fold>
           ))}
         </ul>
       )}

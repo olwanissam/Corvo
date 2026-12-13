@@ -5,6 +5,7 @@ import { ASSISTANT_NAME } from '../config';
 import { copyText } from '../core/clipboard';
 import { APPLICATION_STATUSES, isFind, type Application, type ApplicationStatus, type Resume } from '../core/items';
 import { session } from '../core/session';
+import { usePresence } from './motion';
 
 const STATUS_NAMES: Record<ApplicationStatus, string> = {
   found: 'Found for you',
@@ -23,6 +24,7 @@ const json = (method: string, body: unknown) => ({ method, headers: { 'Content-T
 /** The job hunt: the résumé on file and every application, with what was written for each. */
 export function Applications() {
   const { jobs: open, fresh } = useSyncExternalStore(session.subscribe, session.getState);
+  const { shown, leaving } = usePresence(open);
   const [list, setList] = useState<Application[] | null>(null);
   const [resume, setResume] = useState<Resume | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export function Applications() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (!open) return null;
+  if (!shown) return null;
 
   const change = async (id: string, patch: { status?: ApplicationStatus; followUpOn?: string | null }) => {
     await fetch(`/api/applications/${id}`, json('PATCH', patch));
@@ -103,7 +105,7 @@ export function Applications() {
   };
 
   return (
-    <div className="history jobs" role="dialog" aria-modal="true" aria-label="Job applications" onClick={() => session.showJobs(false)}>
+    <div className="history jobs" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label="Job applications" onClick={() => session.showJobs(false)}>
       <div className="history-panel" onClick={(event) => event.stopPropagation()}>
         <header>
           <h2>Job applications</h2>

@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import { dayKey } from '../core/items';
 import { session } from '../core/session';
+import { usePresence } from './motion';
 
 /** One day's requests for one purpose, as /api/usage gives them. */
 interface Row {
@@ -33,6 +34,7 @@ const dayName = (day: string, today: string) =>
 /** What the model has cost, by day and by what it was doing. */
 export function Usage() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().usage);
+  const { shown, leaving } = usePresence(open);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -49,7 +51,7 @@ export function Usage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (!open) return null;
+  if (!shown) return null;
 
   const today = dayKey();
   const weekAgo = new Date();
@@ -58,7 +60,7 @@ export function Usage() {
   const days = [...new Set((rows ?? []).map((row) => row.day))];
 
   return (
-    <div className="history usage" role="dialog" aria-modal="true" aria-label="Usage" onClick={() => session.showUsage(false)}>
+    <div className="history usage" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label="Usage" onClick={() => session.showUsage(false)}>
       <div className="history-panel" onClick={(event) => event.stopPropagation()}>
         <header>
           <h2>What {ASSISTANT_NAME} has cost</h2>

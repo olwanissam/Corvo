@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { ACTOR_NAMES, activityLog, type Toast } from '../core/activity';
 import { controls } from '../core/control';
 import { session } from '../core/session';
+import { Fold, useLast, useLingering, usePresence } from './motion';
 
 /** How many of a toast's changes are spelled out; the rest are counted. */
 const SHOWN = 3;
@@ -13,13 +14,17 @@ const heading = (toast: Toast) =>
 export function Toasts() {
   const { toasts } = useSyncExternalStore(activityLog.subscribe, activityLog.getState);
   /* Something the assistant would have shown, had the user not been busy elsewhere. */
-  const offer = useSyncExternalStore(controls.subscribe, controls.getOffer);
-  if (toasts.length === 0 && !offer) return null;
+  const current = useSyncExternalStore(controls.subscribe, controls.getOffer);
+  /* A notice that is dismissed, or has had its time, stays a moment to shrink away. */
+  const rows = useLingering(toasts, (toast) => toast.key);
+  const offering = usePresence(Boolean(current));
+  const offer = useLast(current);
+  if (rows.length === 0 && !offering.shown) return null;
 
   return (
     <div className="toasts" role="status" aria-live="polite">
-      {offer && (
-        <div className="toast offer" data-by="assistant">
+      {offering.shown && offer && (
+        <Fold as="div" leaving={offering.leaving} className="toast offer" data-by="assistant">
           <button className="toast-body" title={`Show ${offer.what}`} onClick={controls.accept}>
             <strong>{ACTOR_NAMES.assistant}</strong>
             <span>Wants to show you {offer.what}.</span>
@@ -30,13 +35,15 @@ export function Toasts() {
               ×
             </button>
           </div>
-        </div>
+        </Fold>
       )}
-      {toasts.map((toast) => {
+      {rows.map(({ item: toast, leaving }) => {
         const undoable = toast.entries.filter((entry) => entry.undoable).length;
         return (
-          <div
+          <Fold
+            as="div"
             key={toast.key}
+            leaving={leaving}
             className="toast"
             data-by={toast.by}
             data-outcome={toast.outcome ?? 'fresh'}
@@ -78,7 +85,7 @@ export function Toasts() {
                 </button>
               </div>
             )}
-          </div>
+          </Fold>
         );
       })}
     </div>

@@ -42,13 +42,14 @@ function pageState(value: unknown): PageState | undefined {
 }
 
 /** Think about what was said and stream the answer. Failures before the first byte come back as a JSON `{ error }`. */
-async function answer(res: ServerResponse, text: string, discuss: boolean, page: PageState | undefined, file?: ReadFile, spokenOver?: string) {
+async function answer(res: ServerResponse, text: string, discuss: boolean, page: PageState | undefined, file?: ReadFile, spokenOver?: string, again?: boolean) {
   try {
     const write = streamTo(res);
     await think(text, 'assistant', (delta) => write({ type: 'text', delta }), {
       mode: discuss ? 'discuss' : 'assist',
       file,
       spokenOver,
+      again,
       onEvent: write,
       screen: true,
       page,
@@ -65,7 +66,7 @@ async function answer(res: ServerResponse, text: string, discuss: boolean, page:
 }
 
 /**
- * POST /api/chat  { text, mode?, spokenOver?, page? }  ->  the reply as a stream of ReplyEvent
+ * POST /api/chat  { text, mode?, spokenOver?, again?, page? }  ->  the reply as a stream of ReplyEvent
  * objects, one JSON object per line. Failures before the first byte come
  * back as a JSON `{ error }` with an error status, where the error is a
  * sentence the character can say out loud.
@@ -76,18 +77,21 @@ export async function handleChat(req: IncomingMessage, res: ServerResponse) {
   let text: string;
   let discuss = false;
   let spokenOver: string | undefined;
+  let again = false;
   let page: PageState | undefined;
   try {
-    const body = (await readJson(req)) as { text?: unknown; mode?: unknown; spokenOver?: unknown; page?: unknown };
+    const body = (await readJson(req)) as { text?: unknown; mode?: unknown; spokenOver?: unknown; again?: unknown; page?: unknown };
+    again = body.again === true;
     page = pageState(body.page);
     if (typeof body.text !== 'string' || !body.text.trim()) throw new Error('No text');
     text = body.text.trim();
     discuss = body.mode === 'discuss';
-    if (typeof body.spokenOver === 'string' && body.spokenOver.trim()) spokenOver = body.spokenOver.replace(/\s+/g, ' ').trim().slice(0, 200);
+    /* An empty one says the reply was stopped before any of it was heard. */
+    if (typeof body.spokenOver === 'string') spokenOver = body.spokenOver.replace(/\s+/g, ' ').trim().slice(0, 200);
   } catch {
     return fail(res, 400, "I couldn't read that message.");
   }
-  await answer(res, text, discuss, page, undefined, spokenOver);
+  await answer(res, text, discuss, page, undefined, spokenOver, again);
 }
 
 /**

@@ -5,10 +5,12 @@ import { ears } from '../voice/ears';
 import { canListen } from '../voice/listener';
 import { MAX_DELAY_MS, PAUSES, voiceSettings } from '../voice/settings';
 import { wake } from '../voice/wake';
+import { usePresence } from './motion';
 
 /** How the user talks to the assistant and hears it: hands free or hold to talk, how long a pause ends a message, and so on. */
 export function VoiceSettings() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().voice);
+  const { shown, leaving } = usePresence(open);
   const settings = useSyncExternalStore(voiceSettings.subscribe, voiceSettings.get);
   const waking = useSyncExternalStore(wake.subscribe, wake.getState);
 
@@ -19,12 +21,12 @@ export function VoiceSettings() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (!open) return null;
+  if (!shown) return null;
 
   const handsFree = settings.talk === 'tap';
 
   return (
-    <div className="history voice" role="dialog" aria-modal="true" aria-label="Voice" onClick={() => session.showVoice(false)}>
+    <div className="history voice" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label="Voice" onClick={() => session.showVoice(false)}>
       <div className="history-panel" onClick={(event) => event.stopPropagation()}>
         <header>
           <h2>Voice</h2>

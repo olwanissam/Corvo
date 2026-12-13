@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'One message at a time, and a livelier screen',
+    changes: [
+      { kind: 'fixed', text: 'In a spoken conversation, a new message could repeat what you had said before it ("close the screen I want to look at you now okay that\'s good…"), so Corvo answered old sentences again. If you spoke again before he had started to answer, your last message was put back in the box in front of the new words. Now the box starts empty every time and each message holds only what you just said.' },
+      { kind: 'fixed', text: 'When you speak before he has answered, he is told what he was in the middle of and what he had already done for it, so he finishes the thought without doing anything twice.' },
+      { kind: 'new', text: 'The interface moves. Notices slide in from the corner and shrink away; tasks, reminders, memories, ideas and saved topics grow in when added and fold away when removed, and a tick eases its line through the words; the day\'s cards, the screens in the Menu and the Menu itself open and close with a quick slide instead of popping. Everything takes a quarter of a second or less.' },
+      { kind: 'new', text: 'If your device is set to reduce motion, none of that moves: things appear and disappear at once, as before.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'Corvo can work the screen',
     changes: [
       { kind: 'new', text: 'Ask Corvo to open or close any screen and he does it: Today, Discuss, History, Activity, Memory, Jobs, Ideas, Usage, the Voice settings or What\'s new ("open my jobs", "show me the activity log", "close that"). It is made for talking: with a screen open the message box is covered, but he still hears you.' },

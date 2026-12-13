@@ -3,13 +3,16 @@ import { ASSISTANT_NAME } from '../config';
 import { copyText } from '../core/clipboard';
 import { ideas } from '../core/ideas';
 import { session } from '../core/session';
+import { Fold, useLingering, usePresence } from './motion';
 
 const day = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /** What the assistant thinks is worth building for it next, and anything the user adds to that list. */
 export function Ideas() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().ideas);
+  const { shown, leaving } = usePresence(open);
   const list = useSyncExternalStore(ideas.subscribe, ideas.getAll);
+  const rows = useLingering(list, (idea) => idea.id);
   const [text, setText] = useState('');
   const [copied, setCopied] = useState('');
 
@@ -20,7 +23,7 @@ export function Ideas() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (!open) return null;
+  if (!shown) return null;
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -35,7 +38,7 @@ export function Ideas() {
   };
 
   return (
-    <div className="history ideas" role="dialog" aria-modal="true" aria-label="Ideas" onClick={() => session.showIdeas(false)}>
+    <div className="history ideas" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label="Ideas" onClick={() => session.showIdeas(false)}>
       <div className="history-panel" onClick={(event) => event.stopPropagation()}>
         <header>
           <h2>Worth building next</h2>
@@ -52,8 +55,8 @@ export function Ideas() {
           </p>
           {list.length === 0 && <p className="hint">Nothing waiting. {ASSISTANT_NAME} adds an idea here when he runs into something he can't do for you yet.</p>}
           <ul>
-            {list.map((idea) => (
-              <li key={idea.id} data-id={idea.id}>
+            {rows.map(({ item: idea, entering, leaving: going }) => (
+              <Fold key={idea.id} entering={entering} leaving={going} data-id={idea.id}>
                 <p>{idea.text}</p>
                 <div>
                   <small>Noted {day(idea.savedAt)}</small>
@@ -63,7 +66,7 @@ export function Ideas() {
                     Remove
                   </button>
                 </div>
-              </li>
+              </Fold>
             ))}
           </ul>
         </div>
