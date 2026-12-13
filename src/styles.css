@@ -2659,3 +2659,669 @@ body {
     transform: none;
   }
 }
+
+/* The Health screen: a score, the profile, medications, training, cardio and a body map. */
+.toggles .heart {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-inline: 0.85rem;
+}
+
+.heart svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.heart b {
+  font-variant-numeric: tabular-nums;
+}
+
+.health {
+  --series: #338ced;
+  --ink-2: rgb(241 246 251 / 0.62);
+  --grid: rgb(255 255 255 / 0.09);
+  --axis: rgb(255 255 255 / 0.24);
+  --surface: #0a1322;
+}
+
+.health .history-panel {
+  width: min(62rem, 100%);
+}
+
+.health .spacer {
+  flex: 1;
+}
+
+.health section {
+  min-width: 0;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.03);
+}
+
+.health .history-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1rem;
+}
+
+.health .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.health h3 {
+  margin: 0 0 0.6rem;
+}
+
+.health h3:not(:first-child) {
+  margin-top: 1.2rem;
+}
+
+.health .label {
+  display: block;
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.health p.quiet,
+.health small {
+  color: var(--ink-2);
+}
+
+.health p.quiet {
+  max-width: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.health ul,
+.health ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A bar filled to a share of its length; the track is a faint step of the same colour. */
+.meter {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: rgb(116 236 255 / 0.14);
+  overflow: hidden;
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.25s var(--ease, ease);
+}
+
+.vitality {
+  display: grid;
+  grid-template-columns: minmax(11rem, 15rem) 1fr;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.vitality .score strong {
+  display: block;
+  margin: 0.1rem 0 0.5rem;
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.vitality .score strong small {
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.vitality .score em {
+  display: block;
+  margin-top: 0.5rem;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.vitality li {
+  display: grid;
+  grid-template-columns: 6rem 1fr 2rem;
+  gap: 0.15rem 0.75rem;
+  align-items: center;
+  padding: 0.3rem 0;
+}
+
+.vitality li b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.vitality li small {
+  grid-column: 2 / -1;
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.profile .weight {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.profile .weight strong {
+  display: block;
+  font-size: 1.45rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.profile .weight small {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.spark {
+  width: 9rem;
+  height: 2.5rem;
+}
+
+.spark polyline {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.spark circle {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.profile .figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.profile .figures label {
+  display: grid;
+  grid-template-columns: 1fr 4.2rem;
+  gap: 0 0.5rem;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.profile .figures small {
+  grid-column: 1 / -1;
+  font-size: 0.76rem;
+}
+
+.health input {
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+}
+
+.health input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.health input::placeholder {
+  color: inherit;
+  opacity: 0.45;
+}
+
+.profile .figures input {
+  grid-row: 1;
+  grid-column: 2;
+  width: 100%;
+  text-align: right;
+}
+
+.profile .conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin-top: 0.9rem;
+}
+
+.profile .conditions .label {
+  width: 100%;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.7rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  font-size: 0.88rem;
+}
+
+.chip button {
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.chip button:hover {
+  background: rgb(255 255 255 / 0.1);
+  opacity: 1;
+}
+
+.profile .conditions input {
+  width: 8rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+}
+
+.log-weight {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}
+
+.log-weight input {
+  flex: 1;
+}
+
+.log-weight button {
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--accent);
+  color: #06202a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.log-weight button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.health .trouble {
+  max-width: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  font-size: 0.88rem;
+  color: #ffb4a8;
+}
+
+.medications li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 4.8rem;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.4rem 0;
+}
+
+.medications li > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.medications li b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* One cell a day: filled when taken, hollow when missed, a faint dash for a day that does not count. */
+.days {
+  display: flex;
+  gap: 2px;
+}
+
+.days i {
+  width: 9px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.days i[data-day='missed'] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.4);
+}
+
+.days i[data-day='none'] {
+  height: 2px;
+  align-self: center;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.training .progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.training .week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+  font-size: 0.78rem;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.training .week i {
+  display: block;
+  height: 1.5rem;
+  margin-bottom: 0.2rem;
+  border-radius: 0.45rem;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
+}
+
+.training .week [data-trained] i {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.training .week [data-today] {
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.chart {
+  margin: 0;
+}
+
+.chart figcaption {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.chart figcaption small {
+  font-weight: 400;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart .grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+
+.chart .base {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+
+.chart .reference {
+  stroke: var(--ink-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.chart .tick {
+  fill: var(--ink-2);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .value {
+  fill: var(--paper);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.chart .mark,
+.chart .dot {
+  fill: var(--series);
+}
+
+.chart .dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.chart .line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The part of a column that was not running: the same blue, let through, with a firm edge. */
+.chart .mark.rest {
+  fill-opacity: 0.3;
+  stroke: var(--series);
+  stroke-width: 1.5;
+}
+
+.chart .dot[data-on],
+.chart [data-on] .mark {
+  fill: #6aabf1;
+}
+
+.chart [data-on] .mark.rest {
+  stroke: #6aabf1;
+}
+
+.health .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+.health .legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.health .legend i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+  background: var(--series);
+}
+
+.health .legend i.rest {
+  box-sizing: border-box;
+  border: 1.5px solid var(--series);
+  background: color-mix(in srgb, var(--series) 30%, transparent);
+}
+
+.chart .hit {
+  fill: transparent;
+}
+
+.body-map .bodies {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.body-map figure {
+  margin: 0;
+  text-align: center;
+}
+
+.body-map svg {
+  display: block;
+  width: 100%;
+  max-height: 21rem;
+  margin: 0 auto;
+}
+
+.body-map figcaption {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+.body-map .figure {
+  fill: rgb(255 255 255 / 0.07);
+}
+
+.body-map .muscle {
+  fill: rgb(255 255 255 / 0.07);
+  stroke: var(--surface);
+  stroke-width: 0.9;
+  transition: fill-opacity 0.25s ease;
+}
+
+.body-map .muscle[data-lit] {
+  fill: var(--accent);
+}
+
+.body-map .scale {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  max-width: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+}
+
+.body-map .scale span {
+  margin: 0 0.3rem;
+}
+
+.body-map .scale i {
+  width: 1.1rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.health .log li {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+}
+
+.health .log li:last-child {
+  border-bottom: 0;
+}
+
+.health .log time {
+  color: var(--ink-2);
+  font-size: 0.88rem;
+}
+
+.health .log button {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.health .log button:hover {
+  opacity: 1;
+  border-color: var(--accent);
+}
+
+@media (max-aspect-ratio: 3/2), (max-width: 46rem) {
+  .health .pair,
+  .vitality {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vitality {
+    gap: 0.9rem;
+  }
+
+  .health .log li {
+    grid-template-columns: 5.5rem 1fr auto;
+  }
+
+  .medications li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .medications li > span:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .toggles .heart {
+    padding-inline: 0.7rem;
+  }
+
+  /* The line of weights goes under the two figures, where it has the whole width. */
+  .profile .weight {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .spark {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meter i,
+  .body-map .muscle {
+    transition: none;
+  }
+}

@@ -18,6 +18,7 @@ import { adoptZone, restoreZone } from './zone.ts';
 import { usageSummary } from './usage.ts';
 import { activity } from './activity.ts';
 import { handleWake } from './wake.ts';
+import { HealthError, health } from './health.ts';
 
 restoreZone();
 startReflection();
@@ -50,6 +51,10 @@ startJobSearch();
  *   GET    /api/job-search  the morning job search: its settings and how the last run went
  *   PUT    /api/job-search  { on, brief, hour, weekdays } change it
  *   POST   /api/job-search/run  search now, in the background
+ *   GET    /api/health      the health profile, the log of workouts, cardio and weights, and the medications taken by day
+ *   POST   /api/health/entries      { kind, day, ... } log a workout, cardio or a weight
+ *   DELETE /api/health/entries/:id  remove one
+ *   PUT    /api/health/profile      { heightCm, goalKg, gymTarget, cardioTarget, conditions } change the profile
  *   GET    /api/calendar    today's and tomorrow's calendar events
  *   GET    /api/usage       what the model cost per day and purpose; ?days=14
  *   GET    /api/activity    every change made, newest first; ?before=<ISO time> for older ones
@@ -62,7 +67,7 @@ startJobSearch();
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
  *   GET    /api/events      server-sent events: one message per change to an item, a named event
- *                           when the topics, the memory or the job hunt change, and an `activity`
+ *                           when the topics, the memory, the job hunt or the health log change, and an `activity`
  *                           event carrying each new entry of the activity log
  */
 export function handleApi(req: IncomingMessage, res: ServerResponse): boolean {
@@ -229,10 +234,24 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     const body = (await readJson(req)) as { ids?: unknown };
     const ids = (Array.isArray(body.ids) ? body.ids : []).filter((id): id is string => typeof id === 'string').slice(0, 50);
     if (ids.length === 0) return fail(res, 400, 'Say which changes to undo.');
-    await Promise.all([store.ready, memory.ready, topics.ready]);
+    await Promise.all([store.ready, memory.ready, topics.ready, health.ready]);
     return send(res, 200, await activity.undo(ids));
   }
   if (pathname === '/api/wake' || pathname.startsWith('/api/wake/')) return handleWake(req, res, pathname);
+
+  if (pathname.startsWith('/api/health')) {
+    await health.ready;
+    try {
+      if (pathname === '/api/health' && req.method === 'GET') return send(res, 200, health.get());
+      if (pathname === '/api/health/entries' && req.method === 'POST') return send(res, 201, health.log((await readJson(req)) as Record<string, unknown>));
+      if (pathname === '/api/health/profile' && req.method === 'PUT') return send(res, 200, health.setProfile((await readJson(req)) as Record<string, unknown>));
+      const entry = /^\/api\/health\/entries\/([\w-]+)$/.exec(pathname)?.[1];
+      if (entry && req.method === 'DELETE') return health.remove(entry) ? send(res, 200, {}) : fail(res, 404, 'No such entry.');
+    } catch (error) {
+      if (error instanceof HealthError) return fail(res, 400, error.message);
+      throw error;
+    }
+  }
 
   if (pathname === '/api/usage' && req.method === 'GET') {
     const days = Number(new URL(req.url ?? '/', 'http://localhost').searchParams.get('days'));
@@ -319,6 +338,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stopMemory = memory.onChange(() => res.write('event: memories\ndata: {}\n\n'));
   const jobsChanged = () => res.write('event: jobs\ndata: {}\n\n');
   const stopJobs = [applications.onChange(jobsChanged), jobSearch.onChange(jobsChanged)];
+  const stopHealth = health.onChange(() => res.write('event: health\ndata: {}\n\n'));
   const stopActivity = activity.onChange((news) => res.write(`event: activity\ndata: ${JSON.stringify(news)}\n\n`));
   const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
   req.on('close', () => {
@@ -327,6 +347,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stopMemory();
     stopJobs.forEach((stop) => stop());
     stopActivity();
+    stopHealth();
     clearInterval(heartbeat);
   });
 }

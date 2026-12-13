@@ -12,6 +12,7 @@ import { Applications } from './ui/Applications';
 import { Board } from './ui/Board';
 import { Composer } from './ui/Composer';
 import { Findings } from './ui/Findings';
+import { Health } from './ui/Health';
 import { History } from './ui/History';
 import { Ideas } from './ui/Ideas';
 import { Memory } from './ui/Memory';
@@ -43,6 +44,7 @@ export function App() {
       <Applications />
       <Ideas />
       <Releases />
+      <Health />
       <Usage />
       <VoiceSettings />
       <Activity />

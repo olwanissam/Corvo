@@ -17,6 +17,17 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'A Health screen',
+    changes: [
+      { kind: 'new', text: 'A Health screen, opened from the heart in the toolbar, from the Menu, or by asking ("open my health"). At the top is one vitality score out of 100 with the four things it is made of: training, medication, cardio and weight, each with the reason for its figure. The heart in the toolbar carries the score.' },
+      { kind: 'new', text: 'You log by talking, on the screen or on Telegram: "chest and triceps today, ran 10 minutes", "I weighed 74 this morning", "went to the gym yesterday". Saying a thing twice does not count it twice, and anything logged can be removed on the screen or undone from Activity.' },
+      { kind: 'new', text: 'A profile with your height, your weight with its trend and BMI, a goal weight if you set one, and your conditions. Tell Corvo, or type them on the screen.' },
+      { kind: 'new', text: 'Each daily medication on the Medication card gets a row of the last fourteen days, taken or missed. The count starts from today, because ticks were not kept from one day to the next before.' },
+      { kind: 'new', text: 'Training days this week against your target, cardio as two small charts (minutes and running speed) measured against your first day of it, with a day\'s run and walks added up so that a short walk never counts against you, and a body seen from the front and the back that lights up the muscles you trained and fades them over five days.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'Corvo takes you through a list',
     changes: [
       { kind: 'new', text: 'Ask Corvo to walk you through your ideas, your memories, your job applications, the activity log or your saved topics ("go through my ideas") and he opens the screen, scrolls to each one in turn at a calm pace, lights it up and says a sentence about it. The screen moves to an item just before he speaks of it, so what you hear and what you see stay in step.' },

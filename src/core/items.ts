@@ -37,7 +37,7 @@ export interface Item {
 
 /** Who made a change: the assistant answering on the screen or on Telegram, the user on the screen, the morning job search, or the nightly review. */
 export type Actor = 'assistant' | 'telegram' | 'screen' | 'search' | 'review';
-export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting';
+export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health';
 
 /** One change to what the assistant keeps, as recorded in the activity log. */
 export interface Activity {
@@ -60,14 +60,14 @@ export interface Activity {
  * Whether a change is worth a heads-up on the screen. Only what happens
  * out of sight is: anything that arrives through Telegram or from work done
  * in the background, and what the assistant does to things that have no card
- * (its memory, the money records). What the user does themselves, and what
+ * (its memory, the money records, the health log). What the user does themselves, and what
  * the assistant does to the cards in front of them, is not.
  */
 export const worthToast = (entry: Activity) =>
   entry.by === 'telegram' ||
   entry.by === 'search' ||
   entry.by === 'review' ||
-  (entry.by === 'assistant' && (entry.area === 'memory' || entry.area === 'money' || entry.area === 'statement'));
+  (entry.by === 'assistant' && (entry.area === 'memory' || entry.area === 'money' || entry.area === 'statement' || entry.area === 'health'));
 
 /** How the assistant is being talked to: getting things done, or thinking something through together. */
 export type Mode = 'assist' | 'discuss';
@@ -108,6 +108,38 @@ export interface CalendarEvent {
   /** Same form as `start`. For an all-day event it is the day after the last day. */
   end: string;
   location?: string;
+}
+
+/** The muscle groups a workout can be said to have trained, as the body map on the Health screen draws them. */
+export const MUSCLES = ['chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'abs', 'obliques', 'traps', 'lats', 'lower back', 'glutes', 'quads', 'hamstrings', 'calves'] as const;
+export type Muscle = (typeof MUSCLES)[number];
+
+/** One thing logged about the user's body: a session of training, some cardio, or a weight. `day` is YYYY-MM-DD. */
+export type HealthEntry =
+  | { id: string; day: string; kind: 'workout'; muscles: Muscle[]; note?: string }
+  /** `speed` in km/h, when it was said. */
+  | { id: string; day: string; kind: 'cardio'; minutes: number; speed?: number; note?: string }
+  | { id: string; day: string; kind: 'weight'; kg: number };
+
+/** What the user has said about themselves and what they are aiming for. */
+export interface HealthProfile {
+  heightCm?: number;
+  goalKg?: number;
+  conditions: string[];
+  /** Days of training a week to aim for. */
+  gymTarget: number;
+  /** Days with cardio a week to aim for. */
+  cardioTarget: number;
+}
+
+/** Everything behind the Health screen. The medications themselves are items on the board; this keeps which were taken on which day. */
+export interface Health {
+  profile: HealthProfile;
+  entries: HealthEntry[];
+  /** For each day, the ids of the medications taken on it. */
+  taken: Record<string, string[]>;
+  /** For each medication, the first day it was kept track of. */
+  since: Record<string, string>;
 }
 
 /** One thing the user said and what the assistant answered, as kept in the transcript. */
@@ -272,7 +304,7 @@ export type ReplyEvent =
  * character with nothing in front of it, `today` the day's cards, `discuss`
  * discussion mode with its saved topics, and the rest the screens in the Menu.
  */
-export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'ideas', 'usage', 'voice', 'news'] as const;
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'ideas', 'health', 'usage', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;

@@ -7,6 +7,8 @@ import { WEEKDAYS } from '../core/items';
 import { ideas } from '../core/ideas';
 import { jobs } from '../core/jobs';
 import { activityLog } from '../core/activity';
+import { health } from '../core/health';
+import { vitality } from '../core/vitality';
 import { session } from '../core/session';
 import { topics } from '../core/topics';
 import { brief } from '../modules/today';
@@ -29,6 +31,9 @@ export function Board() {
   const foundJobs = useSyncExternalStore(jobs.subscribe, jobs.getState).waiting;
   const waiting = useSyncExternalStore(topics.subscribe, topics.getAll).filter((topic) => !topic.doneOn).length;
   const unseenChanges = useSyncExternalStore(activityLog.subscribe, () => activityLog.getState().unseen);
+  const healthNow = useSyncExternalStore(health.subscribe, health.get);
+  const allItems = useSyncExternalStore(knowledge.subscribe, knowledge.getItems);
+  const vitalityNow = healthNow ? vitality(healthNow, listOf('medication', allItems)).score : null;
   const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id });
   const [menu, setMenu] = useState(false);
   const more = useRef<HTMLDivElement>(null);
@@ -62,6 +67,7 @@ export function Board() {
     { name: 'Memory', hint: 'What is remembered about you', badge: '', open: () => session.showMemory(true) },
     { name: 'Jobs', hint: 'Applications, your résumé and the morning search', badge: jobsBadge, open: () => session.showJobs(true) },
     { name: 'Ideas', hint: 'Abilities worth building next', badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
+    { name: 'Health', hint: 'Vitality, training, cardio, weight and medications', badge: '', open: () => session.showHealth(true) },
     { name: 'Usage', hint: 'What the model has cost', badge: '', open: () => session.showUsage(true) },
     { name: 'Voice', hint: 'Hands free or hold to talk, pauses and speaking over him', badge: '', open: () => session.showVoice(true) },
     { name: "What's new", hint: 'Release notes', badge: unseen > 0 ? String(unseen) : '', open: () => session.showNews(true) },
@@ -93,7 +99,7 @@ export function Board() {
             {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
           </button>
           <div className="more" ref={more}>
-            <button aria-haspopup="menu" aria-expanded={menu} title="History, activity, memory, jobs, ideas, usage, voice and release notes" onClick={() => setMenu(!menu)}>
+            <button aria-haspopup="menu" aria-expanded={menu} title="History, activity, memory, jobs, ideas, health, usage, voice and release notes" onClick={() => setMenu(!menu)}>
               Menu
               {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
             </button>
@@ -116,6 +122,12 @@ export function Board() {
               </div>
             )}
           </div>
+          <button className="heart" aria-label={vitalityNow === null ? 'Health' : `Health: vitality ${vitalityNow} of 100`} title="Health: your vitality, training, cardio, weight and medications" onClick={() => session.showHealth(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 20.5 4.2 12.9a4.9 4.9 0 0 1 0-7 5 5 0 0 1 7 0l.8.8.8-.8a5 5 0 0 1 7 0 4.9 4.9 0 0 1 0 7Z" />
+            </svg>
+            {vitalityNow !== null && <b>{vitalityNow}</b>}
+          </button>
         </div>
         {open && (
           <div className="switches" role="group" aria-label="Cards to show">
