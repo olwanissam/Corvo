@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dayKey, isFind, type JobSearch } from '../src/core/items.ts';
 import { applications, resume } from './applications.ts';
+import { activity } from './activity.ts';
 import { carefulModel } from './models.ts';
 import { spent } from './usage.ts';
 import { tellOnTelegram } from './telegram.ts';
@@ -326,7 +327,8 @@ async function run(): Promise<SearchResult> {
 
 /** Search now. A search already under way is joined rather than repeated. */
 export function searchJobs(): Promise<SearchResult> {
-  searching ??= run().finally(() => {
+  /* Everything one run logs, and the stale finds it clears, is the search's own doing and one batch. */
+  searching ??= activity.during('search', run).finally(() => {
     searching = undefined;
     listeners.forEach((listener) => listener());
   });
@@ -351,7 +353,12 @@ export const jobSearch = {
     if (patch.weekdays !== undefined) state.weekdays = patch.weekdays;
     if (patch.on !== undefined) state.on = patch.on && state.brief !== '';
     if (!state.brief) state.on = false;
+    const before = jobSearch.describe();
     save(state);
+    if (jobSearch.describe() !== before) {
+      const what = patch.brief !== undefined ? 'Changed what the morning job search looks for' : patch.on !== undefined ? `Switched the morning job search ${state.on ? 'on' : 'off'}` : `Set the morning job search to ${state.weekdays ? 'Monday to Friday' : 'every day'} at ${clock(state.hour)}`;
+      activity.note({ area: 'setting', text: what });
+    }
     return jobSearch.get();
   },
 

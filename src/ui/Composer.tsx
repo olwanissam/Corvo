@@ -5,6 +5,7 @@ import { ask } from '../core/brain';
 import { session } from '../core/session';
 import { conversation } from '../voice/conversation';
 import { canListen } from '../voice/listener';
+import { wake } from '../voice/wake';
 import { voiceSettings } from '../voice/settings';
 import { speaker } from '../voice/speaker';
 
@@ -33,6 +34,9 @@ export function Composer() {
   const { live, interim, armed } = useSyncExternalStore(conversation.subscribe, conversation.getState);
   const { talk } = useSyncExternalStore(voiceSettings.subscribe, voiceSettings.get);
   const hold = talk === 'hold';
+  /* The wake word: whether saying the phrase would start a conversation right now. */
+  const waking = useSyncExternalStore(wake.subscribe, wake.getState);
+  const wakeable = waking.status === 'listening' && !live && !armed;
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -169,7 +173,9 @@ export function Composer() {
       ? 'Stop listening'
       : armed
         ? `Listening for you: speak to stop ${ASSISTANT_NAME}`
-        : `Talk to ${ASSISTANT_NAME}`;
+        : wakeable
+          ? `Talk to ${ASSISTANT_NAME}, or say "${waking.phrase}"`
+          : `Talk to ${ASSISTANT_NAME}`;
 
   return (
     <form ref={form} className="composer" data-mode={mode} data-drop={dropping} onSubmit={onSubmit}>
@@ -246,6 +252,7 @@ export function Composer() {
             data-live={live}
             data-armed={armed}
             data-hold={hold}
+            data-wake={wakeable}
             aria-pressed={live}
             aria-label={micLabel}
             title={micLabel}

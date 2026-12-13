@@ -12,6 +12,7 @@ import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { LedgerError, addEntry, categorizeOpen, createAccount, overview, removeEntry, transactions } from './ledger.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
+import { activity, clip } from './activity.ts';
 
 /**
  * What the model can do: change the things it keeps track of, and read and
@@ -434,6 +435,9 @@ export interface Turn {
 
 type Outcome = { content: string; is_error?: boolean };
 
+/* Taking back money the assistant recorded deletes that one record. */
+activity.undoable('money-recorded', ({ id }) => removeEntry(String(id)));
+
 const problem = (content: string): Outcome => ({ content, is_error: true });
 const unknownId = (id: unknown) =>
   problem(`No item has the id ${JSON.stringify(id)}. The ids in use are: ${store.list().map((item) => item.id).join(', ') || 'none'}.`);
@@ -571,6 +575,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
       if (name === 'set_weather_location') {
         if (typeof args.place !== 'string' || !args.place.trim()) return problem('Name a place.');
         const place = await moveHome(args.place);
+        activity.note({ area: 'setting', text: `Set the weather to follow ${place.name}` });
         return { content: `The weather now follows ${place.name}. ${JSON.stringify(await weatherFor())}` };
       }
       return { content: JSON.stringify(await weatherFor(typeof args.place === 'string' && args.place.trim() ? args.place : undefined)) };
@@ -795,12 +800,19 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
       category: text(args.category),
       date: text(args.date),
     });
+    activity.note({
+      area: 'money',
+      text: `Recorded ${args.direction === 'expense' ? 'an expense' : 'income'} of ${Math.abs(recorded.amount)} ${recorded.currency} in ${recorded.account}: "${clip(description, 80)}"`,
+      undo: { how: 'money-recorded', id: recorded.id },
+    });
     return { content: JSON.stringify(recorded) };
   }
 
   if (name === 'categorize_transactions') {
     if (args.month != null && !MONTH.test(String(args.month))) return problem('month must be YYYY-MM.');
-    return { content: JSON.stringify(await categorizeOpen(text(args.month))) };
+    const sorted = await categorizeOpen(text(args.month));
+    if (sorted.categorized > 0) activity.note({ area: 'money', text: `Gave ${sorted.categorized} transaction${sorted.categorized === 1 ? '' : 's'} a category` });
+    return { content: JSON.stringify(sorted) };
   }
 
   if (name === 'create_money_account') {
@@ -810,11 +822,13 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     if (!/^[A-Za-z]{3}$/.test(String(args.currency))) return problem('currency must be a three-letter code.');
     if (args.balance != null && (typeof args.balance !== 'number' || !Number.isFinite(args.balance))) return problem('balance must be a number.');
     const created = await createAccount({ name: label, type: args.type, currency: String(args.currency), balance: args.balance ?? undefined });
+    activity.note({ area: 'money', text: `Created the money account ${created.account} (${created.currency})` });
     return { content: JSON.stringify(created) };
   }
 
   if (name === 'remove_money_record') {
     const removed = await removeEntry(String(args.id));
+    activity.note({ area: 'money', text: `Deleted the money record "${clip(removed.description, 80)}" (${removed.amount} ${removed.currency})` });
     return { content: `Deleted ${JSON.stringify(removed)}.` };
   }
 

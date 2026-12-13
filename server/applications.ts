@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { dayKey, describeApplications, wasSent, type Application, type ApplicationStatus, type Origin, type Resume } from '../src/core/items.ts';
 import { store } from './store.ts';
 import { synced } from './synced.ts';
+import { activity } from './activity.ts';
 
 /**
  * The job hunt: the résumé the user keeps on file, and each job they apply
@@ -92,6 +93,7 @@ export const resume = {
     const others = papers.get().filter((paper) => paper.id !== 'resume');
     const before = papers.get().find((paper) => paper.id === 'resume');
     papers.set([...others, { id: 'resume', name, text, savedAt: before?.savedAt ?? now, updatedAt: now }]);
+    activity.note({ area: 'job', text: `${before ? 'Replaced' : 'Saved'} your résumé on file${name ? `, from ${name}` : ''}` });
     return resume.get()!;
   },
 };
@@ -133,6 +135,9 @@ function remind(before: Application | undefined, after: Application, origin: Ori
 
 export type ApplicationPatch = Partial<Pick<Application, 'company' | 'role' | 'url' | 'posting' | 'resume' | 'note' | 'status' | 'appliedOn' | 'followUpOn'>>;
 
+/** How an application reads in the activity log. */
+const job = (application: Application) => `${application.role} at ${application.company}`;
+
 const listeners = new Set<() => void>();
 function save(next: Application[]) {
   list.set(next);
@@ -153,6 +158,11 @@ export const applications = {
     }
     application.reminderId = remind(undefined, application, origin);
     save([...list.get(), application]);
+    activity.note({
+      area: 'job',
+      by: origin,
+      text: application.status === 'found' ? `Found a job: ${job(application)}` : application.status === 'drafted' ? `Prepared an application for ${job(application)}` : `Logged ${job(application)} as ${application.status}`,
+    });
     return application;
   },
 
@@ -170,6 +180,13 @@ export const applications = {
     }
     after.reminderId = remind(before, after, origin);
     save(list.get().map((application) => (application.id === id ? after : application)));
+    const said = [
+      before.status !== after.status && `Marked ${job(after)} as ${after.status}`,
+      (('resume' in patch && patch.resume !== before.resume) || ('note' in patch && patch.note !== before.note)) &&
+        `${before.resume || before.note ? 'Rewrote' : 'Wrote'} ${[patch.resume !== undefined && patch.resume !== before.resume && 'the résumé', patch.note !== undefined && patch.note !== before.note && 'the note'].filter(Boolean).join(' and ')} for ${job(after)}`,
+      before.followUpOn !== after.followUpOn && before.status === after.status && (after.followUpOn ? `Set the follow-up for ${job(after)} to ${after.followUpOn}` : `Dropped the follow-up for ${job(after)}`),
+    ].filter(Boolean);
+    activity.note({ area: 'job', by: origin, text: said.length > 0 ? said.join('; ') : `Updated the application for ${job(after)}` });
     return after;
   },
 
@@ -178,6 +195,7 @@ export const applications = {
     if (!before) return null;
     remind(before, { ...before, followUpOn: undefined }, origin);
     save(list.get().filter((application) => application.id !== id));
+    activity.note({ area: 'job', by: origin, text: `Removed ${before.status === 'found' ? 'the found job' : 'the application for'} ${job(before)}` });
     return before;
   },
 

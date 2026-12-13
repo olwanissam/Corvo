@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { dayKey, type Change, type Item, type Kind, type Origin, type Repeat } from '../src/core/items.ts';
+import { WEEKDAYS, dayKey, type Change, type Item, type Kind, type Origin, type Repeat } from '../src/core/items.ts';
+import { activity, clip } from './activity.ts';
 import { synced } from './synced.ts';
 
 /**
@@ -61,6 +62,46 @@ function save(next: Item[], change: Change) {
 
 export type ItemPatch = Partial<Pick<Item, 'text' | 'time' | 'date' | 'repeat' | 'weekday' | 'important' | 'doneOn' | 'announcedOn'>>;
 
+/* For the activity log. */
+const named = (item: Item) => `the ${item.kind} "${clip(item.text, 100)}"`;
+const niceDay = (day: string) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+/** When an item is for, in words; empty when it has no day, time or repeat. */
+function when(item: Item) {
+  return [
+    item.repeat === 'daily' && 'every day',
+    item.repeat === 'weekly' && `every ${WEEKDAYS[item.weekday ?? 0]}`,
+    item.date && `on ${niceDay(item.date)}`,
+    item.time && `at ${item.time}`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** What a change to an item amounted to, or '' when it is nothing a person would call a change. */
+function describeChange(before: Item, after: Item) {
+  const said: string[] = [];
+  if (before.text !== after.text) said.push(`Reworded ${named(before)} to "${clip(after.text, 100)}"`);
+  if (before.doneOn !== after.doneOn) {
+    const done = after.doneOn === dayKey();
+    said.push(`${after.kind === 'medication' ? (done ? 'Marked as taken' : 'Marked as not taken') : done ? 'Ticked off' : 'Unticked'} ${named(after)}`);
+  }
+  if (Boolean(before.important) !== Boolean(after.important)) said.push(`${after.important ? 'Starred' : 'Unstarred'} ${named(after)}`);
+  if (when(before) !== when(after)) said.push(when(after) ? `Changed ${named(after)}: now ${when(after)}` : `Took the day and time off ${named(after)}`);
+  return said.join('; ');
+}
+
+/* Taking a change back. Each throws when the item it needs is no longer there. */
+activity.undoable('item-added', ({ id }) => {
+  if (!store.remove(String(id), 'screen')) throw new Error('It has already been removed.');
+});
+activity.undoable('item-changed', ({ id, before }) => {
+  /* The log holds null where a field was not set. */
+  const patch = Object.fromEntries(Object.entries(before as Record<string, unknown>).map(([key, value]) => [key, value ?? undefined])) as ItemPatch;
+  if (!store.update(String(id), patch, 'screen')) throw new Error('It is no longer there to change back.');
+});
+activity.undoable('item-removed', ({ item }) => void store.restore(item as Item, 'screen'));
+
 export const store = {
   /** Resolves once the items have been loaded from wherever they live. */
   ready: items.ready,
@@ -77,6 +118,7 @@ export const store = {
   ): Item {
     const item: Item = { id: randomBytes(4).toString('hex'), ...input };
     save([...store.list(), item], { kind: item.kind, origin });
+    activity.note({ area: 'item', by: origin, text: `Added ${named(item)}${when(item) ? `, ${when(item)}` : ''}`, undo: { how: 'item-added', id: item.id } });
     return item;
   },
 
@@ -86,6 +128,12 @@ export const store = {
     if (!current) return null;
     const next = { ...current, ...patch };
     save(store.list().map((item) => (item.id === id ? next : item)), { kind: next.kind, origin });
+    const text = describeChange(current, next);
+    if (text) {
+      /* What the changed fields held before; a field that was not set goes back to not set. */
+      const before = Object.fromEntries(Object.keys(patch).map((key) => [key, current[key as keyof Item] ?? null]));
+      activity.note({ area: 'item', by: origin, text, undo: { how: 'item-changed', id, before } });
+    }
     return next;
   },
 
@@ -93,6 +141,7 @@ export const store = {
     const current = items.get().find((item) => item.id === id);
     if (!current) return null;
     save(store.list().filter((item) => item.id !== id), { kind: current.kind, origin });
+    activity.note({ area: 'item', by: origin, text: `Removed ${named(current)}`, undo: { how: 'item-removed', item: current } });
     return current;
   },
 
@@ -101,6 +150,7 @@ export const store = {
     const current = items.get().find((other) => other.id === item.id);
     if (current) return current;
     save([...store.list(), item], { kind: item.kind, origin });
+    activity.note({ area: 'item', by: origin, text: `Put back ${named(item)}` });
     return item;
   },
 

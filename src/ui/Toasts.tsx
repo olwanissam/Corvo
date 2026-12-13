@@ -1,0 +1,69 @@
+import { useSyncExternalStore } from 'react';
+import { ACTOR_NAMES, activityLog, type Toast } from '../core/activity';
+import { session } from '../core/session';
+
+/** How many of a toast's changes are spelled out; the rest are counted. */
+const SHOWN = 3;
+
+const heading = (toast: Toast) =>
+  toast.by === 'telegram' ? 'From Telegram' : toast.by === 'search' ? `Job search${toast.entries.length > 1 ? `: ${toast.entries.length} changes` : ''}` : ACTOR_NAMES[toast.by];
+
+/** Heads-up notes for changes that happen out of sight, one per reply, search or review. */
+export function Toasts() {
+  const { toasts } = useSyncExternalStore(activityLog.subscribe, activityLog.getState);
+  if (toasts.length === 0) return null;
+
+  return (
+    <div className="toasts" role="status" aria-live="polite">
+      {toasts.map((toast) => {
+        const undoable = toast.entries.filter((entry) => entry.undoable).length;
+        return (
+          <div
+            key={toast.key}
+            className="toast"
+            data-by={toast.by}
+            data-outcome={toast.outcome ?? 'fresh'}
+            onPointerEnter={() => activityLog.hold(toast.key, true)}
+            onPointerLeave={() => activityLog.hold(toast.key, false)}
+          >
+            <button
+              className="toast-body"
+              title="Open the activity log"
+              onClick={() => {
+                activityLog.dismiss(toast.key);
+                session.showActivity(true);
+              }}
+            >
+              <strong>{heading(toast)}</strong>
+              {toast.outcome === 'undone' ? (
+                <span>Undone.</span>
+              ) : (
+                <>
+                  {toast.entries.slice(0, SHOWN).map((entry) => (
+                    <span key={entry.id} data-undone={Boolean(entry.undoneAt)}>
+                      {entry.text}
+                    </span>
+                  ))}
+                  {toast.entries.length > SHOWN && <span className="rest">and {toast.entries.length - SHOWN} more</span>}
+                  {toast.outcome === 'failed' && <span className="trouble">{toast.why}</span>}
+                </>
+              )}
+            </button>
+            {toast.outcome !== 'undone' && (
+              <div className="toast-actions">
+                {undoable > 0 && (
+                  <button disabled={toast.outcome === 'undoing'} onClick={() => void activityLog.undoToast(toast.key)}>
+                    {toast.outcome === 'undoing' ? 'Undoing…' : undoable > 1 ? `Undo all ${undoable}` : 'Undo'}
+                  </button>
+                )}
+                <button aria-label="Dismiss" title="Dismiss" onClick={() => activityLog.dismiss(toast.key)}>
+                  ×
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

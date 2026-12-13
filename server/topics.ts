@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { dayKey, type Finding, type Topic } from '../src/core/items.ts';
+import { activity, clip } from './activity.ts';
 import { synced } from './synced.ts';
 
 /**
@@ -45,6 +46,13 @@ function save(next: Topic[]) {
   listeners.forEach((listener) => listener());
 }
 
+activity.undoable('topic-added', ({ id }) => {
+  if (!topics.remove(String(id))) throw new Error('It has already been removed.');
+});
+activity.undoable('topic-marked', ({ id, done }) => {
+  if (!topics.setDone(String(id), done === true)) throw new Error('That topic is no longer there.');
+});
+
 export const topics = {
   ready: list.ready,
   list: () => list.get(),
@@ -52,6 +60,7 @@ export const topics = {
   add(input: { title: string; note: string; results: Finding[] }): Topic {
     const topic: Topic = { id: randomBytes(4).toString('hex'), savedAt: new Date().toISOString(), ...input };
     save([...list.get(), topic]);
+    activity.note({ area: 'topic', text: `Saved "${clip(topic.title, 100)}" to dig into later`, undo: { how: 'topic-added', id: topic.id } });
     return topic;
   },
 
@@ -61,6 +70,9 @@ export const topics = {
     if (!current) return null;
     const next: Topic = { ...current, doneOn: done ? dayKey() : undefined };
     save(list.get().map((topic) => (topic.id === id ? next : topic)));
+    if (Boolean(current.doneOn) !== done) {
+      activity.note({ area: 'topic', text: `Marked "${clip(current.title, 100)}" as ${done ? 'read' : 'waiting again'}`, undo: { how: 'topic-marked', id, done: !done } });
+    }
     return next;
   },
 
@@ -68,6 +80,7 @@ export const topics = {
     const current = list.get().find((topic) => topic.id === id);
     if (!current) return null;
     save(list.get().filter((topic) => topic.id !== id));
+    activity.note({ area: 'topic', text: `Removed the saved topic "${clip(current.title, 100)}"` });
     return current;
   },
 

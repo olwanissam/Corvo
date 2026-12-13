@@ -39,6 +39,8 @@ export interface SessionState {
   usage: boolean;
   /** The voice settings are open. */
   voice: boolean;
+  /** The log of every change is open. */
+  activity: boolean;
 }
 
 const MODE_KEY = 'companion.mode';
@@ -65,6 +67,7 @@ let state: SessionState = {
   unseen: unseenReleases(),
   usage: false,
   voice: false,
+  activity: false,
 };
 const listeners = new Set<() => void>();
 
@@ -154,6 +157,15 @@ export const session = {
 
   showVoice(open: boolean) {
     set({ voice: open });
+  },
+
+  showActivity(open: boolean) {
+    set({ activity: open });
+  },
+
+  /** Close every screen that covers the character, as when it is called by name. */
+  closeScreens() {
+    set({ history: false, memory: false, jobs: false, fresh: null, ideas: false, news: false, usage: false, voice: false, activity: false });
   },
 
   /** The user has the release notes in front of them. */

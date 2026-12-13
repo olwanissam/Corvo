@@ -113,7 +113,7 @@ export async function handleFile(req: IncomingMessage, res: ServerResponse) {
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   if (/\.xlsx?$/i.test(name) || (isPdf(bytes) && (await isStatement(name, buffer)))) {
     write({ type: 'working', what: 'Importing the statement…' });
-    const { reply, problem } = await importAndDescribe(name, buffer);
+    const { reply, problem } = await importAndDescribe(name, buffer, 'assistant');
     return say(reply, problem);
   }
 

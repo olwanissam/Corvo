@@ -6,6 +6,7 @@ import { isDone, isLater, knowledge, listOf, repeatLabel, type Kind } from '../c
 import { WEEKDAYS } from '../core/items';
 import { ideas } from '../core/ideas';
 import { jobs } from '../core/jobs';
+import { activityLog } from '../core/activity';
 import { session } from '../core/session';
 import { topics } from '../core/topics';
 import { brief } from '../modules/today';
@@ -26,6 +27,7 @@ export function Board() {
   const waitingIdeas = useSyncExternalStore(ideas.subscribe, ideas.getAll).length;
   const foundJobs = useSyncExternalStore(jobs.subscribe, jobs.getState).waiting;
   const waiting = useSyncExternalStore(topics.subscribe, topics.getAll).filter((topic) => !topic.doneOn).length;
+  const unseenChanges = useSyncExternalStore(activityLog.subscribe, () => activityLog.getState().unseen);
   const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id });
   const [menu, setMenu] = useState(false);
   const more = useRef<HTMLDivElement>(null);
@@ -47,6 +49,7 @@ export function Board() {
   const jobsBadge = fresh ? 'new' : foundJobs > 0 ? String(foundJobs) : '';
   const screens: { name: string; hint: string; badge: string; open: () => void }[] = [
     { name: 'History', hint: 'Everything said, to search or reread', badge: '', open: () => session.showHistory(true) },
+    { name: 'Activity', hint: 'Every change made, by whom and when', badge: unseenChanges > 0 ? String(unseenChanges) : '', open: () => session.showActivity(true) },
     { name: 'Memory', hint: 'What is remembered about you', badge: '', open: () => session.showMemory(true) },
     { name: 'Jobs', hint: 'Applications, your résumé and the morning search', badge: jobsBadge, open: () => session.showJobs(true) },
     { name: 'Ideas', hint: 'Abilities worth building next', badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
@@ -81,7 +84,7 @@ export function Board() {
             {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
           </button>
           <div className="more" ref={more}>
-            <button aria-haspopup="menu" aria-expanded={menu} title="History, memory, jobs, ideas, usage, voice and release notes" onClick={() => setMenu(!menu)}>
+            <button aria-haspopup="menu" aria-expanded={menu} title="History, activity, memory, jobs, ideas, usage, voice and release notes" onClick={() => setMenu(!menu)}>
               Menu
               {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
             </button>

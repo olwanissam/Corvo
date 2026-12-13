@@ -1,14 +1,17 @@
+import type { Actor } from '../src/core/items.ts';
+import { activity } from './activity.ts';
 import { LedgerError, importStatement } from './ledger.ts';
 
 /**
  * Import a bank statement into the expense tracker and put what came of it
- * into words. Never throws: a failure comes back as the reply, with the
+ * into words. `by` is the channel it arrived on, for the activity log. Never throws: a failure comes back as the reply, with the
  * underlying problem beside it for the record.
  */
-export async function importAndDescribe(name: string, bytes: ArrayBuffer): Promise<{ reply: string; problem?: string }> {
+export async function importAndDescribe(name: string, bytes: ArrayBuffer, by: Actor): Promise<{ reply: string; problem?: string }> {
   try {
     const result = await importStatement(name, bytes);
     const rows = (count: number) => `${count} transaction${count === 1 ? '' : 's'}`;
+    activity.note({ area: 'statement', by, text: `Imported the ${result.bank} statement for ${result.period} into ${result.account}: ${rows(result.added)} added${result.duplicates ? `, ${result.duplicates} already there` : ''}` });
     const reply = [
       `Imported the ${result.bank} statement for ${result.period} into ${result.account}${result.createdAccount ? ', an account I created for it' : ''}.`,
       `Added ${rows(result.added)}${result.duplicates ? `, skipped ${result.duplicates} already there` : ''}.`,

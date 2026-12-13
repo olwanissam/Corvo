@@ -29,6 +29,8 @@ body {
   position: relative;
   height: 100dvh;
   overflow: hidden;
+  /* Clipped, not merely hidden: a hidden box can still be scrolled by code, and bringing a card into view on a phone slid the whole page sideways. */
+  overflow: clip;
   background:
     radial-gradient(ellipse 90% 80% at 50% 62%, #1b3358 0%, #0e1a30 52%, var(--night) 100%);
 }
@@ -366,6 +368,23 @@ body {
 .composer button.mic[data-armed='true'] {
   color: #ff8d98;
   box-shadow: inset 0 0 0 1.5px rgb(255 93 108 / 0.7);
+}
+
+/* The wake word is being listened for: a small steady light on the button. */
+.composer button.mic[data-wake='true'] {
+  position: relative;
+}
+
+.composer button.mic[data-wake='true']::after {
+  content: '';
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0.4rem var(--accent);
 }
 
 /* Held down to talk, so a long press must not select text or scroll the page. */
@@ -2044,6 +2063,27 @@ body {
   opacity: 0.7;
 }
 
+.voice .status {
+  margin-top: 0.35rem;
+  opacity: 1;
+  color: var(--accent);
+}
+
+.voice .status[data-status='blocked'],
+.voice .status[data-status='failed'] {
+  color: #ffb4a8;
+}
+
+.voice .status button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .voice fieldset > small {
   margin-top: 0.6rem;
 }
@@ -2105,4 +2145,245 @@ body {
   min-width: 6.5rem;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+/* The activity log. It borrows the history screen's frame. */
+.activity .spacer {
+  flex: 1;
+}
+
+.activity .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0.2rem;
+}
+
+.activity .choices button {
+  padding: 0.35rem 0.85rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.activity .choices button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: rgb(116 236 255 / 0.14);
+  color: var(--accent);
+}
+
+/* One change: when and who on the first line, what under it, and the way back at the side. */
+.activity .change {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.1rem 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+}
+
+.activity .change small {
+  grid-column: 1;
+  font-size: 0.78rem;
+  opacity: 0.7;
+}
+
+.activity .change small b {
+  font-weight: 600;
+}
+
+.activity .change[data-by='assistant'] small b,
+.activity .change[data-by='telegram'] small b {
+  color: var(--accent);
+}
+
+.activity .change p {
+  grid-column: 1;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.activity .change[data-undone='true'] p {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.activity .change > button,
+.activity .change > em {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.activity .change > button {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.activity .change > button:hover {
+  background: rgb(116 236 255 / 0.12);
+}
+
+.activity .change > button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.activity .change > em {
+  font-size: 0.8rem;
+  font-style: normal;
+  opacity: 0.6;
+}
+
+.activity .change .trouble {
+  grid-column: 1 / -1;
+}
+
+/*
+ * Toasts: a heads-up for what changed out of sight. Above everything,
+ * including an open screen, since that is when a change is least visible.
+ */
+.toasts {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: 1.25rem;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(24rem, calc(100% - 2.5rem));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.3rem 0.35rem 0.3rem 0;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.9rem;
+  background: #0d1829;
+  box-shadow: 0 12px 40px rgb(2 6 16 / 0.55);
+  pointer-events: auto;
+  animation: toast-in 0.25s ease both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+.toast-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.4rem 0.4rem 0.4rem 0.8rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toast-body strong {
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.toast-body span {
+  overflow-wrap: anywhere;
+}
+
+.toast-body span[data-undone='true'] {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.toast-body .rest {
+  opacity: 0.65;
+}
+
+.toast-body .trouble {
+  color: #ffb4a8;
+}
+
+.toast-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding-top: 0.15rem;
+}
+
+.toast-actions button {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.6rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toast-actions button:last-child {
+  color: inherit;
+  font-size: 1.1rem;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.toast-actions button:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.toast-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.toast button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* On a narrow screen the toolbar has the top edge, so the toasts sit under it, across the width. */
+@media (max-aspect-ratio: 3/2) {
+  .toasts {
+    top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.4rem);
+    right: 0.75rem;
+    width: calc(100% - 1.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
 }

@@ -238,7 +238,7 @@ export function startTelegram(): () => void {
   /** Import a bank statement into the expense tracker and say what came of it. */
   async function statement(chat: number, name: string, bytes: ArrayBuffer) {
     const done = busy(chat);
-    const { reply, problem } = await importAndDescribe(name, bytes).finally(done);
+    const { reply, problem } = await importAndDescribe(name, bytes, 'telegram').finally(done);
     record({ at: new Date().toISOString(), channel: 'telegram', heard: `[file] ${name}`, said: reply, did: [], ...(problem && { problem }) });
     await send(chat, reply);
   }

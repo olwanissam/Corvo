@@ -16,6 +16,8 @@ import { reflect, startReflection } from './reflect.ts';
 import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
 import { usageSummary } from './usage.ts';
+import { activity } from './activity.ts';
+import { handleWake } from './wake.ts';
 
 restoreZone();
 startReflection();
@@ -50,13 +52,18 @@ startJobSearch();
  *   POST   /api/job-search/run  search now, in the background
  *   GET    /api/calendar    today's and tomorrow's calendar events
  *   GET    /api/usage       what the model cost per day and purpose; ?days=14
+ *   GET    /api/activity    every change made, newest first; ?before=<ISO time> for older ones
+ *   POST   /api/activity/undo  { ids } take those changes back
+ *   GET    /api/wake        the wake word: the phrase and the model files to load
+ *   GET    /api/wake/:file  one of those files
  *   GET    /api/voice       whether a hosted voice is configured
  *   POST   /api/speak       { text } as MP3 audio in the hosted voice
  *   GET    /api/weather     the weather where the user is
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
- *   GET    /api/events      server-sent events: one message per change to an item, and a named
- *                           event when the topics, the memory or the job hunt change
+ *   GET    /api/events      server-sent events: one message per change to an item, a named event
+ *                           when the topics, the memory or the job hunt change, and an `activity`
+ *                           event carrying each new entry of the activity log
  */
 export function handleApi(req: IncomingMessage, res: ServerResponse): boolean {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
@@ -214,6 +221,19 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     }
   }
 
+  if (pathname === '/api/activity' && req.method === 'GET') {
+    const before = new URL(req.url ?? '/', 'http://localhost').searchParams.get('before');
+    return send(res, 200, activity.list(before && !Number.isNaN(Date.parse(before)) ? before : undefined));
+  }
+  if (pathname === '/api/activity/undo' && req.method === 'POST') {
+    const body = (await readJson(req)) as { ids?: unknown };
+    const ids = (Array.isArray(body.ids) ? body.ids : []).filter((id): id is string => typeof id === 'string').slice(0, 50);
+    if (ids.length === 0) return fail(res, 400, 'Say which changes to undo.');
+    await Promise.all([store.ready, memory.ready, topics.ready]);
+    return send(res, 200, await activity.undo(ids));
+  }
+  if (pathname === '/api/wake' || pathname.startsWith('/api/wake/')) return handleWake(req, res, pathname);
+
   if (pathname === '/api/usage' && req.method === 'GET') {
     const days = Number(new URL(req.url ?? '/', 'http://localhost').searchParams.get('days'));
     return send(res, 200, usageSummary(days >= 1 && days <= 365 ? days : 14));
@@ -299,12 +319,14 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stopMemory = memory.onChange(() => res.write('event: memories\ndata: {}\n\n'));
   const jobsChanged = () => res.write('event: jobs\ndata: {}\n\n');
   const stopJobs = [applications.onChange(jobsChanged), jobSearch.onChange(jobsChanged)];
+  const stopActivity = activity.onChange((news) => res.write(`event: activity\ndata: ${JSON.stringify(news)}\n\n`));
   const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
   req.on('close', () => {
     stop();
     stopTopics();
     stopMemory();
     stopJobs.forEach((stop) => stop());
+    stopActivity();
     clearInterval(heartbeat);
   });
 }

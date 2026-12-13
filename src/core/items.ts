@@ -35,6 +35,40 @@ export interface Item {
   announcedOn?: string;
 }
 
+/** Who made a change: the assistant answering on the screen or on Telegram, the user on the screen, the morning job search, or the nightly review. */
+export type Actor = 'assistant' | 'telegram' | 'screen' | 'search' | 'review';
+export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting';
+
+/** One change to what the assistant keeps, as recorded in the activity log. */
+export interface Activity {
+  id: string;
+  /** ISO timestamp. */
+  at: string;
+  by: Actor;
+  area: ActivityArea;
+  /** What happened, as a sentence without its subject: "Added the task …". */
+  text: string;
+  /** Changes made while answering one message, or by one search or review, share this. */
+  batch?: string;
+  /** It can still be taken back. */
+  undoable?: boolean;
+  /** When it was taken back. */
+  undoneAt?: string;
+}
+
+/**
+ * Whether a change is worth a heads-up on the screen. Only what happens
+ * out of sight is: anything that arrives through Telegram or from work done
+ * in the background, and what the assistant does to things that have no card
+ * (its memory, the money records). What the user does themselves, and what
+ * the assistant does to the cards in front of them, is not.
+ */
+export const worthToast = (entry: Activity) =>
+  entry.by === 'telegram' ||
+  entry.by === 'search' ||
+  entry.by === 'review' ||
+  (entry.by === 'assistant' && (entry.area === 'memory' || entry.area === 'money' || entry.area === 'statement'));
+
 /** How the assistant is being talked to: getting things done, or thinking something through together. */
 export type Mode = 'assist' | 'discuss';
 

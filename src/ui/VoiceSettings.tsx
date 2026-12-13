@@ -4,11 +4,13 @@ import { session } from '../core/session';
 import { ears } from '../voice/ears';
 import { canListen } from '../voice/listener';
 import { MAX_DELAY_MS, PAUSES, voiceSettings } from '../voice/settings';
+import { wake } from '../voice/wake';
 
 /** How the user talks to the assistant and hears it: hands free or hold to talk, how long a pause ends a message, and so on. */
 export function VoiceSettings() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().voice);
   const settings = useSyncExternalStore(voiceSettings.subscribe, voiceSettings.get);
+  const waking = useSyncExternalStore(wake.subscribe, wake.getState);
 
   useEffect(() => {
     if (!open) return;
@@ -81,6 +83,45 @@ export function VoiceSettings() {
                     ? 'The microphone stays open while he answers. The moment your voice is heard he stops, and what you say becomes your next message. The detection runs in this browser. Works best with headphones; switch it off if he stops himself through the speakers.'
                     : 'Not available here. It needs a computer rather than a phone, and a page opened over HTTPS or on this machine.'}
                 </small>
+              </span>
+            </label>
+          </fieldset>
+
+          <fieldset disabled={!wake.available}>
+            <legend>Wake word</legend>
+            <label>
+              <input type="checkbox" checked={settings.wake && wake.available} onChange={(event) => voiceSettings.set({ wake: event.target.checked })} />
+              <span>
+                <b>Start listening when I say {waking.phrase ? `"${waking.phrase}"` : 'the wake word'}</b>
+                <small>
+                  {wake.available
+                    ? `While this page is open the microphone listens for the phrase. On hearing it, ${ASSISTANT_NAME} unmutes, closes whatever screen is open and listens. The listening runs in this browser: nothing is sent anywhere until the phrase is heard.`
+                    : 'Not available here. It needs a computer rather than a phone, and a page opened over HTTPS or on this machine.'}
+                </small>
+                {settings.wake && wake.available && (
+                  <small className="status" data-status={waking.status}>
+                    {waking.status === 'listening' && `Listening for "${waking.phrase}".`}
+                    {waking.status === 'starting' && 'Getting ready…'}
+                    {waking.status === 'waiting' && 'Click anywhere on the page once and it will start listening.'}
+                    {waking.status === 'blocked' && (
+                      <>
+                        The microphone is blocked for this page. Allow it in the browser, then{' '}
+                        <button type="button" onClick={() => wake.retry()}>
+                          try again
+                        </button>
+                        .
+                      </>
+                    )}
+                    {waking.status === 'failed' && (
+                      <>
+                        The wake word could not be loaded.{' '}
+                        <button type="button" onClick={() => wake.retry()}>
+                          Try again
+                        </button>
+                      </>
+                    )}
+                  </small>
+                )}
               </span>
             </label>
           </fieldset>

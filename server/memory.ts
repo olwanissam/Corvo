@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { MEMORY_KINDS, type Memory, type MemoryKind } from '../src/core/items.ts';
+import { activity, clip } from './activity.ts';
 import { synced } from './synced.ts';
 
 /**
@@ -50,6 +51,18 @@ const HEADINGS: Record<MemoryKind, string> = {
   feature: 'Abilities you have suggested the user build for you',
 };
 
+/** How a memory reads in the activity log. */
+const quoted = (entry: Memory) => `"${clip(entry.text)}"`;
+
+activity.undoable('memory-added', ({ id }) => {
+  if (!memory.remove(String(id))) throw new Error('It has already been forgotten.');
+});
+activity.undoable('memory-changed', ({ before }) => {
+  const earlier = before as Memory;
+  if (!memory.update(earlier.id, { text: earlier.text, kind: earlier.kind })) throw new Error('That memory is no longer there to change back.');
+});
+activity.undoable('memory-removed', ({ entry }) => void memory.restore(entry as Memory));
+
 export const memory = {
   ready: list.ready,
   list: () => list.get(),
@@ -58,6 +71,11 @@ export const memory = {
     const now = new Date().toISOString();
     const entry: Memory = { id: randomBytes(3).toString('hex'), kind, text, savedAt: now, updatedAt: now };
     save([...list.get(), entry]);
+    activity.note({
+      area: 'memory',
+      text: kind === 'feature' ? `Noted an idea worth building: ${quoted(entry)}` : kind === 'journal' ? `Wrote in the journal: ${quoted(entry)}` : `Remembered: ${quoted(entry)}`,
+      undo: { how: 'memory-added', id: entry.id },
+    });
     return entry;
   },
 
@@ -66,6 +84,9 @@ export const memory = {
     if (!current) return null;
     const next: Memory = { ...current, ...patch, updatedAt: new Date().toISOString() };
     save(list.get().map((entry) => (entry.id === id ? next : entry)));
+    if (next.text !== current.text || next.kind !== current.kind) {
+      activity.note({ area: 'memory', text: `Changed a memory to: ${quoted(next)}`, undo: { how: 'memory-changed', before: current } });
+    }
     return next;
   },
 
@@ -73,7 +94,16 @@ export const memory = {
     const current = list.get().find((entry) => entry.id === id);
     if (!current) return null;
     save(list.get().filter((entry) => entry.id !== id));
+    activity.note({ area: 'memory', text: `${current.kind === 'feature' ? 'Dropped the idea' : 'Forgot'}: ${quoted(current)}`, undo: { how: 'memory-removed', entry: current } });
     return current;
+  },
+
+  /** Put back a memory that was forgotten, as it was. Does nothing when it is still there. */
+  restore(entry: Memory): Memory {
+    const current = list.get().find((other) => other.id === entry.id);
+    if (current) return current;
+    save([...list.get(), entry]);
+    return entry;
   },
 
   onChange(listener: () => void) {

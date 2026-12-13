@@ -57,7 +57,7 @@ let fetched: Promise<void> | null = null;
  * The detector then starts from the cache. Left to fetch them itself it
  * gives up for good, until the page is reloaded, if any one request fails.
  */
-function fetchFiles() {
+export function fetchDetectorFiles() {
   fetched ??= Promise.all(
     FILES.map(async (name) => {
       for (let attempt = 1; ; attempt++) {
@@ -101,7 +101,7 @@ export const ears = {
       let vad: Detector | null = null;
       try {
         tracks = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-        await fetchFiles();
+        await fetchDetectorFiles();
         const { MicVAD } = await import('@ricky0123/vad-web/dist/real-time-vad');
         const held = tracks;
         vad = await MicVAD.new({

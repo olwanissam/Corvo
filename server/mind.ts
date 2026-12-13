@@ -13,6 +13,7 @@ import { history } from './transcript.ts';
 import { SYSTEM_PROMPT } from './persona.ts';
 import { store } from './store.ts';
 import { TOOLS, runTool, workingOn } from './tools.ts';
+import { activity } from './activity.ts';
 import { topics } from './topics.ts';
 import { record, type Exchange } from './transcript.ts';
 
@@ -144,6 +145,8 @@ export async function think(
   };
   /* Every page found during this turn, for a topic saved from it. */
   const pages: Finding[] = [];
+  /* Whatever this reply changes goes into the activity log as one batch, under the channel it came through. */
+  const changes = activity.work(origin === 'telegram' ? 'telegram' : 'assistant');
   const say = (delta: string) => {
     exchange.said += delta;
     onText(delta);
@@ -268,12 +271,14 @@ export async function think(
         role: 'user',
         content: await Promise.all(
           calls.map(async (call) => {
-            const outcome = await runTool(call.name, call.input, {
-              origin,
-              heard: input,
-              pages,
-              wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
-            });
+            const outcome = await changes(() =>
+              runTool(call.name, call.input, {
+                origin,
+                heard: input,
+                pages,
+                wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
+              }),
+            );
             exchange.did.push({ tool: call.name, input: call.input, result: outcome.content, ...(outcome.is_error && { failed: true }) });
             return { type: 'tool_result' as const, tool_use_id: call.id, ...outcome };
           }),

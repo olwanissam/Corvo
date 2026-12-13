@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MEMORY_KINDS, dayKey, type MemoryKind } from '../src/core/items.ts';
 import { memory } from './memory.ts';
+import { activity } from './activity.ts';
 import { carefulModel } from './models.ts';
 import { spent } from './usage.ts';
 import { history } from './transcript.ts';
@@ -136,14 +137,17 @@ function apply(answer: { stop_reason: string | null; content: { type: string; te
     operations: { action: 'add' | 'update' | 'remove'; id: string; kind: MemoryKind; text: string }[];
   };
   const result: Review = { reviewed, added: 0, updated: 0, removed: 0 };
-  for (const { action, id, kind, text } of operations.slice(0, 40)) {
-    const words = text.trim().slice(0, 600);
-    if (action === 'add' && words) {
-      memory.add(kind, words);
-      result.added++;
-    } else if (action === 'update' && words && memory.update(id, { text: words, kind })) result.updated++;
-    else if (action === 'remove' && memory.remove(id)) result.removed++;
-  }
+  /* One batch in the activity log, as the review's doing. */
+  activity.during('review', () => {
+    for (const { action, id, kind, text } of operations.slice(0, 40)) {
+      const words = text.trim().slice(0, 600);
+      if (action === 'add' && words) {
+        memory.add(kind, words);
+        result.added++;
+      } else if (action === 'update' && words && memory.update(id, { text: words, kind })) result.updated++;
+      else if (action === 'remove' && memory.remove(id)) result.removed++;
+    }
+  });
   console.log(`[reflect] reviewed ${result.reviewed} exchanges: +${result.added} ~${result.updated} -${result.removed}`);
   return result;
 }

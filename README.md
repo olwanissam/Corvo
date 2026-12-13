@@ -12,6 +12,7 @@ A personal assistant that lives on a full screen as an animated character. You t
 
 - **Conversation** with Claude, spoken aloud with subtitles timed to the voice. What you said and the whole reply stay on screen afterwards, and slow work such as writing a résumé says what it is doing meanwhile.
 - **Talking by voice**, hands free or by holding a button. Your words show as you say them, a pause of about two seconds ends your message, and speaking while it answers stops it mid-sentence.
+- **A wake word**: with the page open, saying "Hey Jarvis" unmutes it, clears the screen in front of it and starts it listening, without a click. The listening for the phrase runs in the browser.
 - **Today board**: date and weather, calendar, medication, tasks and reminders, each of which can be switched on or off. Tasks and reminders can repeat daily or weekly, and removing one can be undone for a few seconds.
 - **Morning briefing** and spoken reminders when something comes due or a calendar event is about to start.
 - **Discussion mode** for thinking things through, with web search and a list of saved topics to dig into later.
@@ -23,6 +24,7 @@ A personal assistant that lives on a full screen as an animated character. You t
 - **A job search every morning**: say what you are looking for and each morning it searches the web, reads the postings, weighs them against your résumé and sends the best few on Telegram with why each fits and what is missing. "Prepare the second one" has the résumé tailored and the note written. Off until you set it up.
 - **Long-term memory**: lasting facts about you (goals, commitments, routines, people, preferences) that it saves as you talk, reviews every night, and shows on a Memory screen where you can delete anything.
 - **History**: every conversation, grouped into sessions and searchable.
+- **Activity**: a record of every change to your lists, memories, money and job applications, with who made it (the assistant, you on a card, Telegram, the job search or the nightly review) and an Undo for most of them. A notice appears in the corner only for changes made out of sight, one per reply.
 - **Ideas**: the abilities it notices it lacks, listed on their own screen as things worth building next. You can add your own, copy one to hand to a coding assistant, and remove it when it is built.
 - **What's new**: release notes for every feature added and bug fixed, with a mark on the button when there is one you have not seen.
 
@@ -44,6 +46,7 @@ flowchart LR
     Mind["mind.ts: conversation and tool loop"]
     Tools["tools.ts: 26 tools"]
     Lists["Items, topics, memory, transcript"]
+    Log["activity.ts: record of changes"]
     Review["reflect.ts: nightly review"]
     Search["jobsearch.ts: morning job search"]
     Speech["speech.ts: voice"]
@@ -66,6 +69,9 @@ flowchart LR
   Tools --> Feeds
   Lists <--> Supabase
   Lists <--> Local
+  Lists --> Log
+  Log --> Local
+  Log -->|"activity events"| Api
   Review --> Claude
   Search --> Claude
   Search --> Lists
@@ -96,11 +102,12 @@ In development the server code is mounted inside Vite's dev server as a plugin, 
 | Memory | `memory.ts`, `reflect.ts`, `transcript.ts` | Long-term facts, the nightly review that tends them, and the permanent record of everything said. |
 | Storage | `synced.ts`, `cloud.ts`, `store.ts`, `topics.ts` | Lists kept locally and in Supabase, and the two lists built on that: tracked items and saved topics. |
 | Job hunt | `applications.ts`, `writer.ts`, `docx.ts`, `jobsearch.ts` | The résumé on file, the applications with what was written for each, the writer that tailors a résumé and note in a request of its own, the Word file a résumé is delivered as, and the morning search that finds jobs to apply for. |
+| Record | `activity.ts` | The log of every change: who made it, what it was in words, which reply or run it belonged to, and how to undo it. |
 | Cost | `models.ts`, `usage.ts` | Which model does what, and a log of what every request cost. |
 | Channels | `telegram.ts`, `transcribe.ts`, `files.ts` | The Telegram bot, voice-note transcription, and reading the words out of PDF and Word files. |
 | World | `calendar.ts`, `weather.ts`, `zone.ts` | Calendar feeds, weather, and the user's time zone. |
 | Money | `ledger.ts`, `tracker.ts`, `statements.ts` | Reading and writing the expense tracker's database, using that app's own parsing code, and putting the result of a statement import into words. |
-| Voice | `speech.ts` | Turns a sentence into audio with ElevenLabs or Piper. |
+| Voice | `speech.ts`, `wake.ts` | Turns a sentence into audio with ElevenLabs or Piper, and hands the page the wake word's model files. |
 
 ### The mind
 
@@ -114,7 +121,7 @@ The tools cover tracked items, memory, past conversations, weather, the calendar
 
 1. You type, or speak and the browser's speech recognition turns it into text, shown in the message box as it is heard. The page decides when you have finished: after a pause of the length set on the Voice screen, or when the button is let go in hold-to-talk. A Telegram voice note is transcribed on the server by Whisper instead.
 2. The page sends it to `POST /api/chat`, which calls `think`. A message with a file attached goes to `POST /api/file` as a form instead; the server reads the words out of the file and carries on the same way.
-3. The current state is attached and Claude is called. If it uses a tool that changes something, the server announces the change on `GET /api/events` (server-sent events), the cards update, and the character glances at the card that changed.
+3. The current state is attached and Claude is called. If it uses a tool that changes something, the server announces the change on `GET /api/events` (server-sent events), the cards update, and the character glances at the card that changed. The change is also written to the activity log, and the page shows a notice for it if it happened somewhere the user is not looking.
 4. The reply streams back as one JSON object per line: text, notices that a web search has started or returned, and a line to show while a slow tool runs.
 5. The page cuts the text into sentences and asks `POST /api/speak` for the audio of each, one at a time and ahead of need, so the next sentence is ready before the current one ends. The clips play one after another from a queue. The speaker reports the moment each sentence starts sounding and how long it lasts, and the subtitles show that sentence a phrase at a time across that span.
 6. In a hands-free conversation the microphone stays open meanwhile. If the voice detector hears the user, the voice stops, the queue is emptied and the request is cancelled, which stops the server writing the rest. The next message tells the model how far it had got.
@@ -125,6 +132,14 @@ The tools cover tracked items, memory, past conversations, weather, the calendar
 Storage is local first. Each list (items, topics, memories) lives in memory, in a JSON file under `data/`, and in a Supabase table when Supabase is configured. The cloud copy is then the one that counts. Changes are sent up in the background; if that fails, a marker file is left so the local copy is pushed up later instead of being overwritten.
 
 The server signs in to Supabase as the user, so row-level security applies to everything it reads and writes. The transcript is an append-only file, one exchange per line, with a matching table. With no Supabase at all, everything still works from the `data/` folder.
+
+### The record of changes
+
+Every list writes a line to `data/activity.jsonl` when it changes: who made the change, what it was in words ("Ticked off the task \"Buy stamps\""), and, where it can be taken back, what is needed to do that. The writing happens inside the lists themselves, so nothing that changes them can forget to. Who made the change comes from the surrounding call: the conversation loop, the Telegram bot, the job search and the nightly review each run their work inside `activity.during(...)`, and anything outside one of those is the user at a card. Everything changed while answering one message, or during one run of the search, shares a batch id.
+
+`GET /api/activity` returns the log a page at a time, `POST /api/activity/undo` takes entries back, and each new entry is sent to open pages as an `activity` event. The page shows a notice only for what the user could not see happen: anything from Telegram, the job search or the nightly review, and, from the assistant on screen, memories, money and statement imports. A notice gathers one batch, lasts nine seconds unless the pointer is on it or the tab is hidden, and its Undo takes back the whole batch. Changes made while no page was open raise no notice later; the Menu shows a count instead.
+
+An undo is itself a change and is logged as one. Statement imports, jobs found, application updates and settings have no undo. The log is kept on this machine only, is not copied to Supabase, and holds the last 3,000 changes.
 
 ### Memory
 
@@ -140,11 +155,11 @@ Every night after 03:00 local time, `reflect.ts` reads the conversations since i
 
 | Folder | What is there |
 | --- | --- |
-| `src/core/` | `assistant.ts` holds the character's observable state: mood, reaction, subtitle, the last exchange, where it is looking. Everything drives the character through it and the character only reads from it. The rest are browser mirrors of server data, the board of cards, and `brain.ts`, which talks to `/api/chat` and `/api/file`. |
+| `src/core/` | `assistant.ts` holds the character's observable state: mood, reaction, subtitle, the last exchange, where it is looking. Everything drives the character through it and the character only reads from it. The rest are browser mirrors of server data, the board of cards, `activity.ts`, which holds the record of changes and decides which become notices, and `brain.ts`, which talks to `/api/chat` and `/api/file`. |
 | `src/character/` | The character, an SVG drawn in code. One animation loop eases between expressions defined as plain numbers, blinks, breathes, follows the pointer and looks at cards. |
 | `src/modules/` | Capabilities as small modules with a start and a stop: the morning briefing, due reminders, glancing at changes, and dozing off when nobody is around. New ones are added to a list in `App.tsx`. |
-| `src/ui/` | The cards and the toolbar with its menu, the message box, web results, the history, memory, job application, ideas, usage, voice and release note screens, and the subtitles. |
-| `src/voice/` | `speaker.ts` fetches each sentence's audio ahead of time, plays the clips from a queue and keeps time for the subtitles. `listener.ts` wraps the browser's speech recognition and decides when a message has ended. `ears.ts` keeps a microphone open with echo cancellation and runs the voice activity detector on it. `conversation.ts` decides whose turn it is: listening, answering, being spoken over. `settings.ts` holds the choices made on the Voice screen. |
+| `src/ui/` | The cards and the toolbar with its menu, the message box, web results, the history, activity, memory, job application, ideas, usage, voice and release note screens, the notices in the corner, and the subtitles. |
+| `src/voice/` | `speaker.ts` fetches each sentence's audio ahead of time, plays the clips from a queue and keeps time for the subtitles. `listener.ts` wraps the browser's speech recognition and decides when a message has ended. `ears.ts` keeps a microphone open with echo cancellation and runs the voice activity detector on it. `conversation.ts` decides whose turn it is: listening, answering, being spoken over. `settings.ts` holds the choices made on the Voice screen. `wake.ts` listens for the wake word: a microphone of its own and three small models run in the browser. |
 
 ### What it costs, and what keeps that down
 
@@ -181,6 +196,7 @@ The settings (what to look for, the hour, on or off) and the list of jobs alread
 | Open-Meteo | Weather and place lookup, no key | No |
 | A calendar's private iCal address | Read-only calendar | No |
 | Whisper and Piper | Transcription and voice, both on your machine | No |
+| openWakeWord's releases on GitHub | The wake word's three model files, downloaded once by the server the first time the wake word is switched on | No |
 
 ### Choices worth knowing
 
@@ -193,6 +209,8 @@ The settings (what to look for, the hour, on or off) and the list of jobs alread
 - **Clips are played through Web Audio, not audio elements.** One audio context plays every clip against one clock, so a clip starts exactly when the one before ends and nothing starting can cut another off. A looping, inaudible sound keeps the output device open during a conversation, because Bluetooth headphones go to sleep between sounds and swallow the first word when they wake; the first clip also waits half a second for them. Piper gives no word timings, so the subtitles are matched to each clip's start and length, and a slider on the Voice screen holds them back for headphones that play late.
 - **The page, not the browser, decides when you have finished speaking.** The speech recogniser is left running and a timer is restarted by every word it reports. When the recogniser stops by itself, which it does after a few seconds of quiet, it is started again and the pieces are joined.
 - **Speaking over a reply needs a second microphone.** The recogniser cannot say "a voice has started" quickly enough, so `ears.ts` opens its own microphone, with the browser's echo cancellation so the assistant's voice is not taken for the user's, and runs the Silero detector on it. Nothing it hears leaves the browser. This is offered on computers only, since phones will not share the microphone, and only when the voice is audio the page plays itself, because echo cancellation cannot remove the browser's own synthesiser. The detector's files (about 17 MB, mostly the runtime) are not bundled: they are served from `/vad/` out of `node_modules` in development, copied to `dist/vad` by the build, and fetched the first time a hands-free conversation starts.
+- **The wake word is three small models, run on the page.** openWakeWord turns sound into a spectrogram, the spectrogram into speech features, and the last second and a half of features into a score for one phrase. `wake.ts` feeds them 80 milliseconds of sound at a time on the ONNX runtime the voice detector already brought, which takes about a tenth of one processor core on a slow machine. It has a microphone of its own, lets go of the scoring while a conversation is under way, and starts nothing until the score passes one half. Being a page, it cannot pull its own browser window in front of other programs; it can only be heard while the page is open.
+- **The log is written where the data changes.** A tool, a card and a nightly job all end up in the same few functions that add, change and remove things, so that is where the record is made and where each undo is registered. Node's `AsyncLocalStorage` carries who is acting down to them, which saved passing an extra argument through every call.
 - **The server follows the user's time zone.** It may run on a machine set to UTC, so the page reports the browser's zone and the server adopts it. "Today" then means the same on both sides.
 - **Long texts are passed by reference.** Saving a résumé or logging a posting would otherwise mean the model typing out again what the user just sent. The tools instead accept "the file just sent" or "this message" and the server copies the words itself, which is faster and cannot alter them.
 - **A tailored résumé is plain text until it is delivered.** Claude writes it in a handful of line conventions (`#`, `##`, `###`, `-`), and `docx.ts` turns that into a one-column Word file. The user's original layout is not kept: only the words of a résumé are read.
@@ -226,6 +244,7 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 21. **A look at the interface.** Screenshots of every screen at phone width showed the row of buttons wrapping across the character's face, and nothing of the conversation staying on screen. The buttons moved to the top on narrow screens, and the last exchange now stays above the message box.
 22. **The rest of that list.** The toolbar had seven buttons of three different kinds; it became Today, Discuss and a menu for the screens. Files could only arrive through Telegram, so the page gained a paperclip, drag and drop, and `POST /api/file`, which reuses the Telegram file handling. The message box became a text area that grows. A `working` event tells the page what a slow tool is doing. Removing an item can be undone, which needed a way to put an item back under its old id, because reminders to follow up on an application are tied to it by id. Panels became opaque, and the usage log got a screen.
 23. **Talking properly.** Three complaints from one evening of use: the voice lagged the words and lost its first syllables on Bluetooth headphones, the microphone cut in before a sentence was finished, and there was no way to interrupt. The speaker was rebuilt as a Web Audio queue that fetches ahead and keeps the headphones awake, the listener got its own end-of-speech timer and a hold-to-talk mode, and a voice activity detector on an open microphone lets the user speak over a reply. The choices are on a new Voice screen.
+24. **Seeing what changed, and not having to click.** Two ideas agreed on the day the voice was rebuilt. Changes made on Telegram or by the nightly jobs appeared on the cards with nothing to say so, so every list now writes to an activity log, with a screen for it and a notice in the corner for what happens out of sight, both with Undo. And a hands-free conversation still began with a click, so a wake word listens for it instead, using openWakeWord's models in the browser. The stock phrase is "Hey Jarvis": a model for "Hey Corvo" has to be trained, which the machine this was built on is too small to do.
 
 Still on the list from the first message: email, a diet tracker and a fitness tracker.
 
@@ -272,7 +291,28 @@ Talking to it needs a browser with speech recognition (Chrome, Edge or Safari) a
 - **Stop talking when I speak.** On a computer, with ElevenLabs or Piper as the voice or with the voice muted. Headphones are the safe choice. Through loudspeakers it depends on the browser's echo cancellation; if he stops himself, switch this off.
 - **Subtitle timing**, to hold the subtitles back when headphones play late.
 
-With Bluetooth headphones, an open microphone on the headset itself makes most headsets switch to their call mode, which sounds worse. Using the computer's own microphone as the input avoids that.
+- **Wake word.** On a computer. While the page is open, saying the phrase unmutes the assistant, closes whatever screen is open and starts it listening. A small light on the microphone button shows it is listening for the phrase.
+
+With Bluetooth headphones, an open microphone on the headset itself makes most headsets switch to their call mode, which sounds worse. Using the computer's own microphone as the input avoids that. The wake word keeps a microphone open for as long as the page is, so this matters most with it switched on.
+
+#### The wake word's phrase
+
+The phrase is "Hey Jarvis", because that is one of the models the [openWakeWord](https://github.com/dscripka/openWakeWord) project publishes ready-made. The server downloads it and the two models every phrase shares into the `.wake` folder the first time the wake word is switched on, about 3 MB in all. They are licensed for non-commercial use (CC BY-NC-SA 4.0) and are not part of this repository.
+
+For "Hey Corvo", or any other phrase, a model has to be trained. openWakeWord has a notebook that does it from synthetic speech, on a free Google Colab GPU in about an hour: open `notebooks/automatic_model_training.ipynb` from its repository, enter the phrase, run it, and download the `.onnx` file it produces. Then:
+
+```sh
+cp hey_corvo.onnx .wake/
+```
+
+and in `.env`:
+
+```
+WAKE_WORD_MODEL=hey_corvo.onnx
+WAKE_WORD_PHRASE=Hey Corvo
+```
+
+Restart the server and reload the page.
 
 ### Calendar and weather
 

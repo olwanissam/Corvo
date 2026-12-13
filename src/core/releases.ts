@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'A record of every change, and a wake word',
+    changes: [
+      { kind: 'new', text: 'An Activity screen in the Menu lists every change: to tasks, reminders, medications, memories, topics, money, job applications and settings, with when it happened and whether Corvo made it, you made it on a card, it came from Telegram, or the job search or the nightly review made it. Most changes have an Undo there.' },
+      { kind: 'new', text: 'A small notice appears in the corner when something changes out of sight: a Telegram message that changed something, jobs the morning search found, a statement imported, money recorded, a memory saved or forgotten. There is one notice per reply, with Undo where the change can be taken back, and pressing it opens the Activity screen. A change you can see happen on a card raises none.' },
+      { kind: 'new', text: 'A wake word. Switch it on in the Voice screen, and while this page is open saying "Hey Jarvis" unmutes Corvo, closes whatever screen is open and starts listening, with no click. The listening for the phrase happens in your browser, so nothing is sent anywhere until it is heard. It works on a computer. The phrase is "Hey Jarvis" until a model for "Hey Corvo" has been trained; the README says how.' },
+      { kind: 'fixed', text: 'On a phone the whole page could slide a little to one side when a card was brought into view, pushing the screens in the Menu off the left edge.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'Talking that feels like talking',
     changes: [
       { kind: 'new', text: 'You can speak over Corvo. In a hands-free conversation the microphone stays open while he answers, and the moment your voice is heard he stops, the rest of his reply is dropped, and what you say becomes your next message. This works on a computer, with the server voice or with the voice muted, and is best with headphones.' },

@@ -6,6 +6,7 @@ import { attention } from './modules/attention';
 import { presence } from './modules/presence';
 import { reminders } from './modules/reminders';
 import { today } from './modules/today';
+import { Activity } from './ui/Activity';
 import { Applications } from './ui/Applications';
 import { Board } from './ui/Board';
 import { Composer } from './ui/Composer';
@@ -15,6 +16,7 @@ import { Ideas } from './ui/Ideas';
 import { Memory } from './ui/Memory';
 import { Releases } from './ui/Releases';
 import { SpeechBubble } from './ui/SpeechBubble';
+import { Toasts } from './ui/Toasts';
 import { Usage } from './ui/Usage';
 import { VoiceSettings } from './ui/VoiceSettings';
 import { speaker } from './voice/speaker';
@@ -41,6 +43,8 @@ export function App() {
       <Releases />
       <Usage />
       <VoiceSettings />
+      <Activity />
+      <Toasts />
     </main>
   );
 }

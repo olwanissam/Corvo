@@ -10,6 +10,8 @@ export interface VoiceSettings {
   interrupt: boolean;
   /** Milliseconds to hold the subtitles back, for headphones that play later than they report. */
   delay: number;
+  /** Listen for the wake word while the page is open, so a conversation can start without a click. */
+  wake: boolean;
 }
 
 export const PAUSES = [
@@ -21,7 +23,7 @@ export const PAUSES = [
 export const MAX_DELAY_MS = 1000;
 
 const STORAGE_KEY = 'companion.voiceSettings';
-const DEFAULTS: VoiceSettings = { talk: 'tap', pause: 1800, interrupt: true, delay: 0 };
+const DEFAULTS: VoiceSettings = { talk: 'tap', pause: 1800, interrupt: true, delay: 0, wake: false };
 
 function load(): VoiceSettings {
   try {
@@ -31,6 +33,7 @@ function load(): VoiceSettings {
       pause: PAUSES.some((pause) => pause.ms === kept.pause) ? kept.pause! : DEFAULTS.pause,
       interrupt: typeof kept.interrupt === 'boolean' ? kept.interrupt : DEFAULTS.interrupt,
       delay: typeof kept.delay === 'number' && kept.delay >= 0 ? Math.min(MAX_DELAY_MS, Math.round(kept.delay)) : DEFAULTS.delay,
+      wake: kept.wake === true,
     };
   } catch {
     return DEFAULTS;
