@@ -7,7 +7,7 @@ import { serverEvents } from './knowledge';
  * it; this mirrors it and refreshes whenever the job hunt changes.
  */
 
-let state: JobSearch = { on: false, brief: '', hour: 8, running: false, waiting: 0 };
+let state: JobSearch = { on: false, brief: '', hour: 8, weekdays: false, running: false, waiting: 0 };
 const listeners = new Set<() => void>();
 
 function commit(next: JobSearch) {
@@ -40,7 +40,7 @@ export const jobs = {
     };
   },
 
-  async set(patch: { on?: boolean; brief?: string; hour?: number }) {
+  async set(patch: { on?: boolean; brief?: string; hour?: number; weekdays?: boolean }) {
     const response = await fetch('/api/job-search', json('PUT', patch));
     if (response.ok) commit((await response.json()) as JobSearch);
   },

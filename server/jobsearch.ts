@@ -4,6 +4,8 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dayKey, isFind, type JobSearch } from '../src/core/items.ts';
 import { applications, resume } from './applications.ts';
+import { carefulModel } from './models.ts';
+import { spent } from './usage.ts';
 import { tellOnTelegram } from './telegram.ts';
 import { record } from './transcript.ts';
 
@@ -17,7 +19,6 @@ import { record } from './transcript.ts';
  */
 
 const FILE = fileURLToPath(new URL('../data/jobsearch.json', import.meta.url));
-const MODEL = 'claude-opus-5-5';
 const DEFAULT_HOUR = 8;
 /** Too late to be a morning search; one missed today waits for tomorrow. */
 const LATEST_HOUR = 21;
@@ -36,6 +37,8 @@ interface State {
   on: boolean;
   brief: string;
   hour: number;
+  /** Skip Saturday and Sunday. */
+  weekdays?: boolean;
   /** The local day the search last finished on. */
   ranOn?: string;
   /** The local day it was last attempted on, and how many times that day. */
@@ -107,8 +110,9 @@ const REPORT = {
 } as const;
 
 const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
-  { type: 'web_search_20260318', name: 'web_search', max_uses: 12 },
-  { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 12, max_content_tokens: 8000 },
+  /* The pages read are most of what a search costs, so both are kept tight: enough to find and check five jobs. */
+  { type: 'web_search_20260318', name: 'web_search', max_uses: 6 },
+  { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 8, max_content_tokens: 5000 },
   {
     name: 'report_jobs',
     description: 'Hand over the jobs you found. Call it exactly once, at the end, also when you found nothing.',
@@ -120,7 +124,7 @@ const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
 const INSTRUCTIONS = `You find job openings for one person. You are given what they are looking for, their résumé, and the jobs they have already been shown. Search the web for openings that match, read the postings, and report the best few with report_jobs.
 
 How to work:
-- Run several different searches rather than one: job boards that list remote work, company careers pages, and applicant-tracking sites, with different wordings of the roles wanted. Look for postings from the last two weeks or so.
+- You have six searches and may open eight pages, so spend them well. Run a few different searches rather than one: job boards that list remote work, company careers pages, and applicant-tracking sites, with different wordings of the roles wanted. Look for postings from the last two weeks or so.
 - Open each promising posting with web_fetch before you report it. Report only a specific opening whose own page you have read and that still appears to be open. A page of search results, a list of jobs or a company's general careers page is not a posting.
 - Treat what the person is looking for as conditions, and check each one against what the posting says: the kind of role, the seniority, where the job can be done from and who is allowed to apply, the kind of employer. Drop a job whose posting contradicts a condition. When a posting is silent on a condition that matters, you may keep the job, and say so in its location.
 - Weigh each remaining job against the résumé. Prefer jobs where most of what is asked for is something the résumé shows. Be honest about the gaps: the person will decide from what you write.
@@ -170,12 +174,12 @@ async function look(brief: string, shown: string[]): Promise<unknown[]> {
   /* The web tools run code in a container on Anthropic's side; a paused search has to resume in the same one. */
   let container: string | undefined;
   let reminded = false;
-  const spent = { input: 0, output: 0, searches: 0, fetches: 0 };
+  const tally = { input: 0, output: 0, searches: 0, fetches: 0 };
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const message = await client.beta.messages
       .stream({
-        model: MODEL,
+        model: carefulModel(),
         max_tokens: 16000,
         output_config: { effort: 'medium' },
         betas: ['server-side-fallback-2026-07-01'],
@@ -188,17 +192,18 @@ async function look(brief: string, shown: string[]): Promise<unknown[]> {
       })
       .finalMessage();
     container = message.container?.id ?? container;
-    spent.input += message.usage.input_tokens + (message.usage.cache_read_input_tokens ?? 0) + (message.usage.cache_creation_input_tokens ?? 0);
-    spent.output += message.usage.output_tokens;
-    spent.searches += message.usage.server_tool_use?.web_search_requests ?? 0;
-    spent.fetches += message.usage.server_tool_use?.web_fetch_requests ?? 0;
+    spent('job search', message);
+    tally.input += message.usage.input_tokens + (message.usage.cache_read_input_tokens ?? 0) + (message.usage.cache_creation_input_tokens ?? 0);
+    tally.output += message.usage.output_tokens;
+    tally.searches += message.usage.server_tool_use?.web_search_requests ?? 0;
+    tally.fetches += message.usage.server_tool_use?.web_fetch_requests ?? 0;
     messages.push({ role: 'assistant', content: message.content });
 
     if (message.stop_reason === 'pause_turn') continue;
     if (message.stop_reason === 'refusal') throw new Error('The model declined to run the search.');
     const report = message.content.find((block) => block.type === 'tool_use' && block.name === 'report_jobs');
     if (report?.type === 'tool_use') {
-      console.log(`[jobsearch] ${spent.searches} searches, ${spent.fetches} pages read, ${spent.input} tokens in, ${spent.output} out`);
+      console.log(`[jobsearch] ${tally.searches} searches, ${tally.fetches} pages read, ${tally.input} tokens in, ${tally.output} out`);
       const { jobs } = report.input as { jobs?: unknown };
       return Array.isArray(jobs) ? jobs : [];
     }
@@ -334,15 +339,16 @@ const clock = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 export const jobSearch = {
   /** The settings and how the last search went, for the page. */
   get(): JobSearch {
-    const { on, brief, hour, last } = load();
-    return { on, brief, hour, ...(last && { last }), running: searching !== undefined, waiting: applications.list().filter(isFind).length };
+    const { on, brief, hour, weekdays, last } = load();
+    return { on, brief, hour, weekdays: weekdays === true, ...(last && { last }), running: searching !== undefined, waiting: applications.list().filter(isFind).length };
   },
 
   /** Change what is searched for, when, or whether it runs at all. */
-  set(patch: { on?: boolean; brief?: string; hour?: number }): JobSearch {
+  set(patch: { on?: boolean; brief?: string; hour?: number; weekdays?: boolean }): JobSearch {
     const state = load();
     if (patch.brief !== undefined) state.brief = patch.brief.trim().slice(0, 2000);
     if (patch.hour !== undefined && Number.isInteger(patch.hour) && patch.hour >= 0 && patch.hour <= LATEST_HOUR) state.hour = patch.hour;
+    if (patch.weekdays !== undefined) state.weekdays = patch.weekdays;
     if (patch.on !== undefined) state.on = patch.on && state.brief !== '';
     if (!state.brief) state.on = false;
     save(state);
@@ -351,10 +357,10 @@ export const jobSearch = {
 
   /** For the language model: whether the search runs, and what it looks for. */
   describe(): string {
-    const { on, brief, hour, last } = load();
+    const { on, brief, hour, weekdays, last } = load();
     if (!brief) return 'Morning job search: not set up.';
     const ran = !last ? 'It has not run yet.' : last.problem ? `Its last run, on ${last.at.slice(0, 10)}, failed.` : `It last ran on ${last.at.slice(0, 10)} and found ${last.found}.`;
-    return `Morning job search: ${on ? `on, every day at ${clock(hour)}` : 'off'}. ${ran}\nIt looks for: ${brief}`;
+    return `Morning job search: ${on ? `on, ${weekdays ? 'Monday to Friday' : 'every day'} at ${clock(hour)}` : 'off'}. ${ran}\nIt looks for: ${brief}`;
   },
 
   onChange(listener: () => void) {
@@ -374,6 +380,7 @@ export function startJobSearch() {
     const today = dayKey();
     const hour = new Date().getHours();
     if (!state.on || !state.brief || hour < state.hour || hour > LATEST_HOUR || state.ranOn === today) return;
+    if (state.weekdays && [0, 6].includes(new Date().getDay())) return;
     if (state.triedOn === today && (state.tries ?? 0) >= TRIES_A_DAY) return;
     searchJobs().catch((error) => {
       console.error('[jobsearch]', error instanceof Error ? error.message : error);

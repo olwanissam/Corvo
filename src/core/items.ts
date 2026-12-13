@@ -148,6 +148,8 @@ export interface JobSearch {
   brief: string;
   /** The hour of the day (0 to 23) it runs at. */
   hour: number;
+  /** It skips Saturday and Sunday. */
+  weekdays: boolean;
   last?: { at: string; found: number; problem?: string };
   /** A search is under way. */
   running: boolean;

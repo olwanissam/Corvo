@@ -2,7 +2,8 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { APPLICATION_STATUSES, KINDS, dayKey, isClock, isDay, type Application, type ApplicationStatus, type Finding, type Kind, type Origin } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
 import { jobSearch, searchJobs } from './jobsearch.ts';
-import { lastFile } from './files.ts';
+import { lastFile, passages, stretch } from './files.ts';
+import { WriterError, writeApplication } from './writer.ts';
 import { eventsBetween, calendarConnected } from './calendar.ts';
 import { moveHome, weatherFor, WeatherError } from './weather.ts';
 import { memory } from './memory.ts';
@@ -308,9 +309,36 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
     input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
   },
   {
+    name: 'prepare_application',
+    description:
+      "Have an application written: a résumé tailored to one job and a short note to send with it. A separate writer does it from the résumé on file and the posting, so you don't read the résumé or write anything yourself, and it takes about half a minute. Use it when the user gives you a job posting, when they ask to prepare a job the morning search found, and when they want a change to a résumé or note written earlier. For a new job give company, role and where the posting is. For a job already logged, including one the search found, give only its id. For a change, give the id and say in `request` what to change. The result tells you what the posting asks for that the résumé does not show, and how the résumé and note reach the user.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The id of a logged application or found job, from the current state. Leave out for a new job.' },
+        company: { type: 'string' },
+        role: { type: 'string', description: 'The job title as the posting gives it.' },
+        url: { type: 'string', description: 'The address of the posting, when the user gave one.' },
+        posting_from: {
+          type: 'string',
+          enum: ['this_message', 'last_file', 'text'],
+          description:
+            "Where the posting's words are, so you need not retype them: 'this_message' when the user pasted the posting in the message you are answering now, 'last_file' when it is the file they last sent, 'text' when you give it yourself in `posting`.",
+        },
+        posting: { type: 'string', description: "The posting's words, only with posting_from 'text'." },
+        request: {
+          type: 'string',
+          description: "What the writer should know beyond the résumé and the posting: the change the user asked for, what they want emphasised, or a fact about their experience that they told you and the résumé does not hold. Leave out when there is nothing.",
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'save_application',
     description:
-      "Log a job the user is applying for, together with the résumé you tailored for it and the short note to send with it. Call it once you have read their résumé and the posting and written both. It also works for simply logging an application the user made on their own: then leave `resume` and `note` out. The résumé goes to the user as a Word file and the note as text, so write them out here and don't repeat them in your reply.\n\nWrite `resume` as plain lines in this form, which becomes the layout of the file: the first line '# Full Name'; contact details on the line under it, separated by ' | '; '## Section' for each section; '### Job title, Employer | Dates' for each position or degree, where what follows the last ' | ' is set against the right margin; '- ' before each bullet; any other line is a paragraph. **bold** works inside a line. Nothing else: no tables, links or symbols.",
+      "Log a job application without having anything written for it: one the user made on their own, or a posting they want kept for later. To have the résumé and note written, use prepare_application instead.",
     input_schema: {
       type: 'object',
       properties: {
@@ -320,16 +348,13 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         posting_from: {
           type: 'string',
           enum: ['this_message', 'last_file', 'text'],
-          description:
-            "Where the posting's words are, so you need not retype them: 'this_message' when the user pasted the posting in the message you are answering now, 'last_file' when it is the file they last sent, 'text' when you give it yourself in `posting`. Leave out when there is no posting.",
+          description: "Where the posting's words are, as in prepare_application. Leave out when there is no posting.",
         },
         posting: { type: 'string', description: "The posting's words, only with posting_from 'text'." },
-        resume: { type: 'string', description: 'The tailored résumé, complete, in the form described above.' },
-        note: { type: 'string', description: 'The short note to send with the application, ready to paste, written as the user in the first person.' },
         status: {
           type: 'string',
           enum: APPLICATION_STATUSES.filter((status) => status !== 'found'),
-          description: "'drafted' while the user has not sent it yet, which is the usual case and the default; 'applied' when they say they already have.",
+          description: "'applied' when they say they already sent it; 'drafted', the default, while they have not.",
         },
         applied_on: { type: 'string', description: 'YYYY-MM-DD it was sent, when that was not today.' },
       },
@@ -340,7 +365,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'update_application',
     description:
-      "Change a logged job application, identified by the id shown in square brackets in the current state. Use it when the user says they sent it (status 'applied', which sets a reminder to follow up a week later unless you give another day), when they hear back (status 'interview', 'offer' or 'rejected') or give up on it ('withdrawn'), when they have followed up (set follow_up_on to the next day worth chasing, or to an empty string for none), and when they ask for a change to the résumé or the note you wrote, in which case give the complete new text. Leave out whatever stays as it is. Pass remove: true to delete the application altogether.\n\nA job the morning search found is already logged, with the status 'found': to prepare it, give the tailored résumé and the note here under its id, which turns it into a drafted application, and don't log it again with save_application. When the user says a found job is not for them, remove it.",
+      "Change a logged job application, identified by the id shown in square brackets in the current state. Use it when the user says they sent it (status 'applied', which sets a reminder to follow up a week later unless you give another day), when they hear back (status 'interview', 'offer' or 'rejected') or give up on it ('withdrawn'), and when they have followed up (set follow_up_on to the next day worth chasing, or to an empty string for none). Leave out whatever stays as it is. Pass remove: true to delete the application altogether, which is also how to drop a job the search found that the user does not want. Changes to the résumé or the note go through prepare_application.",
     input_schema: {
       type: 'object',
       properties: {
@@ -348,14 +373,26 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         status: { type: 'string', enum: [...APPLICATION_STATUSES] },
         applied_on: { type: 'string', description: 'YYYY-MM-DD it was sent, when that was not today.' },
         follow_up_on: { type: 'string', description: 'YYYY-MM-DD to follow up on, or an empty string for no follow-up.' },
-        resume: { type: 'string', description: 'The complete rewritten résumé, in the same form as in save_application.' },
-        note: { type: 'string', description: 'The complete rewritten note.' },
         company: { type: 'string' },
         role: { type: 'string' },
         url: { type: 'string' },
         remove: { type: 'boolean' },
       },
       required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'read_file',
+    description:
+      "Look further into the file the user last sent, when it was too long to show whole. A file reaches you a stretch at a time, and the note under each stretch says where the next one starts. Call it only when the user's question needs a part you have not seen. When you are after something specific, search for it with `find` rather than reading stretch after stretch: you get every passage that contains those words, with where each one sits, and can then read around one with `from`. Try another wording when a search finds nothing, since a contract says 'terminate' where a person says 'end'.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        from: { type: 'integer', description: 'The character to start reading at, as the note under a stretch or a search result gave it.' },
+        find: { type: 'string', description: 'A word or short phrase to search the whole file for, ignoring case. Give this or from, not both.' },
+      },
+      required: [],
       additionalProperties: false,
     },
   },
@@ -369,6 +406,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         on: { type: 'boolean', description: 'Whether the search runs every morning.' },
         brief: { type: 'string', description: 'What to look for, replacing the brief kept before.' },
         hour: { type: 'integer', description: "The hour of the day to run at, 0 to 21, in the user's time. 8 unless they say otherwise." },
+        weekdays_only: { type: 'boolean', description: 'True to skip Saturday and Sunday.' },
         run_now: { type: 'boolean' },
       },
       required: [],
@@ -573,42 +611,95 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     return { content: `Last changed ${kept.updatedAt.slice(0, 10)}.\n\n${kept.text}` };
   }
 
+  if (name === 'read_file') {
+    const file = lastFile.get();
+    if (!file) return problem('There is no file to read: none has arrived since I was last restarted. Ask the user to send it again.');
+    const wanted = text(args.find);
+    if (wanted) {
+      const found = passages(file, wanted);
+      if (found.total === 0) return { content: `Nothing in ${file.name} contains ${JSON.stringify(wanted)}. Try another wording before concluding it is not there.` };
+      const more = found.total > found.shown.length ? ` The first ${found.shown.length} are shown.` : '';
+      return { content: `${JSON.stringify(wanted)} appears ${found.total === 1 ? 'once' : `${found.total} times`} in ${file.name}.${more}\n\n${found.shown.map((passage) => `[At character ${passage.at}]\n${passage.text}`).join('\n\n')}` };
+    }
+    const from = Number.isInteger(args.from) ? (args.from as number) : -1;
+    if (from < 0 || from >= file.text.length) return problem(`Give find, or from as a whole number from 0 to ${file.text.length - 1}.`);
+    return { content: `<file name=${JSON.stringify(file.name)}>\n${stretch(file, from)}\n</file>` };
+  }
+
+  /* Where the words of a posting come from, when the model points at them rather than retyping them. */
+  const postingGiven = (): string | Outcome => {
+    if (args.posting_from === 'this_message') return turn.heard;
+    if (args.posting_from === 'last_file') {
+      const file = lastFile.get();
+      return file ? file.text : problem("There is no file to take the posting from. Give its words in `posting` with posting_from 'text'.");
+    }
+    return text(args.posting) ?? '';
+  };
+  const noSuchApplication = (id: unknown) =>
+    problem(`No application has the id ${JSON.stringify(id)}. The ids in use are: ${applications.list().map((application) => application.id).join(', ') || 'none'}.`);
+
+  if (name === 'prepare_application') {
+    const kept = resume.get();
+    if (!kept) return problem('No résumé is on file, so there is nothing to tailor. Ask the user to send it as a PDF or Word file on Telegram, or to paste it, and save it with save_resume first.');
+    const before = args.id != null ? applications.get(String(args.id)) : null;
+    if (args.id != null && !before) return noSuchApplication(args.id);
+    const company = before?.company ?? text(args.company);
+    const role = before?.role ?? text(args.role);
+    if (!company || !role) return problem('Give the id of a logged job, or the company and the role of a new one.');
+    const given = postingGiven();
+    if (typeof given !== 'string') return given;
+    /* A posting given now replaces the one kept, for a job that was logged without one. */
+    const posting = (given || before?.posting || '').slice(0, MAX_TEXT);
+    if (!before && !posting) return problem('A new job needs its posting: say where it is with posting_from.');
+    const earlier = before && (before.resume || before.note) ? { resume: before.resume, note: before.note } : undefined;
+    let written;
+    try {
+      written = await writeApplication({ resume: kept.text, company, role, posting, earlier, request: text(args.request) });
+    } catch (error) {
+      if (!(error instanceof WriterError)) console.error('[tools] writing an application', error);
+      return problem(`The application could not be written just now (${error instanceof Error ? error.message : 'unknown problem'}). Nothing was changed. Tell the user, and offer to try again.`);
+    }
+    const parts = { ...(written.resume && { resume: written.resume }), ...(written.note && { note: written.note }) };
+    const url = /^https?:\/\//.test(String(args.url)) ? String(args.url) : undefined;
+    const saved = before
+      ? applications.update(before.id, { ...parts, ...(given && { posting }), ...(url && { url }) }, origin)!
+      : applications.add({ company, role, url, posting, resume: written.resume, note: written.note, status: 'drafted' }, origin);
+    if (parts.resume || parts.note) turn.wrote?.(saved, { resume: Boolean(parts.resume), note: Boolean(parts.note) });
+    const what = [parts.resume && 'the résumé', parts.note && 'the note'].filter(Boolean).join(' and ') || 'nothing';
+    return {
+      content: `${earlier ? `Rewrote ${what}` : `Wrote ${what}`} for [${saved.id}], ${saved.role} at ${saved.company}; it is ${saved.status === 'drafted' ? 'prepared and not sent yet' : saved.status}. What the posting asks for that the résumé does not show: ${written.gaps}${delivery(saved, parts, origin)}`,
+    };
+  }
+
   if (name === 'save_application') {
     const company = text(args.company);
     const role = text(args.role);
     if (!company || !role) return problem('An application needs a company and a role.');
     if (args.status != null && !(APPLICATION_STATUSES as readonly unknown[]).includes(args.status)) return problem(`status must be one of: ${APPLICATION_STATUSES.join(', ')}.`);
     if (args.applied_on != null && !isDay(args.applied_on)) return problem('applied_on must be YYYY-MM-DD.');
-    let posting = '';
-    if (args.posting_from === 'this_message') posting = turn.heard;
-    else if (args.posting_from === 'last_file') {
-      const file = lastFile.get();
-      if (!file) return problem("There is no file to take the posting from. Give its words in `posting` with posting_from 'text'.");
-      posting = file.text;
-    } else posting = text(args.posting) ?? '';
-    const written = { resume: (text(args.resume) ?? '').slice(0, MAX_TEXT), note: (text(args.note) ?? '').slice(0, MAX_TEXT) };
+    const given = postingGiven();
+    if (typeof given !== 'string') return given;
     const saved = applications.add(
       {
         company,
         role,
         url: /^https?:\/\//.test(String(args.url)) ? String(args.url) : undefined,
-        posting: posting.slice(0, MAX_TEXT),
-        ...written,
+        posting: given.slice(0, MAX_TEXT),
+        resume: '',
+        note: '',
         status: (args.status as ApplicationStatus | undefined) ?? 'drafted',
         ...(isDay(args.applied_on) && { appliedOn: args.applied_on }),
       },
       origin,
     );
-    if (written.resume || written.note) turn.wrote?.(saved, { resume: Boolean(written.resume), note: Boolean(written.note) });
-    return { content: `Logged as [${saved.id}], ${saved.status}.${delivery(saved, written, origin)}${chase(saved)}` };
+    return { content: `Logged as [${saved.id}], ${saved.status}. Nothing was written for it.${chase(saved)}` };
   }
 
   if (name === 'update_application') {
     const id = String(args.id);
-    const known = () => `The ids in use are: ${applications.list().map((application) => application.id).join(', ') || 'none'}.`;
     if (args.remove === true) {
       const gone = applications.remove(id, origin);
-      return gone ? { content: `Deleted the application for ${gone.role} at ${gone.company}.` } : problem(`No application has the id ${JSON.stringify(args.id)}. ${known()}`);
+      return gone ? { content: `Deleted the application for ${gone.role} at ${gone.company}.` } : noSuchApplication(args.id);
     }
     if (args.status != null && !(APPLICATION_STATUSES as readonly unknown[]).includes(args.status)) return problem(`status must be one of: ${APPLICATION_STATUSES.join(', ')}.`);
     if (args.applied_on != null && !isDay(args.applied_on)) return problem('applied_on must be YYYY-MM-DD.');
@@ -618,26 +709,22 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     if (isDay(args.applied_on)) patch.appliedOn = args.applied_on;
     if (args.follow_up_on === '') patch.followUpOn = undefined;
     else if (isDay(args.follow_up_on)) patch.followUpOn = args.follow_up_on;
-    const written = { resume: text(args.resume)?.slice(0, MAX_TEXT), note: text(args.note)?.slice(0, MAX_TEXT) };
-    if (written.resume) patch.resume = written.resume;
-    if (written.note) patch.note = written.note;
     if (text(args.company)) patch.company = text(args.company);
     if (text(args.role)) patch.role = text(args.role);
     if (/^https?:\/\//.test(String(args.url))) patch.url = String(args.url);
     const saved = applications.update(id, patch, origin);
-    if (!saved) return problem(`No application has the id ${JSON.stringify(args.id)}. ${known()}`);
-    if (written.resume || written.note) turn.wrote?.(saved, { resume: Boolean(written.resume), note: Boolean(written.note) });
-    return { content: `Updated [${saved.id}]: ${saved.role} at ${saved.company}, ${saved.status}.${delivery(saved, written, origin)}${chase(saved)}` };
+    if (!saved) return noSuchApplication(args.id);
+    return { content: `Updated [${saved.id}]: ${saved.role} at ${saved.company}, ${saved.status}.${chase(saved)}` };
   }
 
   if (name === 'set_job_search') {
     if (args.hour != null && !(Number.isInteger(args.hour) && (args.hour as number) >= 0 && (args.hour as number) <= 21)) return problem('hour must be a whole number from 0 to 21.');
     const brief = text(args.brief);
-    const changes = brief !== undefined || args.on != null || args.hour != null;
+    const changes = brief !== undefined || args.on != null || args.hour != null || args.weekdays_only != null;
     /* Giving a brief for the first time is asking for the search, unless told otherwise. */
     const firstBrief = brief !== undefined && !jobSearch.get().brief;
     const now = changes
-      ? jobSearch.set({ ...(brief !== undefined && { brief }), ...(args.hour != null && { hour: args.hour as number }), ...(typeof args.on === 'boolean' ? { on: args.on } : firstBrief && { on: true }) })
+      ? jobSearch.set({ ...(brief !== undefined && { brief }), ...(args.hour != null && { hour: args.hour as number }), ...(typeof args.weekdays_only === 'boolean' && { weekdays: args.weekdays_only }), ...(typeof args.on === 'boolean' ? { on: args.on } : firstBrief && { on: true }) })
       : jobSearch.get();
     if (!now.brief) return problem('There is no brief yet. Give `brief`: what kinds of job to look for and the conditions that matter.');
     let started = '';
@@ -652,7 +739,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
   if (name === 'get_applications') {
     if (args.id != null) {
       const found = applications.get(String(args.id));
-      if (!found) return problem(`No application has the id ${JSON.stringify(args.id)}. The ids in use are: ${applications.list().map((application) => application.id).join(', ') || 'none'}.`);
+      if (!found) return noSuchApplication(args.id);
       const { reminderId: _reminder, ...rest } = found;
       return { content: JSON.stringify(rest) };
     }

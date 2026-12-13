@@ -29,7 +29,7 @@ export function Applications() {
   const [copied, setCopied] = useState('');
   const search = useSyncExternalStore(jobs.subscribe, jobs.getState);
   /* The search settings while they are being edited. */
-  const [plan, setPlan] = useState<{ brief: string; hour: number; on: boolean } | null>(null);
+  const [plan, setPlan] = useState<{ brief: string; hour: number; on: boolean; weekdays: boolean } | null>(null);
   const [searchNotice, setSearchNotice] = useState('');
 
   const load = () =>
@@ -75,7 +75,7 @@ export function Applications() {
   };
   const savePlan = async () => {
     if (!plan) return;
-    await jobs.set({ brief: plan.brief, hour: plan.hour, on: plan.on && plan.brief.trim() !== '' });
+    await jobs.set({ brief: plan.brief, hour: plan.hour, weekdays: plan.weekdays, on: plan.on && plan.brief.trim() !== '' });
     setPlan(null);
   };
   const searchNow = async () => setSearchNotice(await jobs.searchNow());
@@ -148,7 +148,7 @@ export function Applications() {
                     ? 'Searching now. This takes a few minutes; what it finds will appear below.'
                     : !search.brief
                       ? `Off. Say what you are looking for and ${ASSISTANT_NAME} searches every morning, weighs what he finds against your résumé and sends you the best few.`
-                      : `${search.on ? `On, every day at ${clock(search.hour)}.` : 'Off.'}${lastRun}`}{' '}
+                      : `${search.on ? `On, ${search.weekdays ? 'Monday to Friday' : 'every day'} at ${clock(search.hour)}.` : 'Off.'}${lastRun}`}{' '}
                   {searchNotice}
                 </span>
                 {search.brief && (
@@ -156,7 +156,7 @@ export function Applications() {
                     Search now
                   </button>
                 )}
-                <button onClick={() => (setSearchNotice(''), setPlan({ brief: search.brief, hour: search.hour, on: search.brief ? search.on : true }))}>{search.brief ? 'Change' : 'Set up'}</button>
+                <button onClick={() => (setSearchNotice(''), setPlan({ brief: search.brief, hour: search.hour, weekdays: search.weekdays, on: search.brief ? search.on : true }))}>{search.brief ? 'Change' : 'Set up'}</button>
               </div>
             ) : (
               <div className="resume-edit search-edit">
@@ -178,6 +178,9 @@ export function Applications() {
                       </option>
                     ))}
                   </select>
+                  <label>
+                    <input type="checkbox" checked={plan.weekdays} onChange={(event) => setPlan({ ...plan, weekdays: event.target.checked })} /> Skip weekends
+                  </label>
                   <span />
                   <button onClick={() => setPlan(null)}>Cancel</button>
                   <button className="primary" onClick={() => void savePlan()}>

@@ -4,6 +4,8 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MEMORY_KINDS, dayKey, type MemoryKind } from '../src/core/items.ts';
 import { memory } from './memory.ts';
+import { carefulModel } from './models.ts';
+import { spent } from './usage.ts';
 import { history } from './transcript.ts';
 
 /**
@@ -13,10 +15,14 @@ import { history } from './transcript.ts';
  * goals and commitments up to date, merges repeats, retires what is stale,
  * and keeps a short journal entry for each day. This is what lets the
  * memory get better over time rather than just longer.
+ *
+ * Nobody is waiting for the nightly run, so it is sent as a batch, which
+ * the API answers within the hour at half the price; the result is picked
+ * up at a later check. A review asked for from the Memory screen is made
+ * directly, because someone is waiting for that one.
  */
 
 const FILE = fileURLToPath(new URL('../data/reflect.json', import.meta.url));
-const MODEL = 'claude-opus-5-5';
 /** The review runs at the first check after this hour, local time. */
 const REVIEW_HOUR = 3;
 const CHECK_MS = 20 * 60_000;
@@ -27,6 +33,8 @@ interface State {
   through?: string;
   /** The local day the review last ran on. */
   ranOn?: string;
+  /** A nightly review that has been sent as a batch and not come back yet. */
+  batch?: { id: string; through: string; reviewed: number; sentAt: string };
 }
 
 function load(): State {
@@ -84,17 +92,15 @@ export interface Review {
   removed: number;
 }
 
-let reviewing: Promise<Review> | undefined;
+const NOTHING: Review = { reviewed: 0, added: 0, updated: 0, removed: 0 };
+/** A batch that has not come back after this long is given up on; batches expire after a day. */
+const BATCH_PATIENCE_MS = 26 * 60 * 60_000;
 
-async function run(): Promise<Review> {
+/** The conversations not reviewed yet, and the request that reviews them. Null when there are none. */
+async function prepare(state: State) {
   await memory.ready;
-  const state = load();
   const recent = (await history(undefined, 300)).filter((exchange) => !state.through || exchange.at > state.through).reverse();
-  const done = (through: string | undefined, result: Review) => {
-    save({ through: through ?? state.through, ranOn: dayKey() });
-    return result;
-  };
-  if (recent.length === 0) return done(undefined, { reviewed: 0, added: 0, updated: 0, removed: 0 });
+  if (recent.length === 0) return null;
 
   const clip = (words: string) => (words.length > 1500 ? `${words.slice(0, 1500)}…` : words);
   const local = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' });
@@ -104,30 +110,32 @@ async function run(): Promise<Review> {
       return `[${local(exchange.at)}]\nUser: ${clip(exchange.heard)}${did.length ? `\n(Assistant did: ${clip(did.join('; '))})` : ''}\nAssistant: ${clip(exchange.said)}`;
     })
     .join('\n\n');
-
-  const answer = await new Anthropic().beta.messages
-    .stream({
-      model: MODEL,
+  return {
+    reviewed: recent.length,
+    through: recent.at(-1)!.at,
+    params: {
+      model: carefulModel(),
       max_tokens: 16000,
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      output_config: { effort: 'medium' as const, format: { type: 'json_schema' as const, schema: SCHEMA } },
       system: INSTRUCTIONS,
       messages: [
         {
-          role: 'user',
+          role: 'user' as const,
           content: `Today is ${local(new Date().toISOString())}.\n\n<memory>\n${memory.describe()}\n</memory>\n\n<conversations>\n${transcript}\n</conversations>`,
         },
       ],
-    })
-    .finalMessage();
+    },
+  };
+}
+
+/** Carry out what a review decided. `answer` is the model's whole reply. */
+function apply(answer: { stop_reason: string | null; content: { type: string; text?: string }[] }, reviewed: number): Review {
   if (answer.stop_reason !== 'end_turn') throw new Error(`The review stopped early (${answer.stop_reason}).`);
   const written = answer.content.find((block) => block.type === 'text');
-  const { operations } = JSON.parse(written?.type === 'text' ? written.text : '{"operations":[]}') as {
+  const { operations } = JSON.parse(written?.text ?? '{"operations":[]}') as {
     operations: { action: 'add' | 'update' | 'remove'; id: string; kind: MemoryKind; text: string }[];
   };
-
-  const result: Review = { reviewed: recent.length, added: 0, updated: 0, removed: 0 };
+  const result: Review = { reviewed, added: 0, updated: 0, removed: 0 };
   for (const { action, id, kind, text } of operations.slice(0, 40)) {
     const words = text.trim().slice(0, 600);
     if (action === 'add' && words) {
@@ -137,7 +145,32 @@ async function run(): Promise<Review> {
     else if (action === 'remove' && memory.remove(id)) result.removed++;
   }
   console.log(`[reflect] reviewed ${result.reviewed} exchanges: +${result.added} ~${result.updated} -${result.removed}`);
-  return done(recent.at(-1)!.at, result);
+  return result;
+}
+
+let reviewing: Promise<Review> | undefined;
+
+/** Review now and wait for the answer. */
+async function run(): Promise<Review> {
+  const state = load();
+  /* A nightly batch still on its way would repeat what this is about to do. */
+  if (state.batch) {
+    await new Anthropic().messages.batches.cancel(state.batch.id).catch(() => {});
+    delete state.batch;
+    save(state);
+  }
+  const job = await prepare(state);
+  if (!job) {
+    save({ ...state, ranOn: dayKey() });
+    return NOTHING;
+  }
+  const answer = await new Anthropic().beta.messages
+    .stream({ ...job.params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
+    .finalMessage();
+  spent('review', answer);
+  const result = apply(answer, job.reviewed);
+  save({ ...load(), through: job.through, ranOn: dayKey() });
+  return result;
 }
 
 /** Review now. A review already under way is joined rather than repeated. */
@@ -146,16 +179,86 @@ export function reflect(): Promise<Review> {
   return reviewing;
 }
 
-/** Check now and then whether tonight's review is due, and run it when it is. */
+/** Send tonight's review as a batch. Falls back to reviewing directly if the batch cannot be created. */
+async function sendNightly() {
+  const state = load();
+  const job = await prepare(state);
+  if (!job) return save({ ...state, ranOn: dayKey() });
+  try {
+    const batch = await new Anthropic().messages.batches.create({ requests: [{ custom_id: 'review', params: job.params }] });
+    save({ ...state, ranOn: dayKey(), batch: { id: batch.id, through: job.through, reviewed: job.reviewed, sentAt: new Date().toISOString() } });
+    console.log(`[reflect] sent ${job.reviewed} exchanges for review as a batch`);
+  } catch (error) {
+    console.error('[reflect] the batch could not be sent, reviewing directly:', error instanceof Error ? error.message : error);
+    await reflect();
+  }
+}
+
+/** See whether the batch has come back, and carry out the review if it has. */
+async function collect() {
+  const state = load();
+  const pending = state.batch;
+  if (!pending) return;
+  const client = new Anthropic();
+  /* Whatever happens below, this batch is dealt with; conversations it did not cover are picked up by the next review. */
+  const settle = (through?: string) => {
+    const now = load();
+    delete now.batch;
+    save({ ...now, ...(through && { through }) });
+  };
+  const batch = await client.messages.batches.retrieve(pending.id);
+  if (batch.processing_status !== 'ended') {
+    if (Date.now() - Date.parse(pending.sentAt) > BATCH_PATIENCE_MS) {
+      await client.messages.batches.cancel(pending.id).catch(() => {});
+      settle();
+      console.error('[reflect] the batch never came back; giving up on it');
+    }
+    return;
+  }
+  /* A batch cannot fall back to another model the way a direct request can, so a review that did not come back whole is made again directly. */
+  const again = (why: string) => {
+    console.error(`[reflect] the batch ${why}; reviewing directly instead`);
+    settle();
+    return reflect();
+  };
+  for await (const entry of await client.messages.batches.results(pending.id)) {
+    if (entry.result.type !== 'succeeded') return again(entry.result.type);
+    spent('review', entry.result.message, true);
+    try {
+      apply(entry.result.message, pending.reviewed);
+    } catch (error) {
+      return again(`could not be used (${error instanceof Error ? error.message : error})`);
+    }
+    return settle(pending.through);
+  }
+  return again('came back empty');
+}
+
+/** One look at whether tonight's review is due, or has come back. */
+export async function reviewCheck() {
+  const state = load();
+  if (state.batch) await collect();
+  else if (new Date().getHours() >= REVIEW_HOUR && state.ranOn !== dayKey()) await sendNightly();
+}
+
+/** Check now and then whether tonight's review is due or has come back. */
 export function startReflection() {
   const shared = globalThis as { companionReflection?: ReturnType<typeof setInterval> };
   clearInterval(shared.companionReflection);
-  const check = () => {
-    if (new Date().getHours() < REVIEW_HOUR || load().ranOn === dayKey()) return;
-    reflect().catch((error) => console.error('[reflect]', error instanceof Error ? error.message : error));
+  let busy = false;
+  const check = async () => {
+    if (busy || reviewing) return;
+    busy = true;
+    try {
+      await reviewCheck();
+    } catch (error) {
+      console.error('[reflect]', error instanceof Error ? error.message : error);
+    } finally {
+      busy = false;
+    }
   };
-  shared.companionReflection = setInterval(check, CHECK_MS);
+  shared.companionReflection = setInterval(() => void check(), CHECK_MS);
   shared.companionReflection.unref();
   /* Shortly after starting, in case the server was off when the review was due. */
-  setTimeout(check, 60_000).unref();
+  setTimeout(() => void check(), 60_000).unref();
 }

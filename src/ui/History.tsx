@@ -74,6 +74,10 @@ function deed({ tool, input }: PastExchange['did'][number]): string {
       return 'Kept your résumé on file';
     case 'get_resume':
       return 'Read your résumé';
+    case 'prepare_application':
+      return field(input, 'request') ? 'Had an application rewritten' : `Had an application written${field(input, 'company') ? `: ${field(input, 'role')} at ${field(input, 'company')}` : ''}`;
+    case 'read_file':
+      return field(input, 'find') ? `Searched a file for \u201c${field(input, 'find')}\u201d` : 'Read further into a file';
     case 'save_application':
       return `Logged an application: ${field(input, 'role')} at ${field(input, 'company')}`;
     case 'update_application':

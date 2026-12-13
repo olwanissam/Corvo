@@ -17,6 +17,21 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'Costing less to run',
+    changes: [
+      { kind: 'new', text: 'Every request to the model is logged with what it cost. Running npm run usage on the server prints the last two weeks by day and purpose.' },
+      { kind: 'improved', text: 'A conversation left alone for an hour starts fresh, picking up from a recap, instead of paying again for everything said before.' },
+      { kind: 'improved', text: 'The instructions and the conversation stay in the model\'s cache for an hour rather than five minutes, so a reply after a pause is cheap.' },
+      { kind: 'improved', text: 'Résumés and notes are written in a request of their own, so they are no longer carried along and paid for with every later message. Long files are read a stretch at a time for the same reason, and searched for what you asked about.' },
+      { kind: 'improved', text: 'Tasks, calendar, weather and the rest are sent to the model only when they have changed, not with every message.' },
+      { kind: 'improved', text: 'Everyday conversation runs on a cheaper model; discussion mode, résumé writing, the nightly review and the job search keep the stronger one. Both can be set in .env.' },
+      { kind: 'improved', text: 'The morning job search reads fewer pages and can skip weekends. The nightly review is sent as a half-price batch.' },
+      { kind: 'fixed', text: 'After a failed reply, the assistant could lose sight of its memory for the rest of the conversation.' },
+      { kind: 'fixed', text: 'Running out of API credit is now said in plain words instead of a general error.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'A job search every morning',
     changes: [
       { kind: 'new', text: 'Tell the assistant what jobs you are looking for and it searches the web every morning, reads the postings, weighs them against your résumé and sends you the best few on Telegram, each with why it fits and what is missing.' },

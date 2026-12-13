@@ -16,6 +16,7 @@ A personal assistant that lives on a full screen as an animated character. You t
 - **Discussion mode** for thinking things through, with web search and a list of saved topics to dig into later.
 - **Finances**: reads an expense-tracker database, records spending you mention, and imports bank statements sent over Telegram.
 - **Telegram**: text, voice notes (transcribed locally with Whisper) and files. A bank statement is imported; any other PDF, Word or text file is read and answered like a message.
+- **Usage log**: what every request to the model cost, by day and purpose.
 - **Job applications**: keeps your résumé on file. Paste a job posting, or send it as a file, and it writes a résumé tailored to that job (delivered as a Word file) and a short note to send with it, logs the application, and sets a reminder to follow up once you say you have sent it. A Jobs screen lists every application with its status, résumé and note.
 - **A job search every morning**: say what you are looking for and each morning it searches the web, reads the postings, weighs them against your résumé and sends the best few on Telegram with why each fits and what is missing. "Prepare the second one" has the résumé tailored and the note written. Off until you set it up.
 - **Long-term memory**: lasting facts about you (goals, commitments, routines, people, preferences) that it saves as you talk, reviews every night, and shows on a Memory screen where you can delete anything.
@@ -39,7 +40,7 @@ flowchart LR
   subgraph Server["Node server (server/)"]
     Api["Sign-in and /api routes"]
     Mind["mind.ts: conversation and tool loop"]
-    Tools["tools.ts: 24 tools"]
+    Tools["tools.ts: 26 tools"]
     Lists["Items, topics, memory, transcript"]
     Review["reflect.ts: nightly review"]
     Search["jobsearch.ts: morning job search"]
@@ -92,7 +93,8 @@ In development the server code is mounted inside Vite's dev server as a plugin, 
 | Thinking | `mind.ts`, `persona.ts`, `tools.ts`, `chat.ts` | The conversation with Claude, the fixed instructions, the tools it can call, and the endpoint that streams its reply. |
 | Memory | `memory.ts`, `reflect.ts`, `transcript.ts` | Long-term facts, the nightly review that tends them, and the permanent record of everything said. |
 | Storage | `synced.ts`, `cloud.ts`, `store.ts`, `topics.ts` | Lists kept locally and in Supabase, and the two lists built on that: tracked items and saved topics. |
-| Job hunt | `applications.ts`, `docx.ts`, `jobsearch.ts` | The résumé on file, the applications with what was written for each, the Word file a tailored résumé is delivered as, and the morning search that finds jobs to apply for. |
+| Job hunt | `applications.ts`, `writer.ts`, `docx.ts`, `jobsearch.ts` | The résumé on file, the applications with what was written for each, the writer that tailors a résumé and note in a request of its own, the Word file a résumé is delivered as, and the morning search that finds jobs to apply for. |
+| Cost | `models.ts`, `usage.ts` | Which model does what, and a log of what every request cost. |
 | Channels | `telegram.ts`, `transcribe.ts`, `files.ts` | The Telegram bot, voice-note transcription, and reading the words out of PDF and Word files. |
 | World | `calendar.ts`, `weather.ts`, `zone.ts` | Calendar feeds, weather, and the user's time zone. |
 | Money | `ledger.ts`, `tracker.ts` | Reading and writing the expense tracker's database, using that app's own parsing code. |
@@ -100,11 +102,11 @@ In development the server code is mounted inside Vite's dev server as a plugin, 
 
 ### The mind
 
-Every channel calls one function, `think` in `mind.ts`. It keeps a single running conversation with Claude and runs the tool loop by hand: the model replies, the server runs whatever tools it asked for, the results go back, and this repeats for up to eight rounds while the text streams out as it is written. Everyday replies ask for low effort so they come quickly; discussion mode, a file, or a long pasted text such as a job posting asks for medium.
+Every channel calls one function, `think` in `mind.ts`. It keeps a single running conversation with Claude and runs the tool loop by hand: the model replies, the server runs whatever tools it asked for, the results go back, and this repeats for up to eight rounds while the text streams out as it is written. A conversation keeps one model and one level of thought for its whole life: everyday talk runs on the cheaper model at low effort so replies come quickly, and discussion mode runs on the stronger one at medium. Switching between the two starts a new conversation, and so does an hour without a message.
 
-The instructions in `persona.ts` never change. Everything that does change (tracked items, the calendar, the weather, saved topics, job applications, the long-term memory) is attached to the user's turn, and the latest release notes are attached to the first turn of each conversation. That keeps the instructions cached, and it is also required: see [Choices worth knowing](#choices-worth-knowing).
+The instructions in `persona.ts` never change. Everything that does change (tracked items, the calendar, the weather, saved topics, job applications, the long-term memory) is attached to the user's turn, each part only when it has changed since the conversation last saw it, and the latest release notes are attached to the first turn of each conversation. That keeps the instructions cached, and it is also required: see [Choices worth knowing](#choices-worth-knowing).
 
-The tools cover tracked items, memory, past conversations, weather, the calendar, saved topics, money, the résumé, job applications and the morning job search, plus Anthropic's web search, which runs on their side.
+The tools cover tracked items, memory, past conversations, weather, the calendar, saved topics, money, files, the résumé, job applications and the morning job search, plus Anthropic's web search, which runs on their side.
 
 ### How a message travels
 
@@ -141,9 +143,21 @@ Every night after 03:00 local time, `reflect.ts` reads the conversations since i
 | `src/ui/` | The cards, the message box, web results, the history, memory, job application, ideas and release note screens, and the subtitles. |
 | `src/voice/` | Speech recognition, and the speaker that queues sentences, plays their audio and keeps time for the subtitles. |
 
+### What it costs, and what keeps that down
+
+Every request to the model is logged to `data/usage.jsonl` with its token counts and an estimated cost. `npm run usage` prints the last two weeks by day and purpose, and `/api/usage` returns the same as JSON. The design choices below all come from one fact: the model is sent the whole conversation every time, and what it has seen within the last hour is re-read from a cache at a twentieth of the price.
+
+- **An hour of cache.** The instructions and tool definitions (about 18,000 tokens, measured) and the conversation are cached for an hour, not the default five minutes, because the gaps between a person's messages are usually longer than five minutes.
+- **A fresh start after an hour.** Once the cache has lapsed, carrying a long conversation forward means paying for all of it again, so the conversation starts over from a recap, the memory and the state.
+- **State only on change.** A part of the state is sent again only when it differs from what the conversation last saw. The memory is not sent again after the assistant's own edits, which it already knows about.
+- **Bulky work elsewhere.** A résumé, a posting and the tailored résumé written from them would otherwise ride along in the conversation and be paid for with every later message. `writer.ts` does that work in one request of its own and hands back two sentences. A long file is shown 24,000 characters at a time, with a tool to read on or to search it for a phrase.
+- **Nothing changes mid-conversation.** Changing the model or the effort level makes the whole conversation uncached once, so both are fixed when a conversation starts.
+- **Two models.** `MODEL_EVERYDAY` (Sonnet 5.5 by default) answers everyday messages; `MODEL_CAREFUL` (Opus 5.5) handles discussion mode, writing, the nightly review and the job search.
+- **The nightly review is a batch.** Nobody waits for it, so it is sent through the batch interface at half price and collected at a later check.
+
 ### The morning job search
 
-`jobsearch.ts` checks every ten minutes whether today's search is due, the same way the nightly review does. When it is, it makes one request to Claude with Anthropic's web search and web fetch tools and a `report_jobs` tool of its own. The model is given the brief, the résumé and the jobs already shown; it searches, opens each posting it means to report, and ends by calling `report_jobs` with at most five. The server drops anything it has shown before (by company and role, and by address), logs the rest as applications with the status `found`, and sends one message on Telegram.
+`jobsearch.ts` checks every ten minutes whether today's search is due, the same way the nightly review does. When it is, it makes one request to Claude with Anthropic's web search and web fetch tools and a `report_jobs` tool of its own. The model is given the brief, the résumé and the jobs already shown; it searches, opens each posting it means to report, and ends by calling `report_jobs` with at most five, within six searches and eight pages read. The server drops anything it has shown before (by company and role, and by address), logs the rest as applications with the status `found`, and sends one message on Telegram.
 
 Because a find is an application like any other, nothing new was needed for the next step: the finds are listed in the state Claude sees with every message, numbered in the order they were sent, so "prepare the second one" resolves to an id and goes through `update_application`. Writing a résumé or a note for a find turns it into a draft. Finds nobody acts on are cleared after fourteen days, and a job is not suggested again for ninety.
 
@@ -202,6 +216,7 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 17. **Reading files, and the job hunt.** A résumé sent to the bot was rejected for not being a bank statement, so the bot learned to read the words of any PDF or Word file. Corvo had suggested, as a feature worth building, that it tailor a résumé and a note to a pasted job posting, log the application and remind about following up. That was built from its note.
 18. **Ideas and release notes.** The ideas Corvo keeps for what to build next were moved from the Memory screen to a screen of their own, and release notes were added. The notes live in `src/core/releases.ts`, are shown on the What's new screen, and are given to Corvo at the start of a conversation, so he can say what changed and drop an idea from his list once it exists.
 19. **A job search every morning.** Another of Corvo's own suggestions, built the day he made it: the server searches for jobs each morning, weighs them against the résumé and sends the best few on Telegram. It reuses the job applications from step 17 by logging each find as an application that has not been prepared yet.
+20. **Costing less.** The API credit ran out during testing, which prompted a look at where the tokens went. Eight changes followed, listed under "What it costs, and what keeps that down": a usage log first, then the cache lifetime, shorter conversations, moving résumé writing out of the conversation, a cheaper model for everyday talk, and cheaper scheduled jobs.
 
 Still on the list from the first message: email, a diet tracker and a fitness tracker.
 

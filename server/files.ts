@@ -14,6 +14,36 @@ export interface ReadFile {
   clipped: boolean;
 }
 
+/** How much of a file is put in front of the model at once. About six pages. */
+export const FILE_WINDOW = 24_000;
+
+/** One stretch of a file's text, ending with a line that says where it sits when there is more. */
+export function stretch(file: ReadFile, from = 0): string {
+  const start = Math.max(0, Math.min(from, file.text.length));
+  const end = Math.min(file.text.length, start + FILE_WINDOW);
+  const body = file.text.slice(start, end);
+  const longer = file.clipped ? ' The file itself was longer than what could be read.' : '';
+  if (start === 0 && end === file.text.length) return `${body}${longer && `\n\n[${longer.trim()}]`}`;
+  return `${body}\n\n[Characters ${start + 1} to ${end} of ${file.text.length}. ${end < file.text.length ? `Read on with read_file from ${end} when the rest matters.` : 'This is the end of what could be read.'}${longer}]`;
+}
+
+/** Every place a word or phrase appears in a file, each with the text around it. Passages that would overlap are merged. */
+export function passages(file: ReadFile, wanted: string, most = 6, around = 500) {
+  const haystack = file.text.toLowerCase();
+  const needle = wanted.toLowerCase();
+  const shown: { at: number; text: string }[] = [];
+  let total = 0;
+  let covered = -1;
+  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + needle.length)) {
+    total++;
+    if (at <= covered || shown.length >= most) continue;
+    const start = Math.max(0, at - around);
+    covered = Math.min(file.text.length, at + needle.length + around);
+    shown.push({ at: start, text: file.text.slice(start, covered).trim() });
+  }
+  return { total, shown };
+}
+
 /** A file that could not be read, with a sentence that can be said to the user. */
 export class FileError extends Error {}
 

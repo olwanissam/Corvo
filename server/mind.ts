@@ -4,7 +4,9 @@ import { describeReleases } from '../src/core/releases.ts';
 import { applications } from './applications.ts';
 import { jobSearch } from './jobsearch.ts';
 import { describeCalendar } from './calendar.ts';
-import type { ReadFile } from './files.ts';
+import { stretch, type ReadFile } from './files.ts';
+import { carefulModel, everydayModel } from './models.ts';
+import { spent } from './usage.ts';
 import { describeWeather } from './weather.ts';
 import { memory } from './memory.ts';
 import { history } from './transcript.ts';
@@ -20,10 +22,18 @@ import { record, type Exchange } from './transcript.ts';
  * talks to the assistant goes through `think`.
  */
 
-const MODEL = 'claude-opus-5-5';
 const MAX_STEPS = 8;
 /** Past this many messages the conversation starts over; what matters lives in the store. */
 const MAX_MESSAGES = 120;
+/**
+ * A conversation left alone this long starts over too. The model's cache
+ * of it lasts an hour, so after that every earlier message would be paid
+ * for again at full price; the recap, the memory and the state carry what
+ * matters into the new one.
+ */
+const IDLE_MS = 55 * 60_000;
+/** The conversation and the instructions are kept in the model's cache for an hour, so a reply after a pause still finds them. */
+const CACHED = { type: 'ephemeral', ttl: '1h' } as const;
 
 type Message = Anthropic.Beta.Messages.BetaMessageParam;
 
@@ -31,17 +41,23 @@ let client: Anthropic | undefined;
 /** Kept whole, thinking and tool blocks included, because the model expects its own turns back unedited. */
 const conversation: Message[] = [];
 /**
- * The copy of the long-term memory this conversation last saw. The memory
- * travels in the user's turns, and only when it has changed: the system
- * prompt has to stay the same for the whole conversation, because the
- * model's own thinking blocks are only valid under the prompt they were
- * written with.
+ * Which mode the conversation is in. Everyday talk and discussion use a
+ * different model and a different level of thought, and neither may change
+ * inside a conversation without the whole of it being paid for again, so
+ * switching mode starts a new one.
  */
-let memoryShown: string | null = null;
-let running: { abort: AbortController; checkpoint: number; finished: Promise<void> } | null = null;
-
-/** A message longer than this was pasted, not typed. */
-const LONG_INPUT = 1500;
+let conversationMode: Mode = 'assist';
+/** When this conversation last sent the model a request. */
+let lastRequestAt = 0;
+/**
+ * What this conversation has been shown of each part of the state and of
+ * the long-term memory. They travel in the user's turns, because the system
+ * prompt has to stay the same for the whole conversation (the model's own
+ * thinking blocks are only valid under the prompt they were written with),
+ * and a part is sent again only when it has changed.
+ */
+let shown: Record<string, string> = {};
+let running: { abort: AbortController; checkpoint: number; finished: Promise<void>; shown: Record<string, string> } | null = null;
 
 /** How much of the last conversation a fresh one is shown. */
 const RECAP_EXCHANGES = 8;
@@ -98,16 +114,22 @@ export async function think(
   if (running) {
     running.abort.abort();
     conversation.length = running.checkpoint;
-    memoryShown = null;
+    shown = running.shown;
   }
-  if (conversation.length > MAX_MESSAGES) conversation.length = 0;
-  if (conversation.length === 0) memoryShown = null;
-  const remembered = memory.describe();
-  const showMemory = remembered !== memoryShown;
-  memoryShown = remembered;
+  const mode: Mode = options.mode === 'discuss' ? 'discuss' : 'assist';
+  const discussing = mode === 'discuss';
+  const idle = lastRequestAt > 0 && Date.now() - lastRequestAt > IDLE_MS;
+  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode) conversation.length = 0;
+  if (conversation.length === 0) {
+    shown = {};
+    conversationMode = mode;
+  }
+  /* One model and one level of thought for the life of the conversation. */
+  const model = discussing ? carefulModel() : everydayModel();
+  const effort = discussing ? 'medium' : 'low';
   let finish = () => {};
   const finished = new Promise<void>((resolve) => (finish = resolve));
-  const turn = (running = { abort: new AbortController(), checkpoint: conversation.length, finished });
+  const turn = (running = { abort: new AbortController(), checkpoint: conversation.length, finished, shown: { ...shown } });
   const { signal } = turn.abort;
 
   const exchange: Exchange = {
@@ -127,9 +149,20 @@ export async function think(
 
   const starting = conversation.length === 0;
   const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), starting ? recap() : '']);
-  const discussing = options.mode === 'discuss';
-  /* A file or a long text, such as a job posting, is something to work on rather than a quick request. */
-  let careful = discussing || options.file !== undefined || input.length > LONG_INPUT;
+  /* Each part of the state, and which of them this conversation has not seen as they are now. */
+  const parts: Record<string, string> = {
+    items: describeItems(store.list()),
+    calendar: calendarNow,
+    weather: weatherNow,
+    topics: describeTopics(topics.list()),
+    applications: applications.describe(),
+    jobSearch: jobSearch.describe(),
+  };
+  const changed = Object.entries(parts).filter(([name, text]) => shown[name] !== text);
+  const whole = changed.length === Object.keys(parts).length;
+  const remembered = memory.describe();
+  const showMemory = shown.memory !== remembered;
+  shown = { ...shown, ...parts, memory: remembered };
   const source =
     (origin !== 'telegram' ? '' : options.voice ? ', Telegram voice note' : ', Telegram message') +
     (discussing ? ', discussion mode' : '');
@@ -140,18 +173,16 @@ export async function think(
       ...(showMemory ? [{ type: 'text' as const, text: `<memory>\n${remembered}\n</memory>` }] : []),
       /* They only change when the server is restarted with new code, so once per conversation is enough. */
       ...(starting ? [{ type: 'text' as const, text: `<release_notes>\n${describeReleases()}\n</release_notes>` }] : []),
-      {
-        type: 'text',
-        text: `<current_state>\n${describeItems(store.list())}\n\n${calendarNow}\n\n${weatherNow}\n\n${describeTopics(topics.list())}\n\n${applications.describe()}\n\n${jobSearch.describe()}\n</current_state>`,
-      },
-      ...(options.file
+      ...(changed.length > 0
         ? [
             {
               type: 'text' as const,
-              text: `<file name=${JSON.stringify(options.file.name)}>\n${options.file.text}\n</file>${options.file.clipped ? '\nThe file was longer than this; only its beginning is shown.' : ''}`,
+              text: `<current_state>\n${whole ? '' : 'Only the parts that have changed since you were last shown them. Everything else stands as it was.\n\n'}${changed.map(([, text]) => text).join('\n\n')}\n</current_state>`,
             },
           ]
         : []),
+      /* A long file is shown a stretch at a time, so that what stays in the conversation stays small. */
+      ...(options.file ? [{ type: 'text' as const, text: `<file name=${JSON.stringify(options.file.name)}>\n${stretch(options.file)}\n</file>` }] : []),
       { type: 'text', text: `[${stamp()}${source}] ${input}` },
     ],
   });
@@ -159,19 +190,23 @@ export async function think(
   try {
     client ??= new Anthropic();
     let wrote = false;
+    /* Whether the assistant changed its own memory during this turn. */
+    let ownMemory = false;
 
     for (let step = 0; step < MAX_STEPS; step++) {
+      lastRequestAt = Date.now();
       const stream = client.beta.messages.stream(
         {
-          model: MODEL,
+          model,
           max_tokens: 16000,
-          /* Everyday replies are short and spoken, so favour a quick answer; a discussion, a file or a long pasted text earns more thought. */
-          output_config: { effort: careful ? 'medium' : 'low' },
+          /* Everyday replies are short and spoken, so favour a quick answer; a discussion earns more thought. */
+          output_config: { effort },
           /* If a safety classifier declines a request, let the API retry it on another model. */
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',
-          cache_control: { type: 'ephemeral' },
-          system: SYSTEM_PROMPT,
+          /* Two places to read the cache from: the end of the conversation so far, and the end of the instructions, which every new conversation shares. */
+          cache_control: CACHED,
+          system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: CACHED }],
           tools: TOOLS,
           messages: conversation,
         },
@@ -206,6 +241,7 @@ export async function think(
       });
 
       const message = await stream.finalMessage();
+      spent(discussing ? 'discussion' : 'chat', message);
       conversation.push({ role: 'assistant', content: message.content });
       /* A long search can pause the turn; asking again with the same conversation resumes it. */
       if (message.stop_reason === 'pause_turn') continue;
@@ -215,13 +251,12 @@ export async function think(
         break;
       }
       const calls = message.content.filter((block) => block.type === 'tool_use');
-      /* Reading the résumé means one is about to be written, which is worth more thought than a quick reply. */
-      if (calls.some((call) => call.name === 'get_resume')) careful = true;
       if (message.stop_reason !== 'tool_use' || calls.length === 0) {
         if (!wrote) say("I don't have anything to say to that.");
         break;
       }
 
+      if (calls.some((call) => ['remember', 'update_memory', 'forget'].includes(call.name))) ownMemory = true;
       conversation.push({
         role: 'user',
         content: await Promise.all(
@@ -238,9 +273,14 @@ export async function think(
         ),
       });
     }
+    /* What it changed in its own memory it already knows from doing it, so that needs no second telling. */
+    if (running === turn && ownMemory) shown.memory = memory.describe();
   } catch (error) {
-    /* Forget the failed turn so the next one starts from a consistent conversation. */
-    if (running === turn) conversation.length = turn.checkpoint;
+    /* Forget the failed turn so the next one starts from a consistent conversation, and shows again what this one was shown. */
+    if (running === turn) {
+      conversation.length = turn.checkpoint;
+      shown = turn.shown;
+    }
     exchange.problem = signal.aborted ? 'interrupted' : error instanceof Error ? error.message : String(error);
     throw error;
   } finally {
@@ -263,6 +303,9 @@ export function explain(error: unknown): [number, string] {
   }
   if (error instanceof Anthropic.APIConnectionError) {
     return [502, "I can't reach my brain right now. Check the internet connection."];
+  }
+  if (error instanceof Anthropic.APIError && /credit balance/i.test(error.message)) {
+    return [503, 'My Anthropic account has run out of credit, so I can\'t think until it is topped up.'];
   }
   if (error instanceof Anthropic.APIError) {
     return [502, 'My brain returned an error. Try again in a moment.'];

@@ -15,6 +15,7 @@ import { memory } from './memory.ts';
 import { reflect, startReflection } from './reflect.ts';
 import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
+import { usageSummary } from './usage.ts';
 
 restoreZone();
 startReflection();
@@ -43,9 +44,10 @@ startJobSearch();
  *   GET    /api/applications/:id/resume the résumé written for one, as a Word file
  *   PUT    /api/resume      { text } replace the résumé on file
  *   GET    /api/job-search  the morning job search: its settings and how the last run went
- *   PUT    /api/job-search  { on, brief, hour } change it
+ *   PUT    /api/job-search  { on, brief, hour, weekdays } change it
  *   POST   /api/job-search/run  search now, in the background
  *   GET    /api/calendar    today's and tomorrow's calendar events
+ *   GET    /api/usage       what the model cost per day and purpose; ?days=14
  *   GET    /api/voice       whether a hosted voice is configured
  *   POST   /api/speak       { text } as MP3 audio in the hosted voice
  *   GET    /api/weather     the weather where the user is
@@ -138,6 +140,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
           ...(typeof body.brief === 'string' && { brief: body.brief }),
           ...(typeof body.hour === 'number' && { hour: body.hour }),
           ...(typeof body.on === 'boolean' && { on: body.on }),
+          ...(typeof body.weekdays === 'boolean' && { weekdays: body.weekdays }),
         }),
       );
     }
@@ -180,6 +183,10 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     }
   }
 
+  if (pathname === '/api/usage' && req.method === 'GET') {
+    const days = Number(new URL(req.url ?? '/', 'http://localhost').searchParams.get('days'));
+    return send(res, 200, usageSummary(days >= 1 && days <= 365 ? days : 14));
+  }
   if (pathname === '/api/voice' && req.method === 'GET') return send(res, 200, { hosted: hostedVoice(), speed: voiceSpeed() });
   if (pathname === '/api/speak' && req.method === 'POST') return handleSpeak(req, res, await readJson(req));
 
