@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'A job search every morning',
+    changes: [
+      { kind: 'new', text: 'Tell the assistant what jobs you are looking for and it searches the web every morning, reads the postings, weighs them against your résumé and sends you the best few on Telegram, each with why it fits and what is missing.' },
+      { kind: 'new', text: 'Say "prepare the second one" and it tailors your résumé and writes the note for that job. Say one is not for you and it is dropped. A job already shown does not come back.' },
+      { kind: 'new', text: 'The Jobs screen shows what was found and the search settings: what to look for, the hour, on or off, and a button to search now.' },
+      { kind: 'improved', text: 'Preparing an application now always gets the more careful level of thought, also when you ask for it in a few words.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'Ideas and release notes',
     changes: [
       { kind: 'new', text: 'An Ideas screen for the abilities the assistant thinks are worth building next. Copy one to hand to your coding assistant, add your own, and remove one when it is built or not wanted.' },

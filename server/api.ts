@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { APPLICATION_STATUSES, KINDS, isClock, isDay, type ApplicationStatus, type Kind } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
 import { resumeAsWord, resumeFileName } from './docx.ts';
+import { JobSearchError, jobSearch, searchJobs, startJobSearch } from './jobsearch.ts';
 import { calendarConnected, upcoming } from './calendar.ts';
 import { weatherFor } from './weather.ts';
 import { handleSpeak, hostedVoice, voiceSpeed } from './speech.ts';
@@ -17,6 +18,7 @@ import { adoptZone, restoreZone } from './zone.ts';
 
 restoreZone();
 startReflection();
+startJobSearch();
 
 /**
  * Every /api route. Returns false when the request is not for the API, so
@@ -40,6 +42,9 @@ startReflection();
  *   DELETE /api/applications/:id        remove one
  *   GET    /api/applications/:id/resume the résumé written for one, as a Word file
  *   PUT    /api/resume      { text } replace the résumé on file
+ *   GET    /api/job-search  the morning job search: its settings and how the last run went
+ *   PUT    /api/job-search  { on, brief, hour } change it
+ *   POST   /api/job-search/run  search now, in the background
  *   GET    /api/calendar    today's and tomorrow's calendar events
  *   GET    /api/voice       whether a hosted voice is configured
  *   POST   /api/speak       { text } as MP3 audio in the hosted voice
@@ -47,7 +52,7 @@ startReflection();
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
  *   GET    /api/events      server-sent events: one message per change to an item, and a named
- *                           event when the topics or the memory change
+ *                           event when the topics, the memory or the job hunt change
  */
 export function handleApi(req: IncomingMessage, res: ServerResponse): boolean {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
@@ -120,6 +125,30 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 40_000) : '';
     if (text.length < 200) return fail(res, 400, 'That is too short to be a résumé.');
     return send(res, 200, resume.set(text));
+  }
+  if (pathname === '/api/job-search') {
+    await applications.ready;
+    if (req.method === 'GET') return send(res, 200, jobSearch.get());
+    if (req.method === 'PUT') {
+      const body = (await readJson(req)) as Record<string, unknown>;
+      return send(
+        res,
+        200,
+        jobSearch.set({
+          ...(typeof body.brief === 'string' && { brief: body.brief }),
+          ...(typeof body.hour === 'number' && { hour: body.hour }),
+          ...(typeof body.on === 'boolean' && { on: body.on }),
+        }),
+      );
+    }
+  }
+  if (pathname === '/api/job-search/run' && req.method === 'POST') {
+    await applications.ready;
+    if (!jobSearch.get().brief) return fail(res, 400, 'Say what to look for first.');
+    searchJobs().catch((error) => {
+      if (!(error instanceof JobSearchError)) console.error('[jobsearch]', error instanceof Error ? error.message : error);
+    });
+    return send(res, 202, jobSearch.get());
   }
   const application = /^\/api\/applications\/([\w-]+)(\/resume)?$/.exec(pathname);
   if (application) {
@@ -230,11 +259,14 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stop = store.onChange((change) => res.write(`data: ${JSON.stringify(change)}\n\n`));
   const stopTopics = topics.onChange(() => res.write('event: topics\ndata: {}\n\n'));
   const stopMemory = memory.onChange(() => res.write('event: memories\ndata: {}\n\n'));
+  const jobsChanged = () => res.write('event: jobs\ndata: {}\n\n');
+  const stopJobs = [applications.onChange(jobsChanged), jobSearch.onChange(jobsChanged)];
   const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
   req.on('close', () => {
     stop();
     stopTopics();
     stopMemory();
+    stopJobs.forEach((stop) => stop());
     clearInterval(heartbeat);
   });
 }

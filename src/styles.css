@@ -1461,3 +1461,25 @@ body {
 .news li b[data-kind='fixed'] {
   color: #ffc98a;
 }
+
+/* The morning job search on the Jobs screen. */
+.jobs .search-edit textarea {
+  height: 8rem;
+}
+
+.jobs .search-edit label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.jobs .search-edit input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.jobs details.find {
+  border-color: rgb(116 236 255 / 0.3);
+  border-left: 3px solid var(--accent);
+  background: rgb(116 236 255 / 0.04);
+}

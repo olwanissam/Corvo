@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { dayKey, describeApplications, type Application, type ApplicationStatus, type Origin, type Resume } from '../src/core/items.ts';
+import { dayKey, describeApplications, wasSent, type Application, type ApplicationStatus, type Origin, type Resume } from '../src/core/items.ts';
 import { store } from './store.ts';
 import { synced } from './synced.ts';
 
 /**
  * The job hunt: the résumé the user keeps on file, and each job they apply
  * for with the posting, the résumé tailored to it and the note to send with
- * it. An application that has been sent carries a day to follow up, which
+ * it. A job the morning search turns up is logged here too, as `found`,
+ * until the user has it prepared or says it is not for them. An application that has been sent carries a day to follow up, which
  * is kept as an ordinary reminder on the board so it is seen and spoken
  * like any other.
  */
@@ -146,7 +147,7 @@ export const applications = {
   add(input: Pick<Application, 'company' | 'role' | 'posting' | 'resume' | 'note' | 'status'> & { url?: string; appliedOn?: string; followUpOn?: string }, origin: Origin): Application {
     const now = new Date().toISOString();
     const application: Application = { id: randomBytes(3).toString('hex'), savedAt: now, updatedAt: now, ...input };
-    if (application.status !== 'drafted') {
+    if (wasSent(application.status)) {
       application.appliedOn ??= dayKey();
       if (awaitsAnswer(application.status)) application.followUpOn ??= daysFrom(application.appliedOn, FOLLOW_UP_DAYS);
     }
@@ -160,8 +161,10 @@ export const applications = {
     const before = applications.get(id);
     if (!before) return null;
     const after: Application = { ...before, ...patch, updatedAt: new Date().toISOString() };
+    /* Writing a résumé or a note for a job the search found is what makes it an application. */
+    if (before.status === 'found' && !('status' in patch) && (patch.resume || patch.note)) after.status = 'drafted';
     /* Sending it starts the clock on a follow-up, unless a day was given. */
-    if (before.status === 'drafted' && after.status !== 'drafted') {
+    if (!wasSent(before.status) && wasSent(after.status)) {
       after.appliedOn ??= dayKey();
       if (awaitsAnswer(after.status) && !('followUpOn' in patch)) after.followUpOn = daysFrom(after.appliedOn, FOLLOW_UP_DAYS);
     }

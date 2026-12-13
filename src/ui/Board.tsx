@@ -5,6 +5,7 @@ import { weather } from '../core/weather';
 import { isDone, isLater, knowledge, listOf, repeatLabel, type Kind } from '../core/knowledge';
 import { WEEKDAYS } from '../core/items';
 import { ideas } from '../core/ideas';
+import { jobs } from '../core/jobs';
 import { session } from '../core/session';
 import { topics } from '../core/topics';
 import { brief } from '../modules/today';
@@ -23,6 +24,7 @@ export function Board() {
   const shows = (id: CardId) => revealed.includes(id) && !hidden.includes(id);
   const { mode, fresh, unseen } = useSyncExternalStore(session.subscribe, session.getState);
   const waitingIdeas = useSyncExternalStore(ideas.subscribe, ideas.getAll).length;
+  const foundJobs = useSyncExternalStore(jobs.subscribe, jobs.getState).waiting;
   const waiting = useSyncExternalStore(topics.subscribe, topics.getAll).filter((topic) => !topic.doneOn).length;
   const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id });
 
@@ -52,7 +54,7 @@ export function Board() {
         <button onClick={() => session.showMemory(true)}>Memory</button>
         <button onClick={() => session.showJobs(true)} title="Job applications, and the résumé and note written for each">
           Jobs
-          {fresh && <span aria-label="Something new was written">new</span>}
+          {fresh ? <span aria-label="Something new was written">new</span> : foundJobs > 0 && <span aria-label={`${foundJobs} found for you`}>{foundJobs}</span>}
         </button>
         <button onClick={() => session.showIdeas(true)} title="Abilities worth building next">
           Ideas

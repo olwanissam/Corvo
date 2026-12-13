@@ -17,6 +17,7 @@ A personal assistant that lives on a full screen as an animated character. You t
 - **Finances**: reads an expense-tracker database, records spending you mention, and imports bank statements sent over Telegram.
 - **Telegram**: text, voice notes (transcribed locally with Whisper) and files. A bank statement is imported; any other PDF, Word or text file is read and answered like a message.
 - **Job applications**: keeps your résumé on file. Paste a job posting, or send it as a file, and it writes a résumé tailored to that job (delivered as a Word file) and a short note to send with it, logs the application, and sets a reminder to follow up once you say you have sent it. A Jobs screen lists every application with its status, résumé and note.
+- **A job search every morning**: say what you are looking for and each morning it searches the web, reads the postings, weighs them against your résumé and sends the best few on Telegram with why each fits and what is missing. "Prepare the second one" has the résumé tailored and the note written. Off until you set it up.
 - **Long-term memory**: lasting facts about you (goals, commitments, routines, people, preferences) that it saves as you talk, reviews every night, and shows on a Memory screen where you can delete anything.
 - **History**: every conversation, grouped into sessions and searchable.
 - **Ideas**: the abilities it notices it lacks, listed on their own screen as things worth building next. You can add your own, copy one to hand to a coding assistant, and remove it when it is built.
@@ -38,9 +39,10 @@ flowchart LR
   subgraph Server["Node server (server/)"]
     Api["Sign-in and /api routes"]
     Mind["mind.ts: conversation and tool loop"]
-    Tools["tools.ts: 23 tools"]
+    Tools["tools.ts: 24 tools"]
     Lists["Items, topics, memory, transcript"]
     Review["reflect.ts: nightly review"]
+    Search["jobsearch.ts: morning job search"]
     Speech["speech.ts: voice"]
   end
 
@@ -62,6 +64,9 @@ flowchart LR
   Lists <--> Supabase
   Lists <--> Local
   Review --> Claude
+  Search --> Claude
+  Search --> Lists
+  Search -->|"best few"| Telegram
   Review --> Lists
   Api --> Speech
   Speech --> Voices
@@ -87,7 +92,7 @@ In development the server code is mounted inside Vite's dev server as a plugin, 
 | Thinking | `mind.ts`, `persona.ts`, `tools.ts`, `chat.ts` | The conversation with Claude, the fixed instructions, the tools it can call, and the endpoint that streams its reply. |
 | Memory | `memory.ts`, `reflect.ts`, `transcript.ts` | Long-term facts, the nightly review that tends them, and the permanent record of everything said. |
 | Storage | `synced.ts`, `cloud.ts`, `store.ts`, `topics.ts` | Lists kept locally and in Supabase, and the two lists built on that: tracked items and saved topics. |
-| Job hunt | `applications.ts`, `docx.ts` | The résumé on file, the applications with what was written for each, and the Word file a tailored résumé is delivered as. |
+| Job hunt | `applications.ts`, `docx.ts`, `jobsearch.ts` | The résumé on file, the applications with what was written for each, the Word file a tailored résumé is delivered as, and the morning search that finds jobs to apply for. |
 | Channels | `telegram.ts`, `transcribe.ts`, `files.ts` | The Telegram bot, voice-note transcription, and reading the words out of PDF and Word files. |
 | World | `calendar.ts`, `weather.ts`, `zone.ts` | Calendar feeds, weather, and the user's time zone. |
 | Money | `ledger.ts`, `tracker.ts` | Reading and writing the expense tracker's database, using that app's own parsing code. |
@@ -99,7 +104,7 @@ Every channel calls one function, `think` in `mind.ts`. It keeps a single runnin
 
 The instructions in `persona.ts` never change. Everything that does change (tracked items, the calendar, the weather, saved topics, job applications, the long-term memory) is attached to the user's turn, and the latest release notes are attached to the first turn of each conversation. That keeps the instructions cached, and it is also required: see [Choices worth knowing](#choices-worth-knowing).
 
-The tools cover tracked items, memory, past conversations, weather, the calendar, saved topics, money, the résumé and job applications, plus Anthropic's web search, which runs on their side.
+The tools cover tracked items, memory, past conversations, weather, the calendar, saved topics, money, the résumé, job applications and the morning job search, plus Anthropic's web search, which runs on their side.
 
 ### How a message travels
 
@@ -136,6 +141,14 @@ Every night after 03:00 local time, `reflect.ts` reads the conversations since i
 | `src/ui/` | The cards, the message box, web results, the history, memory, job application, ideas and release note screens, and the subtitles. |
 | `src/voice/` | Speech recognition, and the speaker that queues sentences, plays their audio and keeps time for the subtitles. |
 
+### The morning job search
+
+`jobsearch.ts` checks every ten minutes whether today's search is due, the same way the nightly review does. When it is, it makes one request to Claude with Anthropic's web search and web fetch tools and a `report_jobs` tool of its own. The model is given the brief, the résumé and the jobs already shown; it searches, opens each posting it means to report, and ends by calling `report_jobs` with at most five. The server drops anything it has shown before (by company and role, and by address), logs the rest as applications with the status `found`, and sends one message on Telegram.
+
+Because a find is an application like any other, nothing new was needed for the next step: the finds are listed in the state Claude sees with every message, numbered in the order they were sent, so "prepare the second one" resolves to an id and goes through `update_application`. Writing a résumé or a note for a find turns it into a draft. Finds nobody acts on are cleared after fourteen days, and a job is not suggested again for ninety.
+
+The settings (what to look for, the hour, on or off) and the list of jobs already shown are in `data/jobsearch.json`. What is kept for each find is the model's close summary of the posting, not the page itself. A search costs a few web searches and page reads on top of the tokens; the log line `[jobsearch]` gives the counts for each run.
+
 ### Release notes
 
 `src/core/releases.ts` is the list behind the What's new screen, newest first. Every change that someone using Corvo would notice gets an entry at the top, in the same commit as the change, written in plain words and marked as new, improved or fixed. The page counts how many there were when you last looked, in the browser's local storage, and marks the button when there are more.
@@ -144,7 +157,7 @@ Every night after 03:00 local time, `reflect.ts` reads the conversations since i
 
 | Service | Used for | Needed |
 | --- | --- | --- |
-| Anthropic API | All of the thinking, web search, the nightly review | Yes |
+| Anthropic API | All of the thinking, web search and reading web pages, the nightly review, the morning job search | Yes |
 | Supabase | Cloud copy of everything, and the expense tracker's data | No |
 | Telegram Bot API | A second channel, by long polling | No |
 | ElevenLabs | A lifelike voice | No |
@@ -188,6 +201,7 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 16. **Always on, and private.** A password sign-in in front of everything and a service file to keep it running, after working out why a serverless host would not fit.
 17. **Reading files, and the job hunt.** A résumé sent to the bot was rejected for not being a bank statement, so the bot learned to read the words of any PDF or Word file. Corvo had suggested, as a feature worth building, that it tailor a résumé and a note to a pasted job posting, log the application and remind about following up. That was built from its note.
 18. **Ideas and release notes.** The ideas Corvo keeps for what to build next were moved from the Memory screen to a screen of their own, and release notes were added. The notes live in `src/core/releases.ts`, are shown on the What's new screen, and are given to Corvo at the start of a conversation, so he can say what changed and drop an idea from his list once it exists.
+19. **A job search every morning.** Another of Corvo's own suggestions, built the day he made it: the server searches for jobs each morning, weighs them against the résumé and sends the best few on Telegram. It reuses the job applications from step 17 by logging each find as an application that has not been prepared yet.
 
 Still on the list from the first message: email, a diet tracker and a fitness tracker.
 

@@ -80,6 +80,8 @@ function deed({ tool, input }: PastExchange['did'][number]): string {
       return field(input, 'status') ? `Marked an application as ${field(input, 'status')}` : 'Changed an application';
     case 'get_applications':
       return 'Looked at your applications';
+    case 'set_job_search':
+      return field(input, 'run_now') ? 'Started a job search' : 'Changed the morning job search';
     default:
       return tool.replace(/_/g, ' ');
   }

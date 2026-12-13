@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { describeItems, describeTopics, type Finding, type Mode, type Origin, type ReplyEvent } from '../src/core/items.ts';
 import { describeReleases } from '../src/core/releases.ts';
 import { applications } from './applications.ts';
+import { jobSearch } from './jobsearch.ts';
 import { describeCalendar } from './calendar.ts';
 import type { ReadFile } from './files.ts';
 import { describeWeather } from './weather.ts';
@@ -128,7 +129,7 @@ export async function think(
   const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), starting ? recap() : '']);
   const discussing = options.mode === 'discuss';
   /* A file or a long text, such as a job posting, is something to work on rather than a quick request. */
-  const careful = discussing || options.file !== undefined || input.length > LONG_INPUT;
+  let careful = discussing || options.file !== undefined || input.length > LONG_INPUT;
   const source =
     (origin !== 'telegram' ? '' : options.voice ? ', Telegram voice note' : ', Telegram message') +
     (discussing ? ', discussion mode' : '');
@@ -141,7 +142,7 @@ export async function think(
       ...(starting ? [{ type: 'text' as const, text: `<release_notes>\n${describeReleases()}\n</release_notes>` }] : []),
       {
         type: 'text',
-        text: `<current_state>\n${describeItems(store.list())}\n\n${calendarNow}\n\n${weatherNow}\n\n${describeTopics(topics.list())}\n\n${applications.describe()}\n</current_state>`,
+        text: `<current_state>\n${describeItems(store.list())}\n\n${calendarNow}\n\n${weatherNow}\n\n${describeTopics(topics.list())}\n\n${applications.describe()}\n\n${jobSearch.describe()}\n</current_state>`,
       },
       ...(options.file
         ? [
@@ -214,6 +215,8 @@ export async function think(
         break;
       }
       const calls = message.content.filter((block) => block.type === 'tool_use');
+      /* Reading the résumé means one is about to be written, which is worth more thought than a quick reply. */
+      if (calls.some((call) => call.name === 'get_resume')) careful = true;
       if (message.stop_reason !== 'tool_use' || calls.length === 0) {
         if (!wrote) say("I don't have anything to say to that.");
         break;

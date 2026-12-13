@@ -1,9 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ask } from '../core/brain';
+import { jobs } from '../core/jobs';
 import { ASSISTANT_NAME } from '../config';
-import { APPLICATION_STATUSES, type Application, type ApplicationStatus, type Resume } from '../core/items';
+import { APPLICATION_STATUSES, isFind, type Application, type ApplicationStatus, type Resume } from '../core/items';
 import { session } from '../core/session';
 
 const STATUS_NAMES: Record<ApplicationStatus, string> = {
+  found: 'Found for you',
   drafted: 'Not sent yet',
   applied: 'Applied',
   interview: 'Interview',
@@ -24,6 +27,10 @@ export function Applications() {
   const [draft, setDraft] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState('');
+  const search = useSyncExternalStore(jobs.subscribe, jobs.getState);
+  /* The search settings while they are being edited. */
+  const [plan, setPlan] = useState<{ brief: string; hour: number; on: boolean } | null>(null);
+  const [searchNotice, setSearchNotice] = useState('');
 
   const load = () =>
     fetch('/api/applications')
@@ -34,11 +41,17 @@ export function Applications() {
       })
       .catch(console.error);
 
+  /* What the search found shows up while the screen is open. */
+  useEffect(() => {
+    if (open) void load();
+  }, [open, search.waiting, search.running]);
+
   useEffect(() => {
     if (!open) return;
     setDraft(null);
     setNotice('');
-    void load();
+    setPlan(null);
+    setSearchNotice('');
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && session.showJobs(false);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -60,6 +73,26 @@ export function Applications() {
     setCopied(application.id);
     setTimeout(() => setCopied(''), 1500);
   };
+  const savePlan = async () => {
+    if (!plan) return;
+    await jobs.set({ brief: plan.brief, hour: plan.hour, on: plan.on && plan.brief.trim() !== '' });
+    setPlan(null);
+  };
+  const searchNow = async () => setSearchNotice(await jobs.searchNow());
+  /* Hand the job to the assistant in words, as if the user had asked. */
+  const prepare = (application: Application) => {
+    session.showJobs(false);
+    void ask(`Prepare my application for the ${application.role} role at ${application.company}, one of the jobs you found.`);
+  };
+  const finds = list?.filter(isFind) ?? [];
+  const logged = list?.filter((application) => !isFind(application)) ?? null;
+  const clock = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+  const lastRun = !search.last
+    ? ''
+    : search.last.problem
+      ? ` The last search, on ${day(search.last.at)}, failed.`
+      : ` Last ran ${day(search.last.at)}: ${search.last.found === 0 ? 'nothing new' : `${search.last.found} found`}.`;
+
   const saveResume = async () => {
     const response = await fetch('/api/resume', json('PUT', { text: draft }));
     if (!response.ok) return setNotice(((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? 'That could not be saved.');
@@ -107,15 +140,97 @@ export function Applications() {
           </section>
 
           <section>
+            <h3>Morning search</h3>
+            {plan === null ? (
+              <div className="resume-line">
+                <span>
+                  {search.running
+                    ? 'Searching now. This takes a few minutes; what it finds will appear below.'
+                    : !search.brief
+                      ? `Off. Say what you are looking for and ${ASSISTANT_NAME} searches every morning, weighs what he finds against your résumé and sends you the best few.`
+                      : `${search.on ? `On, every day at ${clock(search.hour)}.` : 'Off.'}${lastRun}`}{' '}
+                  {searchNotice}
+                </span>
+                {search.brief && (
+                  <button disabled={search.running} onClick={() => void searchNow()}>
+                    Search now
+                  </button>
+                )}
+                <button onClick={() => (setSearchNotice(''), setPlan({ brief: search.brief, hour: search.hour, on: search.brief ? search.on : true }))}>{search.brief ? 'Change' : 'Set up'}</button>
+              </div>
+            ) : (
+              <div className="resume-edit search-edit">
+                <textarea
+                  value={plan.brief}
+                  onChange={(event) => setPlan({ ...plan, brief: event.target.value })}
+                  aria-label="What to look for"
+                  placeholder="What to look for: the kinds of role, seniority, remote or where, who must be allowed to apply, the kind of employer, anything that rules a job out."
+                  autoFocus
+                />
+                <div>
+                  <label>
+                    <input type="checkbox" checked={plan.on} onChange={(event) => setPlan({ ...plan, on: event.target.checked })} /> Every morning at
+                  </label>
+                  <select value={plan.hour} onChange={(event) => setPlan({ ...plan, hour: Number(event.target.value) })} aria-label="Hour to search at">
+                    {Array.from({ length: 22 }, (_, hour) => (
+                      <option key={hour} value={hour}>
+                        {clock(hour)}
+                      </option>
+                    ))}
+                  </select>
+                  <span />
+                  <button onClick={() => setPlan(null)}>Cancel</button>
+                  <button className="primary" onClick={() => void savePlan()}>
+                    Save
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {finds.length > 0 && (
+            <section>
+              <h3>Found for you</h3>
+              {finds.map((application) => (
+                <details key={application.id} className="find">
+                  <summary>
+                    <strong>
+                      {application.role} at {application.company}
+                    </strong>
+                    <span>Found {day(application.savedAt)}</span>
+                  </summary>
+                  <div className="job">
+                    <div className="job-row">
+                      <button className="primary" onClick={() => prepare(application)}>
+                        Prepare the application
+                      </button>
+                      {application.url && (
+                        <a href={application.url} target="_blank" rel="noreferrer">
+                          Open the posting
+                        </a>
+                      )}
+                      <span className="spacer" />
+                      <button className="quiet" onClick={() => void fetch(`/api/applications/${application.id}`, { method: 'DELETE' }).then(load)}>
+                        Not for me
+                      </button>
+                    </div>
+                    <div className="words">{application.posting}</div>
+                  </div>
+                </details>
+              ))}
+            </section>
+          )}
+
+          <section>
             <h3>Applications</h3>
-            {list === null && <p className="hint">Loading…</p>}
-            {list?.length === 0 && (
+            {logged === null && <p className="hint">Loading…</p>}
+            {logged?.length === 0 && (
               <p className="hint">
                 None yet. Paste a job posting to {ASSISTANT_NAME} and ask him to prepare your application: he tailors your résumé, writes a short note to go with it and
                 logs it here.
               </p>
             )}
-            {list?.map((application) => (
+            {logged?.map((application) => (
               <details key={application.id} open={application.id === fresh}>
                 <summary>
                   <strong>
@@ -132,7 +247,7 @@ export function Applications() {
                     <label>
                       Status
                       <select value={application.status} onChange={(event) => void change(application.id, { status: event.target.value as ApplicationStatus })}>
-                        {APPLICATION_STATUSES.map((status) => (
+                        {APPLICATION_STATUSES.filter((status) => status !== 'found').map((status) => (
                           <option key={status} value={status}>
                             {STATUS_NAMES[status]}
                           </option>

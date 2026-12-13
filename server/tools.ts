@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { APPLICATION_STATUSES, KINDS, dayKey, isClock, isDay, type Application, type ApplicationStatus, type Finding, type Kind, type Origin } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
+import { jobSearch, searchJobs } from './jobsearch.ts';
 import { lastFile } from './files.ts';
 import { eventsBetween, calendarConnected } from './calendar.ts';
 import { moveHome, weatherFor, WeatherError } from './weather.ts';
@@ -327,7 +328,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         note: { type: 'string', description: 'The short note to send with the application, ready to paste, written as the user in the first person.' },
         status: {
           type: 'string',
-          enum: [...APPLICATION_STATUSES],
+          enum: APPLICATION_STATUSES.filter((status) => status !== 'found'),
           description: "'drafted' while the user has not sent it yet, which is the usual case and the default; 'applied' when they say they already have.",
         },
         applied_on: { type: 'string', description: 'YYYY-MM-DD it was sent, when that was not today.' },
@@ -339,7 +340,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'update_application',
     description:
-      "Change a logged job application, identified by the id shown in square brackets in the current state. Use it when the user says they sent it (status 'applied', which sets a reminder to follow up a week later unless you give another day), when they hear back (status 'interview', 'offer' or 'rejected') or give up on it ('withdrawn'), when they have followed up (set follow_up_on to the next day worth chasing, or to an empty string for none), and when they ask for a change to the résumé or the note you wrote, in which case give the complete new text. Leave out whatever stays as it is. Pass remove: true to delete the application altogether.",
+      "Change a logged job application, identified by the id shown in square brackets in the current state. Use it when the user says they sent it (status 'applied', which sets a reminder to follow up a week later unless you give another day), when they hear back (status 'interview', 'offer' or 'rejected') or give up on it ('withdrawn'), when they have followed up (set follow_up_on to the next day worth chasing, or to an empty string for none), and when they ask for a change to the résumé or the note you wrote, in which case give the complete new text. Leave out whatever stays as it is. Pass remove: true to delete the application altogether.\n\nA job the morning search found is already logged, with the status 'found': to prepare it, give the tailored résumé and the note here under its id, which turns it into a drafted application, and don't log it again with save_application. When the user says a found job is not for them, remove it.",
     input_schema: {
       type: 'object',
       properties: {
@@ -355,6 +356,22 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         remove: { type: 'boolean' },
       },
       required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_job_search',
+    description:
+      "Set up, change, stop or run the daily job search. Each morning the server searches the web for openings that match a brief, reads the postings, weighs them against the résumé on file, logs the best few as found and sends them to the user on Telegram. Call it when the user asks for jobs to be searched for them regularly, changes what they are looking for or when it should run, or wants it stopped. Give only what changes. Write `brief` as a complete description of the jobs wanted and of the user's hard conditions: the kinds of role, the seniority, remote or where, who must be allowed to apply, the kind of employer, and anything that rules a job out. Draw on what you remember about them, since the searcher sees only the brief and the résumé. Pass run_now: true when they want a search right away; it takes a few minutes and its results arrive by themselves, so tell them that and don't wait for it.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        on: { type: 'boolean', description: 'Whether the search runs every morning.' },
+        brief: { type: 'string', description: 'What to look for, replacing the brief kept before.' },
+        hour: { type: 'integer', description: "The hour of the day to run at, 0 to 21, in the user's time. 8 unless they say otherwise." },
+        run_now: { type: 'boolean' },
+      },
+      required: [],
       additionalProperties: false,
     },
   },
@@ -613,6 +630,25 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     return { content: `Updated [${saved.id}]: ${saved.role} at ${saved.company}, ${saved.status}.${delivery(saved, written, origin)}${chase(saved)}` };
   }
 
+  if (name === 'set_job_search') {
+    if (args.hour != null && !(Number.isInteger(args.hour) && (args.hour as number) >= 0 && (args.hour as number) <= 21)) return problem('hour must be a whole number from 0 to 21.');
+    const brief = text(args.brief);
+    const changes = brief !== undefined || args.on != null || args.hour != null;
+    /* Giving a brief for the first time is asking for the search, unless told otherwise. */
+    const firstBrief = brief !== undefined && !jobSearch.get().brief;
+    const now = changes
+      ? jobSearch.set({ ...(brief !== undefined && { brief }), ...(args.hour != null && { hour: args.hour as number }), ...(typeof args.on === 'boolean' ? { on: args.on } : firstBrief && { on: true }) })
+      : jobSearch.get();
+    if (!now.brief) return problem('There is no brief yet. Give `brief`: what kinds of job to look for and the conditions that matter.');
+    let started = '';
+    if (args.run_now === true) {
+      searchJobs().catch((error) => console.error('[jobsearch]', error instanceof Error ? error.message : error));
+      started = ` A search has been started now. It takes a few minutes; what it finds is logged under Jobs${origin === 'telegram' ? ' and sent here on Telegram by itself' : ' on the screen, and sent on Telegram if that is connected'}.`;
+    }
+    const kept = resume.get() ? '' : ' No résumé is on file, so jobs cannot be weighed against it yet: ask the user for it.';
+    return { content: `${jobSearch.describe()}${started}${kept}` };
+  }
+
   if (name === 'get_applications') {
     if (args.id != null) {
       const found = applications.get(String(args.id));
@@ -624,7 +660,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     if (all.length === 0) return { content: 'No applications have been logged.' };
     return {
       content: all
-        .map((a) => `[${a.id}] ${a.role} at ${a.company}: ${a.status}${a.appliedOn ? `, sent ${a.appliedOn}` : `, prepared ${a.savedAt.slice(0, 10)}`}${a.followUpOn ? `, follow-up ${a.followUpOn}` : ''}`)
+        .map((a) => `[${a.id}] ${a.role} at ${a.company}: ${a.status}${a.appliedOn ? `, sent ${a.appliedOn}` : a.status === 'found' ? ` by the search on ${a.savedAt.slice(0, 10)}` : `, prepared ${a.savedAt.slice(0, 10)}`}${a.followUpOn ? `, follow-up ${a.followUpOn}` : ''}`)
         .join('\n'),
     };
   }

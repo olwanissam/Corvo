@@ -64,6 +64,18 @@ interface Update {
   message?: Message;
 }
 
+/** Set while the bot is running: writes to the owner's chat. */
+let outbox: ((text: string) => Promise<boolean>) | null = null;
+
+/**
+ * Send the user a message they did not ask for, such as the morning's job
+ * search. Resolves false when there is no bot, or nobody has linked a chat
+ * to it yet.
+ */
+export async function tellOnTelegram(text: string): Promise<boolean> {
+  return outbox ? outbox(text) : false;
+}
+
 class TelegramError extends Error {
   code: number;
   constructor(code: number, description: string) {
@@ -106,6 +118,13 @@ export function startTelegram(): () => void {
     for (let at = 0; at < text.length; at += MAX_REPLY) {
       await call('sendMessage', { chat_id: chat, text: text.slice(at, at + MAX_REPLY), link_preview_options: { is_disabled: true } });
     }
+  };
+
+  outbox = async (text) => {
+    const owner = fixedOwner ?? saved.owner;
+    if (owner === undefined) return false;
+    await send(owner, text);
+    return true;
   };
 
   /** Shows "typing…" (or similar) in the chat until the returned function is called. */
@@ -367,6 +386,7 @@ export function startTelegram(): () => void {
   void listen();
   return () => {
     if (held) clearTimeout(held.timer);
+    outbox = null;
     stopping.abort();
   };
 }

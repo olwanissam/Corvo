@@ -113,7 +113,7 @@ export function describeTopics(topics: Topic[]) {
   return `Saved to dig into later, not yet read by the user:\n${lines.join('\n')}`;
 }
 
-export const APPLICATION_STATUSES = ['drafted', 'applied', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
+export const APPLICATION_STATUSES = ['found', 'drafted', 'applied', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 /** A job the user is applying for, with what was prepared for it. */
@@ -141,6 +141,20 @@ export interface Application {
   reminderId?: string;
 }
 
+/** The morning job search: its settings and how the last run went. */
+export interface JobSearch {
+  on: boolean;
+  /** What to look for, in the user's words. Empty until it is set up. */
+  brief: string;
+  /** The hour of the day (0 to 23) it runs at. */
+  hour: number;
+  last?: { at: string; found: number; problem?: string };
+  /** A search is under way. */
+  running: boolean;
+  /** How many found jobs have not been acted on. */
+  waiting: number;
+}
+
 /** The résumé the user keeps on file, which each application's version starts from. */
 export interface Resume {
   /** The file it came from, when it came from one. */
@@ -152,14 +166,20 @@ export interface Resume {
 /** An application that still needs something from the user. */
 export const isOpen = (application: Application) => application.status !== 'rejected' && application.status !== 'withdrawn';
 
+/** A job the morning search turned up that the user has not acted on: nothing has been written for it yet. */
+export const isFind = (application: Application) => application.status === 'found';
+
+/** Whether an application at this stage has gone to the employer. */
+export const wasSent = (status: ApplicationStatus) => status !== 'found' && status !== 'drafted';
+
 /** The applications as plain text, with their ids, for the language model. */
 export function describeApplications(applications: Application[], resume: Resume | null) {
   const onFile = resume
     ? `The user's résumé is on file (${resume.text.split(/\s+/).length} words, last changed ${resume.updatedAt.slice(0, 10)}).`
     : "The user's résumé is not on file yet.";
-  const open = applications.filter(isOpen);
-  const closed = applications.length - open.length;
-  if (applications.length === 0) return `Job applications: none logged. ${onFile}`;
+  const finds = applications.filter(isFind);
+  const open = applications.filter((application) => isOpen(application) && !isFind(application));
+  const closed = applications.length - open.length - finds.length;
   const today = dayKey();
   const lines = open.map((application) => {
     const stage =
@@ -175,7 +195,25 @@ export function describeApplications(applications: Application[], resume: Resume
           : `, follow up on ${application.followUpOn}`;
     return `- [${application.id}] ${application.role} at ${application.company}: ${stage}${chase}`;
   });
-  return `Job applications still open:\n${lines.join('\n') || '- none'}${closed ? `\n(${closed} more closed: rejected or withdrawn.)` : ''}\n${onFile}`;
+  const logged =
+    open.length + closed === 0
+      ? 'Job applications: none logged.'
+      : `Job applications still open:\n${lines.join('\n') || '- none'}${closed ? `\n(${closed} more closed: rejected or withdrawn.)` : ''}`;
+  return [logged, describeFinds(finds), onFile].filter(Boolean).join('\n');
+}
+
+/** The jobs the search found, the latest batch numbered in the order it was sent to the user. */
+function describeFinds(finds: Application[]) {
+  if (finds.length === 0) return '';
+  const day = (application: Application) => dayKey(new Date(application.savedAt));
+  const latest = finds.map(day).sort().at(-1)!;
+  const batch = finds.filter((application) => day(application) === latest);
+  const older = finds.length - batch.length;
+  return [
+    `Jobs the search found on ${latest}, in the order they were sent to the user, none acted on yet:`,
+    ...batch.map((application, index) => `${index + 1}. [${application.id}] ${application.role} at ${application.company}`),
+    ...(older ? [`(${older} older finds are still waiting; get_applications lists them.)`] : []),
+  ].join('\n');
 }
 
 /**
