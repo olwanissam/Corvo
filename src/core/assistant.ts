@@ -39,8 +39,14 @@ export interface VoiceOutput {
    * long it will take in seconds. A muted voice still calls it, at reading
    * pace, so the voice is the clock for the subtitles either way.
    */
-  speak(sentence: string, onStart?: (seconds: number) => void): void;
+  speak(sentence: string, onStart?: (seconds: number) => void, before?: () => void): void;
   stop(): void;
+  /** Fall silent and wait; `resume` carries on from the start of the sentence cut off. */
+  hold?(): void;
+  resume?(): void;
+  /** Say the previous marked part again; leave the rest of this one and go to the next. */
+  back?(): void;
+  skip?(): void;
   /** Resolves once everything queued has been spoken, or was stopped. */
   idle(): Promise<void>;
   /** Get the audio output ready ahead of a reply, where that takes a moment. */
@@ -54,9 +60,20 @@ const CAPTION_LINGER_MS = 1400;
 /** Subtitles are shown a phrase at a time, about this many characters at most. */
 const PHRASE_CHARS = 62;
 const SENTENCE = /^[\s\S]*?[.!?؟。\n]+["')\]]*\s/;
+/**
+ * A marker in a reply, `[[id]]`, written by the model at the start of what
+ * it says about one thing on the screen during a tour. It is never spoken
+ * or shown: it tells the page what the words that follow are about.
+ */
+const MARK = /\[\[([\w-]+)\]\]\s*/g;
+/** A reply as it is shown: without its markers, or the start of one still arriving. */
+const unmarked = (text: string) => text.replace(MARK, '').replace(/\[\[?[\w-]*\]?$/, '');
 
 let state: AssistantState = { mood: 'idle', reaction: null, speech: null, caption: null, heard: null, working: null, said: null, lookAt: null };
 const listeners = new Set<() => void>();
+/** Told which marked thing is about to be spoken of, and null when the speaking is cut off. */
+const pointers = new Set<(id: string | null) => void>();
+const point = (id: string | null) => pointers.forEach((pointer) => pointer(id));
 
 /** Bumped whenever a new utterance starts, so an older one stops. */
 let utterance = 0;
@@ -177,14 +194,24 @@ export const assistant = {
     clearCaptions();
     voice?.stop();
     cutSource();
+    point(null);
     stopSource = stop ?? null;
     /* Something said unprompted, such as a reminder, is not an answer to the last message. */
     set({ said: null, ...(answering ? {} : { heard: null }) });
     answering = false;
-    const speak = (sentence: string) => {
+    /* Markers met with no words of their own yet: they belong to the sentence that follows. */
+    const pending: string[] = [];
+    const speak = (marked: string) => {
+      pending.push(...[...marked.matchAll(MARK)].map((match) => match[1]));
+      const sentence = marked.replace(MARK, '');
       if (!sentence.trim()) return;
-      if (voice) voice.speak(sentence, (seconds) => id === utterance && caption(sentence, seconds));
-      else caption(sentence, 0);
+      const [about] = pending.splice(0);
+      const before = about === undefined ? undefined : () => id === utterance && point(about);
+      if (voice) voice.speak(sentence, (seconds) => id === utterance && caption(sentence, seconds), before);
+      else {
+        before?.();
+        caption(sentence, 0);
+      }
     };
     const chunks = typeof source === 'string' ? once(source) : source;
     let text = '';
@@ -198,7 +225,7 @@ export const assistant = {
         unspoken = unspoken.slice(match[0].length);
       }
       text += chunk;
-      set({ speech: text, working: null });
+      set({ speech: unmarked(text), working: null });
     }
     if (id !== utterance) return false;
 
@@ -208,7 +235,7 @@ export const assistant = {
     await voice?.idle();
     if (id !== utterance) return false;
 
-    set({ mood: 'idle', working: null, said: text.trim() || null });
+    set({ mood: 'idle', working: null, said: unmarked(text).trim() || null });
     lingerTimer = setTimeout(() => id === utterance && set({ speech: null, caption: null }), CAPTION_LINGER_MS);
     return true;
   },
@@ -220,7 +247,39 @@ export const assistant = {
     clearCaptions();
     voice?.stop();
     cutSource();
+    point(null);
     set({ speech: null, caption: null, working: null, said: state.speech?.trim() || state.said, lookAt: null, mood: state.mood === 'speaking' ? 'idle' : state.mood });
+  },
+
+  /** Be told what is about to be spoken of, by its marker, and (with null) that the speaking was cut off. */
+  onPoint(pointer: (id: string | null) => void) {
+    pointers.add(pointer);
+    return () => {
+      pointers.delete(pointer);
+    };
+  },
+
+  /** Fall silent in the middle of a reply and wait. The reply is not over: `resume` carries on with the sentence cut off. */
+  pause() {
+    voice?.hold?.();
+    clearCaptions();
+    set({ caption: null, mood: state.mood === 'speaking' ? 'idle' : state.mood });
+  },
+
+  resume() {
+    voice?.resume?.();
+  },
+
+  /** Say again what was said about the marked thing before this one. */
+  back() {
+    clearCaptions();
+    voice?.back?.();
+  },
+
+  /** Leave the rest of what is being said about this marked thing and go on to the next. */
+  skip() {
+    clearCaptions();
+    voice?.skip?.();
   },
 
   /** Note what the user just said; the next thing spoken is the answer to it. */

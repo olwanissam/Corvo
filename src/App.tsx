@@ -18,6 +18,7 @@ import { Memory } from './ui/Memory';
 import { Releases } from './ui/Releases';
 import { SpeechBubble } from './ui/SpeechBubble';
 import { Toasts } from './ui/Toasts';
+import { TourBar } from './ui/TourBar';
 import { Usage } from './ui/Usage';
 import { VoiceSettings } from './ui/VoiceSettings';
 import { speaker } from './voice/speaker';
@@ -46,6 +47,7 @@ export function App() {
       <VoiceSettings />
       <Activity />
       <Toasts />
+      <TourBar />
     </main>
   );
 }

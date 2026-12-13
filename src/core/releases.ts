@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'Corvo takes you through a list',
+    changes: [
+      { kind: 'new', text: 'Ask Corvo to walk you through your ideas, your memories, your job applications, the activity log or your saved topics ("go through my ideas") and he opens the screen, scrolls to each one in turn at a calm pace, lights it up and says a sentence about it. The screen moves to an item just before he speaks of it, so what you hear and what you see stay in step.' },
+      { kind: 'new', text: 'While he does, say "slower", "faster", "pause", "continue", "go back", "next" or "stop", or press the same on the small bar at the bottom of the screen. He stops talking to listen, does it at once and carries on. The pace you choose is remembered. Anything else you say is taken as a new message and ends the tour.' },
+      { kind: 'new', text: '"Scroll down", "scroll up", "to the top" and "to the bottom" move whichever list is open, a page at a time, at an easy glide.' },
+      { kind: 'improved', text: 'A tour takes in twenty things at most, and he offers to carry on with the rest. The words for the tour itself ("slower", "pause" and the others) are handled on the page and cost nothing; the telling costs about a cent for twenty items.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'He speaks as the screen opens',
     changes: [
       { kind: 'improved', text: 'When you ask Corvo to open a screen, he used to open it and then go quiet for three to four seconds before speaking. The screen was opened first and only then was he asked for his words. Now he says them along with opening it, so you hear him as the screen appears.' },

@@ -84,7 +84,9 @@ function takeBack(turn: Running) {
  * second request, which is where a reply after a tool call normally gets
  * written and what the user used to sit waiting for, is not made at all.
  */
-const SPOKEN_WITH = new Set(['show_screen']);
+const SPOKEN_WITH = new Set(['show_screen', 'scroll_screen']);
+/** A marker the model writes in front of what it says about one item of a tour: for the page, and never part of what was said. */
+const MARK = /\[\[[\w-]+\]\]\s*/g;
 
 /** How much of the last conversation a fresh one is shown. */
 const RECAP_EXCHANGES = 8;
@@ -375,7 +377,9 @@ export async function think(
        * call worked, so the reply is complete. The results stay as the last
        * thing in the conversation and the user's next message joins them.
        */
-      if (spoke && calls.every((call) => SPOKEN_WITH.has(call.name)) && results.every((result) => !result.is_error)) break;
+      /* A tour is the exception among them: its call is followed by the telling. */
+      const settled = (call: (typeof calls)[number]) => SPOKEN_WITH.has(call.name) && (call.input as { tour?: unknown }).tour == null;
+      if (spoke && calls.every(settled) && results.every((result) => !result.is_error)) break;
     }
     /* What it changed in its own memory it already knows from doing it, so that needs no second telling. */
     if (running === turn && ownMemory) shown.memory = memory.describe();
@@ -390,6 +394,7 @@ export async function think(
   } finally {
     if (running === turn) running = null;
     finish();
+    exchange.said = exchange.said.replace(MARK, '');
     record(exchange);
   }
 }

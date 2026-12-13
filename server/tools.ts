@@ -8,7 +8,7 @@ import { eventsBetween, calendarConnected } from './calendar.ts';
 import { moveHome, weatherFor, WeatherError } from './weather.ts';
 import { memory } from './memory.ts';
 import { history } from './transcript.ts';
-import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
+import { MEMORY_KINDS, SCROLL_DIRECTIONS, TOURED, TOUR_PACES, isFind, type MemoryKind, type ScrollDirection, type TourPace } from '../src/core/items.ts';
 import { LedgerError, addEntry, categorizeOpen, createAccount, overview, removeEntry, transactions } from './ledger.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
@@ -438,9 +438,29 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           description: 'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic (discuss), a memory (memory), an idea (ideas) or a job application (jobs). Leave out to just open the screen.',
         },
+        tour: {
+          anyOf: [
+            { type: 'string', enum: ['all'] },
+            { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 },
+          ],
+          description:
+            'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list ("go through my ideas", "walk me through the activity log"): "all", or the ids in the order to visit them. Works on ideas, memory, jobs, activity and discuss. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
+        },
+        pace: { type: 'string', enum: [...TOUR_PACES], description: 'For a tour, only when the user asks for a pace ("slowly", "quickly"). Otherwise leave it out and the pace they last chose is kept.' },
         asked: { type: 'boolean', description: 'True when the user asked in this message to see it. False when showing it is your own idea: then, if they are busy on another screen, they are offered it instead of being taken there.' },
       },
       required: ['screen', 'asked'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'scroll_screen',
+    description:
+      'Scroll whichever screen is open on the user\'s screen, when they ask ("scroll down", "go back up", "to the bottom"): up or down by a page, or to the top or bottom. It works only while the user is talking to you on the screen. Say what you have to say first and call this in the same turn: your reply ends there.',
+    input_schema: {
+      type: 'object',
+      properties: { direction: { type: 'string', enum: [...SCROLL_DIRECTIONS] } },
+      required: ['direction'],
       additionalProperties: false,
     },
   },
@@ -552,6 +572,7 @@ function showScreen(args: Record<string, unknown>, turn: Turn): Outcome {
   if (!(SCREENS as readonly unknown[]).includes(args.screen)) return problem(`screen must be one of: ${SCREENS.join(', ')}.`);
   let screen = args.screen as Screen;
   const id = text(args.id);
+  if (args.tour !== undefined && args.tour !== null) return id ? problem('Give either id, to point at one thing, or tour, to go through several; not both.') : startTour(screen, args, turn);
   let shown = '';
   if (id) {
     if (screen === 'today') {
@@ -584,6 +605,62 @@ function showScreen(args: Record<string, unknown>, turn: Turn): Outcome {
       (asked ? '' : ' If the user was in the middle of something on another screen, they were shown a notice with a Show button instead of being taken there.') +
       (screen === 'discuss' ? ' Their next message starts the discussion.' : ''),
   };
+}
+
+/** The most things one tour takes in. */
+const MOST_TOURED = 20;
+
+/** What can be toured on a screen, in the order the screen lists it, each with a few words for the model to speak from. */
+function rows(screen: (typeof TOURED)[number]): { id: string; about: string }[] {
+  if (screen === 'ideas') return memory.list().filter((entry) => entry.kind === 'feature').reverse().map((entry) => ({ id: entry.id, about: clip(entry.text, 200) }));
+  if (screen === 'memory') {
+    return MEMORY_KINDS.filter((kind) => kind !== 'feature').flatMap((kind) => memory.list().filter((entry) => entry.kind === kind).map((entry) => ({ id: entry.id, about: `${kind}: ${clip(entry.text, 200)}` })));
+  }
+  if (screen === 'jobs') {
+    const all = applications.list();
+    return [...all.filter(isFind), ...all.filter((entry) => !isFind(entry))].map((entry) => ({ id: entry.id, about: `${entry.role} at ${entry.company}, ${isFind(entry) ? 'found by the job search, not applied to' : entry.status}` }));
+  }
+  if (screen === 'activity') return activity.list(undefined, MOST_TOURED).map((entry) => ({ id: entry.id, about: `${entry.at.slice(0, 16).replace('T', ' ')} UTC, by ${entry.by}: ${clip(entry.text, 160)}${entry.undoneAt ? ' (taken back since)' : ''}` }));
+  return [...topics.list()]
+    .sort((a, b) => Number(Boolean(a.doneOn)) - Number(Boolean(b.doneOn)) || b.savedAt.localeCompare(a.savedAt))
+    .map((topic) => ({ id: topic.id, about: `${clip(topic.title, 120)}${topic.doneOn ? ' (done)' : ''}` }));
+}
+
+/** Open a screen and begin taking the user through some of what is on it. The model then speaks of each in turn. */
+function startTour(screen: Screen, args: Record<string, unknown>, turn: Turn): Outcome {
+  if (!turn.control) return problem(NO_SCREEN);
+  if (!(TOURED as readonly Screen[]).includes(screen)) return problem(`A tour works on: ${TOURED.join(', ')}. On ${screen}, give an id to point at one thing instead.`);
+  const there = rows(screen as (typeof TOURED)[number]);
+  if (there.length === 0) return problem(`There is nothing on ${screen} to go through yet. Say so.`);
+  let chosen = there;
+  if (args.tour !== 'all') {
+    const wanted = Array.isArray(args.tour) ? args.tour.map(text).filter(Boolean) : [];
+    if (wanted.length === 0) return problem('tour must be "all" or a list of ids.');
+    const unknown = wanted.filter((id) => !there.some((row) => row.id === id));
+    if (unknown.length > 0) return problem(`Not on ${screen}: ${unknown.join(', ')}. The ids there are: ${there.map((row) => row.id).join(', ')}.`);
+    chosen = wanted.map((id) => there.find((row) => row.id === id)!);
+  }
+  const left = Math.max(0, chosen.length - MOST_TOURED);
+  chosen = chosen.slice(0, MOST_TOURED);
+  const pace = (TOUR_PACES as readonly unknown[]).includes(args.pace) ? (args.pace as TourPace) : undefined;
+  turn.control({ open: screen, tour: chosen.map((row) => row.id), ...(pace && { pace }), asked: args.asked === true });
+  return {
+    content:
+      `${SCREEN_NAMES[screen]} and a tour of ${chosen.length === 1 ? 'one thing' : `${chosen.length} things`} has begun, with the first lit.` +
+      (left > 0 ? ` ${left} more were left out to keep it short; offer to carry on with them afterwards.` : '') +
+      ' Now take the user through them in the order below. For each, write its marker exactly as given, in double square brackets, and then one sentence about it in your own words, two at most; do not read it out. The marker is never spoken or shown: it moves the screen to that item just before you speak of it, so every item needs its own, at the start of what you say about it. Say nothing between items that is not about one of them, and close with one short line.' +
+      ' While you speak the user can say slower, faster, pause, go back, next or stop, and the screen does that itself without asking you.\n' +
+      chosen.map((row) => `[[${row.id}]] ${row.about}`).join('\n'),
+  };
+}
+
+/** Move the open screen by a page. */
+function scrollScreen(args: Record<string, unknown>, turn: Turn): Outcome {
+  if (!turn.control) return problem(NO_SCREEN);
+  if (!(SCROLL_DIRECTIONS as readonly unknown[]).includes(args.direction)) return problem(`direction must be one of: ${SCROLL_DIRECTIONS.join(', ')}.`);
+  const direction = args.direction as ScrollDirection;
+  turn.control({ scroll: direction });
+  return { content: direction === 'top' || direction === 'bottom' ? `Scrolled to the ${direction} of whichever list is open.` : `Scrolled ${direction} by a page, if a list is open and has more that way.` };
 }
 
 /** Switch the voice, the listening or the wake word on the page. */
@@ -629,6 +706,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
   const { origin, pages } = turn;
 
   if (name === 'show_screen') return showScreen(args, turn);
+  if (name === 'scroll_screen') return scrollScreen(args, turn);
   if (name === 'set_sound') return setSound(args, turn);
 
   if (name === 'add_item') {

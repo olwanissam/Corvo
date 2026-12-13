@@ -4,6 +4,7 @@ import { controls } from '../core/control';
 import type { Screen, ScreenControl } from '../core/items';
 import type { AssistantModule } from '../core/modules';
 import { session } from '../core/session';
+import { tour } from '../core/tour';
 import { conversation } from '../voice/conversation';
 import { canListen } from '../voice/listener';
 import { voiceSettings } from '../voice/settings';
@@ -69,9 +70,10 @@ async function spotlight(id: string) {
   }, SPOT_MS);
 }
 
-/** Open a screen, and highlight one thing on it when asked to. */
-function show({ open, id }: ScreenControl) {
+/** Open a screen, and highlight one thing on it, or begin a tour of several, when asked to. `during`: a reply is in progress. */
+function show({ open, id, tour: rows, pace }: ScreenControl, during = false) {
   if (!open) return;
+  tour.stop();
   session.closeScreens();
   if (open === 'home') {
     board.close();
@@ -94,7 +96,10 @@ function show({ open, id }: ScreenControl) {
   else if (open === 'usage') session.showUsage(true);
   else if (open === 'voice') session.showVoice(true);
   else if (open === 'news') session.showNews(true);
-  if (id) void spotlight(id);
+  if (rows?.length) {
+    clearSpot();
+    void tour.start(rows, pace, during);
+  } else if (id) void spotlight(id);
   else clearSpot();
 }
 
@@ -112,6 +117,8 @@ export const control: AssistantModule = {
     let sentAt = 0;
     let touchedAt = 0;
     let listenAfter = false;
+    /* Between a message going and its reply ending. */
+    let replying = false;
     const touched = () => (touchedAt = performance.now());
     const signs = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
     signs.forEach((sign) => window.addEventListener(sign, touched, { capture: true, passive: true }));
@@ -125,6 +132,7 @@ export const control: AssistantModule = {
 
       sent() {
         sentAt = performance.now();
+        replying = true;
         listenAfter = false;
         controls.dismiss();
       },
@@ -136,24 +144,28 @@ export const control: AssistantModule = {
           listenAfter = false;
           conversation.end();
         } else if (change.microphone) listenAfter = true;
+        if (change.scroll) tour.scroll(change.scroll);
         if (!change.open) return;
         if (!change.asked && touchedAt > sentAt) controls.offer({ what: NAMES[change.open], change });
-        else show(change);
+        else show(change, replying);
       },
 
       done(answered) {
+        replying = false;
+        tour.replyDone();
         if (!listenAfter) return;
         listenAfter = false;
         /* After a spoken turn the conversation may already be listening again; this is for when it is not. */
         if (answered && canListen) setTimeout(() => !conversation.getState().live && conversation.start(), 0);
       },
 
-      show,
+      show: (change) => show(change),
     });
 
     return () => {
       disconnect();
       clearSpot();
+      tour.stop();
       signs.forEach((sign) => window.removeEventListener(sign, touched, { capture: true }));
     };
   },

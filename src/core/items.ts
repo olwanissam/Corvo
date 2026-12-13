@@ -275,12 +275,25 @@ export type ReplyEvent =
 export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'ideas', 'usage', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
+export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;
+export type TourPace = (typeof TOUR_PACES)[number];
+export const SCROLL_DIRECTIONS = ['up', 'down', 'top', 'bottom'] as const;
+export type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
+/** The screens whose rows the assistant can take the user through one by one. */
+export const TOURED = ['ideas', 'memory', 'jobs', 'activity', 'discuss'] as const satisfies readonly Screen[];
+
 /** What the assistant asks of the page, sent with the reply it belongs to. */
 export interface ScreenControl {
   /** The screen to open. */
   open?: Screen;
   /** The one thing on that screen to bring into view and highlight. */
   id?: string;
+  /** Things on that screen to be taken through one after another, in this order, as the assistant speaks of each. */
+  tour?: string[];
+  /** How unhurried the tour is to be; without it, the pace the user last set. */
+  pace?: TourPace;
+  /** Move the screen that is open by a page, or to its top or bottom. */
+  scroll?: ScrollDirection;
   /** The user asked to see it in this message. Otherwise showing it is the assistant's idea, and it gives way to a user who is busy elsewhere. */
   asked?: boolean;
   /** Switch the assistant's voice on or off. */

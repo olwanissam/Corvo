@@ -1,5 +1,6 @@
 import { assistant } from '../core/assistant';
 import { ask } from '../core/brain';
+import { tour, tourCommand } from '../core/tour';
 import { ears } from './ears';
 import { listen, type Heard, type Listening } from './listener';
 import { voiceSettings } from './settings';
@@ -33,6 +34,12 @@ interface Ear {
   handle: Listening | null;
   /** It began by cutting a reply off before any of that reply was heard, so the user is still owed an answer to what they said before. */
   unheard: boolean;
+  /**
+   * It began during a tour, which is only waiting: what is heard may be a
+   * word for the tour ("slower", "go back") and not a message. This is the
+   * last the user heard of the reply, should it turn out to be a message.
+   */
+  aside?: { heard: string; paused: boolean };
 }
 
 /**
@@ -157,14 +164,57 @@ function quit(keepMicrophone = false) {
   if (assistant.getState().mood === 'listening') assistant.setMood('idle');
 }
 
+/**
+ * The user has started speaking during a tour. The assistant falls silent
+ * but its reply is kept, until it is known whether this is a word for the
+ * tour, which the page carries out itself, or a message, which ends it.
+ */
+function aside() {
+  const ear = standby;
+  if (!ear) return;
+  standby = null;
+  ear.aside = { heard: assistant.getState().caption ?? '', paused: tour.getState()?.paused ?? false };
+  assistant.pause();
+  taking = ear;
+  set({ live: true, interim: '', armed: false });
+  assistant.setMood('listening');
+  if (ear.handle) ear.handle.begin();
+  else attend(ear, false);
+}
+
+/** What was said during a tour has been heard, or nothing was. */
+function afterAside(ear: Ear, said: string | null) {
+  const command = said === null ? null : tourCommand(said);
+  if (said !== null && !command) {
+    /* A message after all: the reply is stopped as it would have been at the first sound. */
+    spokenOver = ear.aside?.heard ?? '';
+    turn++;
+    assistant.hush();
+    return void answer(said);
+  }
+  if (command === 'stop') {
+    spokenOver = ear.aside?.heard ?? '';
+    turn++;
+    tour.act('stop');
+    return void hear();
+  }
+  if (command) tour.act(command);
+  /* A noise, or a word that leaves the tour going: the reply carries on, unless it is paused. */
+  const paused = command ? (tour.getState()?.paused ?? false) : (ear.aside?.paused ?? false);
+  assistant.setMood('idle');
+  if (!paused) assistant.resume();
+  if (tour.isBeingTold()) arm();
+}
+
 ears.onVoice(() => {
   if (!standby) return;
+  const interrupt = tour.isBeingTold() ? aside : bargeIn;
   const since = Date.now() - speakingSince;
   if (assistant.getState().mood === 'speaking' && since < SETTLE_MS) {
-    setTimeout(() => ears.voiced() && bargeIn(), SETTLE_MS - since);
+    setTimeout(() => ears.voiced() && interrupt(), SETTLE_MS - since);
     return;
   }
-  bargeIn();
+  interrupt();
 });
 
 /**
@@ -198,7 +248,14 @@ function ended(ear: Ear, heard: Heard) {
   if (taking !== ear) return;
   taking = null;
   set({ live: false, interim: '' });
-  if ('text' in heard) return void answer(heard.text);
+  if (ear.aside) return afterAside(ear, 'text' in heard ? heard.text : null);
+  if ('text' in heard) {
+    /* A tour walking through a list by itself takes "slower", "go back" and the rest without a word to the model. */
+    const command = tour.getState() ? tourCommand(heard.text) : null;
+    if (!command) return void answer(heard.text);
+    tour.act(command);
+    return void hear();
+  }
   /* Nothing was said after all: a cough, or a noise. The reply it cut off had not been heard, so it is asked for again. */
   if (ear.unheard && lastSaid) return void answer(lastSaid, true);
   conversation.end();

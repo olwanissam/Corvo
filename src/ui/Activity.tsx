@@ -89,7 +89,7 @@ export function Activity() {
           {listed.map((entry, index) => (
             <div key={entry.id}>
               {(index === 0 || dayName(listed[index - 1].at) !== dayName(entry.at)) && <h3>{dayName(entry.at)}</h3>}
-              <div className="change" data-by={entry.by} data-undone={Boolean(entry.undoneAt)}>
+              <div className="change" data-id={entry.id} data-by={entry.by} data-undone={Boolean(entry.undoneAt)}>
                 <small>
                   {clock(entry.at)} · <b>{ACTOR_NAMES[entry.by]}</b>
                 </small>

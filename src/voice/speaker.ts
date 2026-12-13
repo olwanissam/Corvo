@@ -57,9 +57,21 @@ interface Line {
   /** The server voice's audio for this line; null when there is none. */
   audio: Promise<AudioBuffer | null>;
   onStart?: (seconds: number) => void;
+  /**
+   * Called when the line's turn comes, ahead of any pause before it. A line
+   * with one opens a new part of what is being said (the next item of a
+   * tour), which is what `back` and `skip` move by.
+   */
+  before?: () => void;
 }
 
 let queue: Line[] = [];
+/** The lines taken up so far in this stretch of speech, the one being said last. They can be said again without being fetched again. */
+let done: Line[] = [];
+/** Waiting: nothing sounds, and the queue stays as it is until `resume`. */
+let held = false;
+/** A pause, in milliseconds, left before each new part. */
+let gap = 0;
 /** What is being spoken now, and how to cut it short. */
 let current: { line: Line; cancel(): void } | null = null;
 /** The clip sounding now. */
@@ -280,10 +292,28 @@ function playClip(ctx: AudioContext, buffer: AudioBuffer, onStart: (seconds: num
   });
 }
 
+/** Cut off the line being said, without moving on to the next. */
+function interrupt() {
+  if (!current) return;
+  current.cancel();
+  current = null;
+  playing?.stop();
+  synth?.cancel();
+}
+
+/** Go back to an earlier line and carry on from there. */
+function restart(from: number) {
+  interrupt();
+  queue.unshift(...done.splice(from));
+  if (!held) void next();
+}
+
 async function next() {
+  if (held) return;
   const line = queue.shift();
   if (!line) {
     current = null;
+    done = [];
     waiters.splice(0).forEach((resolve) => resolve());
     return;
   }
@@ -297,7 +327,19 @@ async function next() {
     },
   };
   current = mine;
+  done.push(line);
   const isCurrent = () => current === mine && !cancelled;
+  if (line.before) {
+    line.before();
+    /* Time for the screen to arrive at what is spoken of next. Nothing has been said yet when it is the very first line. */
+    if (gap > 0 && done.length > 1) {
+      await new Promise<void>((resolve) => {
+        skip = resolve;
+        setTimeout(resolve, gap);
+      });
+      skip = () => {};
+    }
+  }
   const estimate = readingSeconds(line.text);
   let started = false;
   const start = (seconds: number | null) => {
@@ -327,13 +369,47 @@ async function next() {
 export const speaker = {
   supported: true,
 
-  speak(sentence: string, onStart?: (seconds: number) => void) {
+  speak(sentence: string, onStart?: (seconds: number) => void, before?: () => void) {
     const text = sentence.trim();
     if (!text) return;
     /* Waking the output now gives it the time the audio takes to arrive. */
     wake();
-    queue.push({ text, audio: fetchClip(text), onStart });
+    queue.push({ text, audio: fetchClip(text), onStart, before });
     if (!current) void next();
+  },
+
+  /** Fall silent where it is. The line cut off is said again from its start on `resume`. */
+  hold() {
+    if (held) return;
+    held = true;
+    if (current) restart(done.length - 1);
+  },
+
+  resume() {
+    if (!held) return;
+    held = false;
+    if (!current) void next();
+  },
+
+  /** Say the part before this one again, or this one from its start when it is the first. */
+  back() {
+    const starts = done.flatMap((line, index) => (line.before ? [index] : []));
+    /* While waiting, the line to come is not among those taken up; when it opens a part, the one before it is the last begun. */
+    const opening = !current && Boolean(queue[0]?.before);
+    restart((opening ? starts.at(-1) : (starts.at(-2) ?? starts.at(-1))) ?? 0);
+  },
+
+  /** Leave the rest of this part unsaid and go on to the next. */
+  skip() {
+    if (current) interrupt();
+    else queue.shift();
+    while (queue.length > 0 && !queue[0].before) queue.shift();
+    if (!held) void next();
+  },
+
+  /** How long to pause before each new part. */
+  setGap(ms: number) {
+    gap = Math.max(0, ms);
   },
 
   stop() {
@@ -341,6 +417,8 @@ export const speaker = {
     aborter = new AbortController();
     fetching = Promise.resolve();
     queue = [];
+    done = [];
+    held = false;
     if (!current) return;
     current.cancel();
     current = null;
@@ -350,7 +428,7 @@ export const speaker = {
   },
 
   idle() {
-    if (!current) return Promise.resolve();
+    if (!current && !held) return Promise.resolve();
     return new Promise<void>((resolve) => waiters.push(resolve));
   },
 

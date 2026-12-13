@@ -2393,6 +2393,107 @@ body {
   }
 }
 
+/* What a tour is on: lit for as long as the assistant speaks of it. */
+[data-spot='tour'] {
+  border-radius: 0.5rem;
+  background-color: rgb(116 236 255 / 0.14);
+  box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
+  transition:
+    background-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+/* The tour's controls, over whichever screen is being toured. */
+.tour-bar {
+  position: absolute;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: calc(100% - 1rem);
+  padding: 0.35rem 0.4rem 0.35rem 0.9rem;
+  border: 1px solid rgb(116 236 255 / 0.35);
+  border-radius: 999px;
+  background: rgb(8 16 31 / 0.94);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.45);
+  transform: translateX(-50%);
+  animation: tour-bar-in var(--enter, 200ms) ease both;
+}
+
+@keyframes tour-bar-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.6rem);
+  }
+}
+
+.tour-bar[data-leaving] {
+  opacity: 0;
+  transition: opacity var(--leave, 170ms) ease;
+}
+
+.tour-place {
+  display: grid;
+  margin-right: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.tour-place small {
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.tour-bar button {
+  padding: 0.4rem 0.7rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.tour-bar button:hover:not(:disabled),
+.tour-bar button:focus-visible {
+  border-color: var(--accent);
+}
+
+.tour-bar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (max-aspect-ratio: 3/2) {
+  .tour-bar {
+    gap: 0.2rem;
+    padding: 0.3rem;
+  }
+
+  .tour-bar button {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  .tour-place {
+    margin: 0 0.2rem 0 0.4rem;
+    font-size: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-spot='tour'],
+  .tour-bar {
+    animation: none;
+    transition: none;
+  }
+}
+
 /* What the assistant is pointing out: lit for a few seconds, then let go. */
 [data-spot='true'] {
   border-radius: 0.5rem;
