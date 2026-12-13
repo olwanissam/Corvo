@@ -51,6 +51,7 @@ export function Board() {
     { name: 'Jobs', hint: 'Applications, your résumé and the morning search', badge: jobsBadge, open: () => session.showJobs(true) },
     { name: 'Ideas', hint: 'Abilities worth building next', badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
     { name: 'Usage', hint: 'What the model has cost', badge: '', open: () => session.showUsage(true) },
+    { name: 'Voice', hint: 'Hands free or hold to talk, pauses and speaking over him', badge: '', open: () => session.showVoice(true) },
     { name: "What's new", hint: 'Release notes', badge: unseen > 0 ? String(unseen) : '', open: () => session.showNews(true) },
   ];
   /* On the button itself, only what is new since the user last looked. */
@@ -80,7 +81,7 @@ export function Board() {
             {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
           </button>
           <div className="more" ref={more}>
-            <button aria-haspopup="menu" aria-expanded={menu} title="History, memory, jobs, ideas, usage and release notes" onClick={() => setMenu(!menu)}>
+            <button aria-haspopup="menu" aria-expanded={menu} title="History, memory, jobs, ideas, usage, voice and release notes" onClick={() => setMenu(!menu)}>
               Menu
               {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
             </button>

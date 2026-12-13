@@ -1,4 +1,7 @@
 import react from '@vitejs/plugin-react';
+import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 
 /* The dev server reloads this file when server code changes; stop the old Telegram listener first. */
@@ -17,16 +20,54 @@ async function middleware(): Promise<Connect.NextHandleFunction> {
   return (req, res, next) => void (guard(req, res) || handleApi(req, res) || next());
 }
 
+/*
+ * The voice activity detector (src/voice/ears.ts) fetches its model, its audio
+ * worklet and the runtime that executes the model while the page is running, so
+ * the bundler never sees them. They are served from /vad/ straight out of
+ * node_modules here, and copied into dist/vad by the build.
+ */
+const require = createRequire(import.meta.url);
+const VAD_DIR = dirname(require.resolve('@ricky0123/vad-web'));
+const ORT_DIR = dirname(require.resolve('onnxruntime-web'));
+const VAD_FILES: Record<string, [folder: string, type: string]> = {
+  'silero_vad_v5.onnx': [VAD_DIR, 'application/octet-stream'],
+  'vad.worklet.bundle.min.js': [VAD_DIR, 'text/javascript; charset=utf-8'],
+  'ort-wasm-simd-threaded.mjs': [ORT_DIR, 'text/javascript; charset=utf-8'],
+  'ort-wasm-simd-threaded.wasm': [ORT_DIR, 'application/wasm'],
+};
+
+const vadFiles: Connect.NextHandleFunction = (req, res, next) => {
+  const name = (req.url ?? '').split('?')[0].replace(/^\/vad\//, '');
+  const found = (req.url ?? '').startsWith('/vad/') ? VAD_FILES[name] : undefined;
+  if (!found) return next();
+  readFile(join(found[0], name)).then(
+    (body) => res.writeHead(200, { 'Content-Type': found[1], 'Cache-Control': 'private, max-age=604800' }).end(body),
+    () => res.writeHead(404).end(),
+  );
+};
+
+let building = false;
+
 const api: Plugin = {
   name: 'companion-api',
+  configResolved(config) {
+    building = config.command === 'build';
+  },
   async configureServer(server) {
     server.middlewares.use(await middleware());
+    server.middlewares.use(vadFiles);
     const { startTelegram } = await import('./server/telegram.ts');
     shared.stopCompanionTelegram?.();
     shared.stopCompanionTelegram = startTelegram();
   },
   async configurePreviewServer(server) {
     server.middlewares.use(await middleware());
+  },
+  async closeBundle() {
+    if (!building) return;
+    const out = join(process.cwd(), 'dist', 'vad');
+    await mkdir(out, { recursive: true });
+    await Promise.all(Object.entries(VAD_FILES).map(([name, [folder]]) => copyFile(join(folder, name), join(out, name))));
   },
 };
 

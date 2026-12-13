@@ -16,6 +16,7 @@ import { Memory } from './ui/Memory';
 import { Releases } from './ui/Releases';
 import { SpeechBubble } from './ui/SpeechBubble';
 import { Usage } from './ui/Usage';
+import { VoiceSettings } from './ui/VoiceSettings';
 import { speaker } from './voice/speaker';
 
 assistant.setVoice(speaker);
@@ -39,6 +40,7 @@ export function App() {
       <Ideas />
       <Releases />
       <Usage />
+      <VoiceSettings />
     </main>
   );
 }

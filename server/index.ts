@@ -18,6 +18,9 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.onnx': 'application/octet-stream',
 };
 
 createServer(async (req, res) => {
@@ -28,7 +31,11 @@ createServer(async (req, res) => {
   if (!file.startsWith(DIST) || !extname(file)) file = join(DIST, 'index.html');
   try {
     const body = await readFile(file);
-    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    res.writeHead(200, {
+      'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+      /* The voice detector's files are large and change only with a new version of it. */
+      ...(pathname.startsWith('/vad/') && { 'Cache-Control': 'private, max-age=604800' }),
+    });
     res.end(body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain' });

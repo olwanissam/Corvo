@@ -43,6 +43,8 @@ export interface VoiceOutput {
   stop(): void;
   /** Resolves once everything queued has been spoken, or was stopped. */
   idle(): Promise<void>;
+  /** Get the audio output ready ahead of a reply, where that takes a moment. */
+  wake?(): void;
 }
 
 export type Assistant = typeof assistant;
@@ -64,6 +66,14 @@ let captionTimers: ReturnType<typeof setTimeout>[] = [];
 let voice: VoiceOutput | null = null;
 /** The next utterance answers something the user said. */
 let answering = false;
+/** How to stop whatever is producing the words being said, when they are cut short. */
+let stopSource: (() => void) | null = null;
+
+function cutSource() {
+  const stop = stopSource;
+  stopSource = null;
+  stop?.();
+}
 
 function set(patch: Partial<AssistantState>) {
   state = { ...state, ...patch };
@@ -158,13 +168,16 @@ export const assistant = {
    * a subtitle while it is being said. Accepts a full string or a stream of chunks, so a streaming
    * language model can be passed straight in. A new call interrupts the
    * previous one. Resolves true once it has finished speaking, false if it
-   * was interrupted.
+   * was interrupted. `stop` is called if it is interrupted, so that whatever
+   * is writing the words can give up.
    */
-  async say(source: string | AsyncIterable<string>) {
+  async say(source: string | AsyncIterable<string>, stop?: () => void) {
     const id = ++utterance;
     clearTimeout(lingerTimer);
     clearCaptions();
     voice?.stop();
+    cutSource();
+    stopSource = stop ?? null;
     /* Something said unprompted, such as a reminder, is not an answer to the last message. */
     set({ said: null, ...(answering ? {} : { heard: null }) });
     answering = false;
@@ -189,6 +202,8 @@ export const assistant = {
     }
     if (id !== utterance) return false;
 
+    /* The words are all here; there is nothing left to stop but the voice. */
+    stopSource = null;
     speak(unspoken);
     await voice?.idle();
     if (id !== utterance) return false;
@@ -204,12 +219,15 @@ export const assistant = {
     clearTimeout(lingerTimer);
     clearCaptions();
     voice?.stop();
+    cutSource();
     set({ speech: null, caption: null, working: null, said: state.speech?.trim() || state.said, lookAt: null, mood: state.mood === 'speaking' ? 'idle' : state.mood });
   },
 
   /** Note what the user just said; the next thing spoken is the answer to it. */
   hear(words: string) {
     answering = true;
+    /* The reply is a second or more away, which is the time headphones need to wake up. */
+    voice?.wake?.();
     set({ heard: words, said: null });
   },
 

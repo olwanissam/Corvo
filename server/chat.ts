@@ -27,12 +27,13 @@ function streamTo(res: ServerResponse) {
 }
 
 /** Think about what was said and stream the answer. Failures before the first byte come back as a JSON `{ error }`. */
-async function answer(res: ServerResponse, text: string, discuss: boolean, file?: ReadFile) {
+async function answer(res: ServerResponse, text: string, discuss: boolean, file?: ReadFile, spokenOver?: string) {
   try {
     const write = streamTo(res);
     await think(text, 'assistant', (delta) => write({ type: 'text', delta }), {
       mode: discuss ? 'discuss' : 'assist',
       file,
+      spokenOver,
       onEvent: write,
     });
     res.end();
@@ -47,7 +48,7 @@ async function answer(res: ServerResponse, text: string, discuss: boolean, file?
 }
 
 /**
- * POST /api/chat  { text, mode? }  ->  the reply as a stream of ReplyEvent
+ * POST /api/chat  { text, mode?, spokenOver? }  ->  the reply as a stream of ReplyEvent
  * objects, one JSON object per line. Failures before the first byte come
  * back as a JSON `{ error }` with an error status, where the error is a
  * sentence the character can say out loud.
@@ -57,15 +58,17 @@ export async function handleChat(req: IncomingMessage, res: ServerResponse) {
 
   let text: string;
   let discuss = false;
+  let spokenOver: string | undefined;
   try {
-    const body = (await readJson(req)) as { text?: unknown; mode?: unknown };
+    const body = (await readJson(req)) as { text?: unknown; mode?: unknown; spokenOver?: unknown };
     if (typeof body.text !== 'string' || !body.text.trim()) throw new Error('No text');
     text = body.text.trim();
     discuss = body.mode === 'discuss';
+    if (typeof body.spokenOver === 'string' && body.spokenOver.trim()) spokenOver = body.spokenOver.replace(/\s+/g, ' ').trim().slice(0, 200);
   } catch {
     return fail(res, 400, "I couldn't read that message.");
   }
-  await answer(res, text, discuss);
+  await answer(res, text, discuss, undefined, spokenOver);
 }
 
 /**

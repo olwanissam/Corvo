@@ -3,7 +3,9 @@ import { ASSISTANT_NAME } from '../config';
 import { assistant } from '../core/assistant';
 import { ask } from '../core/brain';
 import { session } from '../core/session';
-import { canListen, listen, type Heard } from '../voice/listener';
+import { conversation } from '../voice/conversation';
+import { canListen } from '../voice/listener';
+import { voiceSettings } from '../voice/settings';
 import { speaker } from '../voice/speaker';
 
 /** The largest file the server takes. */
@@ -24,22 +26,17 @@ export function Composer() {
   const [text, setText] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [dropping, setDropping] = useState(false);
-  const [live, setLive] = useState(false);
   const voiceOn = useSyncExternalStore(speaker.subscribe, speaker.isEnabled);
   const mode = useSyncExternalStore(session.subscribe, () => session.getState().mode);
   const narrow = useSyncExternalStore(watchNarrow, () => matchMedia(NARROW).matches);
-  const stopMic = useRef<(() => void) | null>(null);
-  const mounted = useRef(true);
+  /* A spoken conversation: whether the user is being heard now, the words so far, and whether speaking would stop the reply. */
+  const { live, interim, armed } = useSyncExternalStore(conversation.subscribe, conversation.getState);
+  const { talk } = useSyncExternalStore(voiceSettings.subscribe, voiceSettings.get);
+  const hold = talk === 'hold';
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      stopMic.current?.();
-    };
-  }, []);
+  useEffect(() => () => conversation.end(), []);
 
   /* Whatever sits above the message box (the conversation) keeps clear of it as it grows. */
   const form = useRef<HTMLFormElement>(null);
@@ -51,13 +48,18 @@ export function Composer() {
     return () => watch.disconnect();
   }, []);
 
-  /* The box grows with what is typed or pasted, so a job posting can be looked over before it is sent. */
+  /* While the user speaks, the box shows the words as they are recognised. */
+  const shown = live ? interim : text;
+
+  /* The box grows with what is typed, pasted or said, so a job posting can be looked over before it is sent. */
   useLayoutEffect(() => {
     const area = box.current;
     if (!area) return;
     area.style.height = 'auto';
     area.style.height = `${Math.min(area.scrollHeight, MAX_HEIGHT)}px`;
-  }, [text]);
+    /* Spoken words run on; keep the newest in view. */
+    if (live) area.scrollTop = area.scrollHeight;
+  }, [shown, live]);
 
   const attach = (chosen: File | null | undefined) => {
     if (!chosen) return;
@@ -104,34 +106,6 @@ export function Composer() {
     if (assistant.getState().mood === 'listening') assistant.setMood('idle');
   };
 
-  const onHeard = async (heard: Heard) => {
-    stopMic.current = null;
-    if (!mounted.current) return;
-    setLive(false);
-    setText('');
-
-    if ('text' in heard) {
-      /* A spoken turn keeps the conversation open: listen again after answering. */
-      const answered = await ask(heard.text);
-      if (answered && mounted.current && !stopMic.current) startListening(true);
-      return;
-    }
-    stopListening();
-    if (heard.problem === 'blocked') {
-      void assistant.say("I can't hear you. Microphone access is blocked for this page.");
-    } else if (heard.problem === 'error') {
-      void assistant.say("I couldn't reach the speech recognition service.");
-    }
-  };
-
-  const startListening = (followUp = false) => {
-    if (!followUp) assistant.hush();
-    assistant.setMood('listening');
-    setLive(true);
-    setText('');
-    stopMic.current = listen({ onInterim: setText, onEnd: (heard) => void onHeard(heard) });
-  };
-
   const onChange = (value: string) => {
     setText(value);
     if (value.trim()) {
@@ -144,11 +118,14 @@ export function Composer() {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (live) return void stopMic.current?.();
+    /* Sending while being heard sends what has been heard. */
+    if (live) return conversation.stop();
     const input = text.trim();
     if (!input && !file) return;
     setText('');
     setFile(null);
+    /* Typing takes over from a spoken conversation. */
+    conversation.end();
     void ask(input, file ?? undefined);
   };
 
@@ -160,6 +137,39 @@ export function Composer() {
   };
 
   const discussing = mode === 'discuss';
+
+  /* Hold to talk: listening lasts as long as the press, by finger, mouse or key. */
+  const holdToTalk = {
+    onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0) return;
+      /* The press stays this button's even if the finger slides off it. */
+      event.currentTarget.setPointerCapture(event.pointerId);
+      conversation.press();
+    },
+    onPointerUp: () => conversation.release(),
+    onPointerCancel: () => conversation.release(),
+    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      event.preventDefault();
+      if (!event.repeat) conversation.press();
+    },
+    onKeyUp: (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === ' ' || event.key === 'Enter') conversation.release();
+    },
+    onBlur: () => conversation.release(),
+    /* A long press on a touch screen would otherwise bring up a menu. */
+    onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+  };
+
+  const micLabel = hold
+    ? live
+      ? 'Let go to send'
+      : `Hold to talk to ${ASSISTANT_NAME}`
+    : live
+      ? 'Stop listening'
+      : armed
+        ? `Listening for you: speak to stop ${ASSISTANT_NAME}`
+        : `Talk to ${ASSISTANT_NAME}`;
 
   return (
     <form ref={form} className="composer" data-mode={mode} data-drop={dropping} onSubmit={onSubmit}>
@@ -201,7 +211,7 @@ export function Composer() {
         <textarea
           ref={box}
           rows={1}
-          value={text}
+          value={shown}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
           onPaste={(event) => {
@@ -213,7 +223,17 @@ export function Composer() {
           onBlur={() => !live && stopListening()}
           readOnly={live}
           placeholder={
-            live ? 'Listening…' : discussing ? (narrow ? 'Think it through' : `Think something through with ${ASSISTANT_NAME}`) : narrow ? `Message ${ASSISTANT_NAME}` : `Say something to ${ASSISTANT_NAME}`
+            live
+              ? hold
+                ? 'Listening… let go to send'
+                : 'Listening…'
+              : discussing
+                ? narrow
+                  ? 'Think it through'
+                  : `Think something through with ${ASSISTANT_NAME}`
+                : narrow
+                  ? `Message ${ASSISTANT_NAME}`
+                  : `Say something to ${ASSISTANT_NAME}`
           }
           aria-label={discussing ? `Message ${ASSISTANT_NAME}, in discussion mode` : `Message ${ASSISTANT_NAME}`}
           autoComplete="off"
@@ -224,10 +244,12 @@ export function Composer() {
             type="button"
             className="mic"
             data-live={live}
+            data-armed={armed}
+            data-hold={hold}
             aria-pressed={live}
-            aria-label={live ? 'Stop listening' : `Talk to ${ASSISTANT_NAME}`}
-            title={live ? 'Stop listening' : 'Talk'}
-            onClick={() => (live ? stopMic.current?.() : startListening())}
+            aria-label={micLabel}
+            title={micLabel}
+            {...(hold ? holdToTalk : { onClick: () => (live ? conversation.stop() : conversation.start()) })}
           >
             <Icon>
               <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -235,7 +257,7 @@ export function Composer() {
             </Icon>
           </button>
         )}
-        <button type="submit" disabled={live || (!text.trim() && !file)} aria-label="Send">
+        <button type="submit" disabled={live ? false : !text.trim() && !file} aria-label="Send">
           <Icon>
             <path d="M12 19V5M5 12l7-7 7 7" />
           </Icon>

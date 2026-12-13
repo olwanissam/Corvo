@@ -362,6 +362,20 @@ body {
   animation: live 1.4s ease-in-out infinite;
 }
 
+/* The microphone is open while the assistant answers: speaking will stop him. */
+.composer button.mic[data-armed='true'] {
+  color: #ff8d98;
+  box-shadow: inset 0 0 0 1.5px rgb(255 93 108 / 0.7);
+}
+
+/* Held down to talk, so a long press must not select text or scroll the page. */
+.composer button.mic[data-hold='true'] {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 @keyframes live {
   50% {
     box-shadow: 0 0 0 0.5rem rgb(255 93 108 / 0.25);
@@ -1950,4 +1964,145 @@ body {
   .usage dd {
     font-size: 1.15rem;
   }
+}
+
+/* Voice settings. They borrow the history screen's frame. */
+.voice .spacer {
+  flex: 1;
+}
+
+.voice .history-panel {
+  max-width: 34rem;
+  height: auto;
+  max-height: min(46rem, calc(100dvh - 2rem));
+}
+
+.voice fieldset {
+  margin: 0;
+  padding: 0.9rem 0 0.9rem;
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.voice fieldset:last-child {
+  border-bottom: 0;
+}
+
+.voice fieldset:disabled {
+  opacity: 0.5;
+}
+
+/* Floated so that it sits inside the group's padding, not on its top edge. */
+.voice legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.65rem;
+  padding: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.voice legend + * {
+  clear: both;
+  margin-top: 0;
+}
+
+.voice label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin-top: 0.65rem;
+  cursor: pointer;
+}
+
+.voice fieldset:disabled label {
+  cursor: default;
+}
+
+.voice input[type='radio'],
+.voice input[type='checkbox'] {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--accent);
+}
+
+.voice b {
+  display: block;
+  font-weight: 600;
+}
+
+.voice small {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  opacity: 0.7;
+}
+
+.voice fieldset > small {
+  margin-top: 0.6rem;
+}
+
+.voice .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+
+/* The four pause lengths, as a row of pills. */
+.voice .choices label {
+  position: relative;
+  margin: 0;
+}
+
+.voice .choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.voice .choices span {
+  display: block;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  font-size: 0.92rem;
+}
+
+.voice .choices input:checked + span {
+  border-color: var(--accent);
+  background: rgb(116 236 255 / 0.14);
+  color: var(--accent);
+}
+
+.voice .choices input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.voice .slider {
+  align-items: center;
+}
+
+.voice .slider input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.voice output {
+  flex: none;
+  min-width: 6.5rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }

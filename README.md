@@ -11,6 +11,7 @@ A personal assistant that lives on a full screen as an animated character. You t
 ## What it does
 
 - **Conversation** with Claude, spoken aloud with subtitles timed to the voice. What you said and the whole reply stay on screen afterwards, and slow work such as writing a résumé says what it is doing meanwhile.
+- **Talking by voice**, hands free or by holding a button. Your words show as you say them, a pause of about two seconds ends your message, and speaking while it answers stops it mid-sentence.
 - **Today board**: date and weather, calendar, medication, tasks and reminders, each of which can be switched on or off. Tasks and reminders can repeat daily or weekly, and removing one can be undone for a few seconds.
 - **Morning briefing** and spoken reminders when something comes due or a calendar event is about to start.
 - **Discussion mode** for thinking things through, with web search and a list of saved topics to dig into later.
@@ -82,7 +83,7 @@ flowchart LR
 | Server | Node 22 and its built-in HTTP server, no framework. The TypeScript runs as it is (Node strips the types), so server code has no build step. |
 | Model | Claude (`claude-opus-5-5`) through the Anthropic SDK, with streaming, tool use, web search and structured output. |
 | Storage | JSON files in `data/`, mirrored to Supabase (Postgres with row-level security) when it is configured. |
-| Voice | ElevenLabs, or Piper running locally, or the browser's own voice. Whisper, run locally, for Telegram voice notes. |
+| Voice | ElevenLabs, or Piper running locally, or the browser's own voice, played through Web Audio. The browser's speech recognition for listening, and the Silero voice activity detector (`@ricky0123/vad-web`, run in the browser by `onnxruntime-web`) to notice the user speaking over a reply. Whisper, run locally, for Telegram voice notes. |
 
 In development the server code is mounted inside Vite's dev server as a plugin, so `npm run dev` is the whole app. In production `server/index.ts` serves the built page and the same API.
 
@@ -111,12 +112,13 @@ The tools cover tracked items, memory, past conversations, weather, the calendar
 
 ### How a message travels
 
-1. You type, or speak and the browser's speech recognition turns it into text. A Telegram voice note is transcribed on the server by Whisper instead.
+1. You type, or speak and the browser's speech recognition turns it into text, shown in the message box as it is heard. The page decides when you have finished: after a pause of the length set on the Voice screen, or when the button is let go in hold-to-talk. A Telegram voice note is transcribed on the server by Whisper instead.
 2. The page sends it to `POST /api/chat`, which calls `think`. A message with a file attached goes to `POST /api/file` as a form instead; the server reads the words out of the file and carries on the same way.
 3. The current state is attached and Claude is called. If it uses a tool that changes something, the server announces the change on `GET /api/events` (server-sent events), the cards update, and the character glances at the card that changed.
 4. The reply streams back as one JSON object per line: text, notices that a web search has started or returned, and a line to show while a slow tool runs.
-5. The page cuts the text into sentences and asks `POST /api/speak` for the audio of each. The speaker reports the moment each sentence starts playing and how long it lasts, and the subtitles show that sentence a phrase at a time across that span.
-6. The exchange is appended to the transcript.
+5. The page cuts the text into sentences and asks `POST /api/speak` for the audio of each, one at a time and ahead of need, so the next sentence is ready before the current one ends. The clips play one after another from a queue. The speaker reports the moment each sentence starts sounding and how long it lasts, and the subtitles show that sentence a phrase at a time across that span.
+6. In a hands-free conversation the microphone stays open meanwhile. If the voice detector hears the user, the voice stops, the queue is emptied and the request is cancelled, which stops the server writing the rest. The next message tells the model how far it had got.
+7. The exchange is appended to the transcript.
 
 ### Storage
 
@@ -141,8 +143,8 @@ Every night after 03:00 local time, `reflect.ts` reads the conversations since i
 | `src/core/` | `assistant.ts` holds the character's observable state: mood, reaction, subtitle, the last exchange, where it is looking. Everything drives the character through it and the character only reads from it. The rest are browser mirrors of server data, the board of cards, and `brain.ts`, which talks to `/api/chat` and `/api/file`. |
 | `src/character/` | The character, an SVG drawn in code. One animation loop eases between expressions defined as plain numbers, blinks, breathes, follows the pointer and looks at cards. |
 | `src/modules/` | Capabilities as small modules with a start and a stop: the morning briefing, due reminders, glancing at changes, and dozing off when nobody is around. New ones are added to a list in `App.tsx`. |
-| `src/ui/` | The cards and the toolbar with its menu, the message box, web results, the history, memory, job application, ideas, usage and release note screens, and the subtitles. |
-| `src/voice/` | Speech recognition, and the speaker that queues sentences, plays their audio and keeps time for the subtitles. |
+| `src/ui/` | The cards and the toolbar with its menu, the message box, web results, the history, memory, job application, ideas, usage, voice and release note screens, and the subtitles. |
+| `src/voice/` | `speaker.ts` fetches each sentence's audio ahead of time, plays the clips from a queue and keeps time for the subtitles. `listener.ts` wraps the browser's speech recognition and decides when a message has ended. `ears.ts` keeps a microphone open with echo cancellation and runs the voice activity detector on it. `conversation.ts` decides whose turn it is: listening, answering, being spoken over. `settings.ts` holds the choices made on the Voice screen. |
 
 ### What it costs, and what keeps that down
 
@@ -188,6 +190,9 @@ The settings (what to look for, the hour, on or off) and the list of jobs alread
 - **Settings are read when server code loads.** Under Vite the `.env` values are only in place once the config has run, so the server modules are imported inside the plugin instead of at the top of `vite.config.ts`.
 - **Only three tools use strict schemas.** A request may only contain so many nullable parameters across its strict tools, and the full set went over that limit. The three item tools are strict; the rest are plain schemas whose input the server checks itself.
 - **The voice is the clock.** Subtitles are timed by the speaker, not by the text arriving, so they stay with the audio whichever voice is in use. A muted voice still paces them at reading speed, though with the voice off the whole reply is shown as it is written instead, and once an answer has been spoken its full text stays above the message box.
+- **Clips are played through Web Audio, not audio elements.** One audio context plays every clip against one clock, so a clip starts exactly when the one before ends and nothing starting can cut another off. A looping, inaudible sound keeps the output device open during a conversation, because Bluetooth headphones go to sleep between sounds and swallow the first word when they wake; the first clip also waits half a second for them. Piper gives no word timings, so the subtitles are matched to each clip's start and length, and a slider on the Voice screen holds them back for headphones that play late.
+- **The page, not the browser, decides when you have finished speaking.** The speech recogniser is left running and a timer is restarted by every word it reports. When the recogniser stops by itself, which it does after a few seconds of quiet, it is started again and the pieces are joined.
+- **Speaking over a reply needs a second microphone.** The recogniser cannot say "a voice has started" quickly enough, so `ears.ts` opens its own microphone, with the browser's echo cancellation so the assistant's voice is not taken for the user's, and runs the Silero detector on it. Nothing it hears leaves the browser. This is offered on computers only, since phones will not share the microphone, and only when the voice is audio the page plays itself, because echo cancellation cannot remove the browser's own synthesiser. The detector's files (about 17 MB, mostly the runtime) are not bundled: they are served from `/vad/` out of `node_modules` in development, copied to `dist/vad` by the build, and fetched the first time a hands-free conversation starts.
 - **The server follows the user's time zone.** It may run on a machine set to UTC, so the page reports the browser's zone and the server adopts it. "Today" then means the same on both sides.
 - **Long texts are passed by reference.** Saving a résumé or logging a posting would otherwise mean the model typing out again what the user just sent. The tools instead accept "the file just sent" or "this message" and the server copies the words itself, which is faster and cannot alter them.
 - **A tailored résumé is plain text until it is delivered.** Claude writes it in a handful of line conventions (`#`, `##`, `###`, `-`), and `docx.ts` turns that into a one-column Word file. The user's original layout is not kept: only the words of a résumé are read.
@@ -220,6 +225,7 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 20. **Costing less.** The API credit ran out during testing, which prompted a look at where the tokens went. Eight changes followed, listed under "What it costs, and what keeps that down": a usage log first, then the cache lifetime, shorter conversations, moving résumé writing out of the conversation, a cheaper model for everyday talk, and cheaper scheduled jobs.
 21. **A look at the interface.** Screenshots of every screen at phone width showed the row of buttons wrapping across the character's face, and nothing of the conversation staying on screen. The buttons moved to the top on narrow screens, and the last exchange now stays above the message box.
 22. **The rest of that list.** The toolbar had seven buttons of three different kinds; it became Today, Discuss and a menu for the screens. Files could only arrive through Telegram, so the page gained a paperclip, drag and drop, and `POST /api/file`, which reuses the Telegram file handling. The message box became a text area that grows. A `working` event tells the page what a slow tool is doing. Removing an item can be undone, which needed a way to put an item back under its old id, because reminders to follow up on an application are tied to it by id. Panels became opaque, and the usage log got a screen.
+23. **Talking properly.** Three complaints from one evening of use: the voice lagged the words and lost its first syllables on Bluetooth headphones, the microphone cut in before a sentence was finished, and there was no way to interrupt. The speaker was rebuilt as a Web Audio queue that fetches ahead and keeps the headphones awake, the listener got its own end-of-speech timer and a hold-to-talk mode, and a voice activity detector on an open microphone lets the user speak over a reply. The choices are on a new Voice screen.
 
 Still on the list from the first message: email, a diet tracker and a fitness tracker.
 
@@ -258,6 +264,15 @@ The assistant speaks with the first of these that is available:
 3. The browser's own voice.
 
 `VOICE_SPEED` sets how fast it talks with any of the three: `1` is normal, `1.1` a little faster.
+
+Talking to it needs a browser with speech recognition (Chrome, Edge or Safari) and a page opened over HTTPS or on the machine itself, since browsers give no microphone to plain HTTP. How it listens is set on the Voice screen in the Menu, per browser:
+
+- **Hands free or hold to talk.** Hands free listens after one press and again after each reply. Hold to talk listens only while the microphone button, or Space with the button in focus, is held.
+- **How long a pause ends your message**, from one second to three and a half.
+- **Stop talking when I speak.** On a computer, with ElevenLabs or Piper as the voice or with the voice muted. Headphones are the safe choice. Through loudspeakers it depends on the browser's echo cancellation; if he stops himself, switch this off.
+- **Subtitle timing**, to hold the subtitles back when headphones play late.
+
+With Bluetooth headphones, an open microphone on the headset itself makes most headsets switch to their call mode, which sounds worse. Using the computer's own microphone as the input avoids that.
 
 ### Calendar and weather
 

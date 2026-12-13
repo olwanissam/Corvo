@@ -1,19 +1,38 @@
 import type { VoiceOutput } from '../core/assistant';
+import { voiceSettings } from './settings';
 
 /**
- * Speech output. When the server has a hosted voice (ElevenLabs), each
- * sentence is fetched from it as audio and played; otherwise, or whenever
- * that fails, the browser's built-in synthesiser speaks it with the most
- * natural man's voice it has.
+ * Speech output. When the server has a voice (ElevenLabs or Piper), each
+ * sentence is fetched from it as audio and played through one audio
+ * context; otherwise, or whenever that fails, the browser's built-in
+ * synthesiser speaks it with the most natural man's voice it has.
  *
  * It also keeps time for the subtitles: every line reports the moment it
- * starts and how long it lasts. While muted, lines pass silently at reading
- * pace, so the subtitles carry on.
+ * can be heard and how long it lasts. While muted, lines pass silently at
+ * reading pace, so the subtitles carry on.
+ *
+ * Three things keep the sound and the words together:
+ *  - Sentences are fetched one at a time, in order and ahead of the one
+ *    playing, so the next is ready when its turn comes.
+ *  - A line is reported as started when its sound reaches the ears, which
+ *    is later than when it is handed to the output, most of all over
+ *    Bluetooth.
+ *  - The output is kept awake between sentences by a hum too quiet to
+ *    hear. Bluetooth headphones go to sleep in a silence and drop the
+ *    start of whatever comes next while they wake.
  */
 
 const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
 const STORAGE_KEY = 'companion.voice';
 const START_TIMEOUT_MS = 5000;
+/** How long the output is given to wake before the first sound after a silence. */
+const LEAD_IN_MS = 450;
+/** How long the output is kept awake after the last word, in case more follows. */
+const STAY_AWAKE_MS = 90_000;
+/** The hum's loudness: about eighty decibels below full, yet not nothing once turned into 16-bit sound. */
+const HUM_LEVEL = 0.0001;
+/** A cut-off voice fades over this long instead of clicking. */
+const FADE_SECONDS = 0.04;
 /** Reading pace for a line with no audio to time it by. */
 const readingSeconds = (text: string) => Math.max(1, (text.length * 0.062) / speed);
 const NATURAL = /natural|neural|premium|enhanced|google/i;
@@ -35,30 +54,118 @@ void fetch('/api/voice')
 
 interface Line {
   text: string;
-  /** The hosted voice's audio for this line, fetched as soon as the line is queued; null when there is none. */
-  audio: Promise<string | null>;
+  /** The server voice's audio for this line; null when there is none. */
+  audio: Promise<AudioBuffer | null>;
   onStart?: (seconds: number) => void;
 }
 
 let queue: Line[] = [];
 /** What is being spoken now, and how to cut it short. */
 let current: { line: Line; cancel(): void } | null = null;
+/** The clip sounding now. */
+let playing: { stop(): void } | null = null;
 let waiters: (() => void)[] = [];
 const listeners = new Set<() => void>();
-const player = new Audio();
+
+/** Everything audible goes through this one context. */
+let context: AudioContext | null = null;
+/** The voice's volume: 1, or 0 while muted. */
+let master: GainNode | null = null;
+let hum: AudioBufferSourceNode | null = null;
+/** When the output was last woken, by the page's clock; 0 while it sleeps. */
+let wokenAt = 0;
+let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+/** The fetch of the line before, which the next one waits for. */
+let fetching: Promise<unknown> = Promise.resolve();
+let aborter = new AbortController();
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /* Browsers stay silent until the first click or key press. */
 const canSound = () => enabled && !(navigator.userActivation && !navigator.userActivation.hasBeenActive);
 
-async function fetchAudio(text: string): Promise<string | null> {
-  if (!hosted || !canSound()) return null;
-  try {
-    const response = await fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
-    if (!response.ok) return null;
-    return URL.createObjectURL(await response.blob());
-  } catch {
-    return null;
+function output(): AudioContext | null {
+  if (!canSound()) return null;
+  if (!context) {
+    try {
+      context = new AudioContext({ latencyHint: 'interactive' });
+    } catch {
+      return null;
+    }
+    master = context.createGain();
+    master.gain.value = enabled ? 1 : 0;
+    master.connect(context.destination);
   }
+  return context;
+}
+
+/** Let the output go back to sleep, unless something is still being said. */
+function sleep() {
+  if (current) {
+    sleepTimer = setTimeout(sleep, STAY_AWAKE_MS);
+    return;
+  }
+  try {
+    hum?.stop();
+  } catch {
+    /* It had not started. */
+  }
+  hum = null;
+  wokenAt = 0;
+  void context?.suspend().catch(() => {});
+}
+
+/** Wake the output and keep it awake for a while. */
+function wake() {
+  const ctx = output();
+  if (!ctx) return;
+  clearTimeout(sleepTimer);
+  sleepTimer = setTimeout(sleep, STAY_AWAKE_MS);
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+  if (hum) return;
+  const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let index = 0; index < samples.length; index++) samples[index] = (Math.random() * 2 - 1) * HUM_LEVEL;
+  hum = ctx.createBufferSource();
+  hum.buffer = buffer;
+  hum.loop = true;
+  /* Past the volume control: the output is kept awake whether or not the voice is muted. */
+  hum.connect(ctx.destination);
+  hum.start();
+  wokenAt = performance.now();
+}
+
+/** Resolves once the output has been awake long enough to play a sound from its first moment. */
+function awake() {
+  wake();
+  const left = wokenAt ? LEAD_IN_MS - (performance.now() - wokenAt) : 0;
+  return left > 0 ? wait(left) : Promise.resolve();
+}
+
+/** Whether the context is running, giving it a moment to start if it was suspended. */
+async function running(ctx: AudioContext) {
+  if (ctx.state === 'running') return true;
+  await Promise.race([ctx.resume().catch(() => {}), wait(800)]);
+  return (ctx.state as AudioContextState) === 'running';
+}
+
+function fetchClip(text: string): Promise<AudioBuffer | null> {
+  const ctx = hosted ? output() : null;
+  if (!ctx) return Promise.resolve(null);
+  const { signal } = aborter;
+  /* One at a time and in order, so the sentence about to be spoken never waits behind later ones. */
+  const clip = fetching.then(async () => {
+    if (signal.aborted) return null;
+    try {
+      const response = await fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal });
+      if (!response.ok) return null;
+      return await ctx.decodeAudioData(await response.arrayBuffer());
+    } catch {
+      return null;
+    }
+  });
+  fetching = clip;
+  return clip;
 }
 
 function languageOf(text: string) {
@@ -90,12 +197,26 @@ function synthesise(text: string, isCurrent: () => boolean, onStart: () => void)
       if (isCurrent()) synth.cancel();
       resolve();
     }, START_TIMEOUT_MS);
+    /* Online voices report a start before any sound has arrived; the first word they report is the sound itself. */
+    let begun = false;
+    const begin = () => {
+      if (begun) return;
+      begun = true;
+      clearTimeout(watchdog);
+      setTimeout(onStart, voiceSettings.get().delay);
+    };
+    let early: ReturnType<typeof setTimeout> | undefined;
     utterance.onstart = () => {
       clearTimeout(watchdog);
-      onStart();
+      early = setTimeout(begin, 200);
+    };
+    utterance.onboundary = () => {
+      clearTimeout(early);
+      begin();
     };
     utterance.onend = utterance.onerror = () => {
       clearTimeout(watchdog);
+      clearTimeout(early);
       resolve();
     };
     /* Held on the function so the browser can't collect it mid-speech and drop its end event. */
@@ -105,15 +226,58 @@ function synthesise(text: string, isCurrent: () => boolean, onStart: () => void)
 }
 synthesise.holding = null as SpeechSynthesisUtterance | null;
 
-/** Play fetched audio; resolves true when it played to the end, false when it could not play. */
-function play(url: string, onStart: (seconds: number | null) => void) {
+/**
+ * Play a clip. `onStart` is called when its sound can be heard, with its
+ * length in seconds. Resolves true when it played to the end, false when it
+ * was cut short.
+ */
+function playClip(ctx: AudioContext, buffer: AudioBuffer, onStart: (seconds: number) => void) {
   return new Promise<boolean>((resolve) => {
-    player.onplaying = () => onStart(Number.isFinite(player.duration) ? player.duration : null);
-    player.onended = () => resolve(true);
-    player.onerror = () => resolve(false);
-    player.src = url;
-    player.play().catch(() => resolve(false));
-  }).finally(() => URL.revokeObjectURL(url));
+    const source = ctx.createBufferSource();
+    const volume = ctx.createGain();
+    source.buffer = buffer;
+    source.connect(volume);
+    volume.connect(master!);
+
+    const lead = 0.03;
+    /* What the output reports of its own delay, and what the user has added for headphones that play later still. */
+    const late = (ctx.outputLatency || ctx.baseLatency || 0) * 1000 + voiceSettings.get().delay;
+    let told = false;
+    const tell = () => {
+      if (told) return;
+      told = true;
+      onStart(buffer.duration);
+    };
+    const telling = setTimeout(tell, lead * 1000 + late);
+    let done = false;
+    const finish = (played: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(telling);
+      clearTimeout(watchdog);
+      if (playing === mine) playing = null;
+      /* A clip shorter than the delay still gets its line shown. */
+      if (played) tell();
+      resolve(played);
+    };
+    /* Should the output stall, the line still ends. */
+    const watchdog = setTimeout(() => finish(true), (lead + buffer.duration) * 1000 + late + 1500);
+    const mine = {
+      stop() {
+        source.onended = null;
+        try {
+          volume.gain.setTargetAtTime(0, ctx.currentTime, FADE_SECONDS / 4);
+          source.stop(ctx.currentTime + FADE_SECONDS);
+        } catch {
+          /* It had not started. */
+        }
+        finish(false);
+      },
+    };
+    playing = mine;
+    source.onended = () => finish(true);
+    source.start(ctx.currentTime + lead);
+  });
 }
 
 async function next() {
@@ -124,12 +288,12 @@ async function next() {
     return;
   }
   let cancelled = false;
-  let wake = () => {};
+  let skip = () => {};
   const mine = {
     line,
     cancel() {
       cancelled = true;
-      wake();
+      skip();
     },
   };
   current = mine;
@@ -142,17 +306,17 @@ async function next() {
     line.onStart?.(seconds ?? estimate);
   };
 
-  const url = await line.audio;
-  if (!isCurrent()) {
-    if (url) URL.revokeObjectURL(url);
-  } else {
-    const played = url ? await play(url, start) : false;
+  const clip = await line.audio;
+  if (isCurrent() && canSound()) await awake();
+  if (isCurrent()) {
+    const ctx = context;
+    const played = clip && ctx && (await running(ctx)) && isCurrent() ? await playClip(ctx, clip, start) : false;
     if (!played && !started && isCurrent() && canSound()) await synthesise(line.text, isCurrent, () => start(null));
     /* Nothing could be heard (muted, or no voice at all): let the line pass at reading pace. */
     if (!started && isCurrent()) {
       start(null);
       await new Promise<void>((resolve) => {
-        wake = resolve;
+        skip = resolve;
         setTimeout(resolve, estimate * 1000);
       });
     }
@@ -166,17 +330,21 @@ export const speaker = {
   speak(sentence: string, onStart?: (seconds: number) => void) {
     const text = sentence.trim();
     if (!text) return;
-    queue.push({ text, audio: fetchAudio(text), onStart });
+    /* Waking the output now gives it the time the audio takes to arrive. */
+    wake();
+    queue.push({ text, audio: fetchClip(text), onStart });
     if (!current) void next();
   },
 
   stop() {
-    for (const line of queue) void line.audio.then((url) => url && URL.revokeObjectURL(url));
+    aborter.abort();
+    aborter = new AbortController();
+    fetching = Promise.resolve();
     queue = [];
     if (!current) return;
     current.cancel();
     current = null;
-    player.pause();
+    playing?.stop();
     synth?.cancel();
     waiters.splice(0).forEach((resolve) => resolve());
   },
@@ -186,13 +354,23 @@ export const speaker = {
     return new Promise<void>((resolve) => waiters.push(resolve));
   },
 
+  /** Wake the audio output ahead of a reply, so that it is ready by the first word. */
+  wake,
+
+  /**
+   * Whether the voice is sound this page plays itself. The browser can
+   * then take it back out of what the microphone hears, which it cannot do
+   * for its built-in synthesiser.
+   */
+  isHosted: () => hosted,
+
   isEnabled: () => enabled,
 
   setEnabled(on: boolean) {
     enabled = on;
     localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off');
     /* Muting silences what is playing but lets the lines, and so the subtitles, carry on. */
-    player.muted = !on;
+    if (master && context) master.gain.setTargetAtTime(on ? 1 : 0, context.currentTime, 0.01);
     if (!on) synth?.cancel();
     listeners.forEach((listener) => listener());
   },

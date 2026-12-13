@@ -84,6 +84,8 @@ export interface ThinkOptions {
   mode?: Mode;
   /** A file that came with the message, already turned into words. */
   file?: ReadFile;
+  /** The user cut the last spoken reply short by speaking over it; this is the last of it they heard. */
+  spokenOver?: string;
   /** Told about web searches as they start and as their results come back, and about anything written for a job application. */
   onEvent?: (event: Exclude<ReplyEvent, { type: 'text' }>) => void;
 }
@@ -183,6 +185,8 @@ export async function think(
         : []),
       /* A long file is shown a stretch at a time, so that what stays in the conversation stays small. */
       ...(options.file ? [{ type: 'text' as const, text: `<file name=${JSON.stringify(options.file.name)}>\n${stretch(options.file)}\n</file>` }] : []),
+      /* Said with the message, not by changing the reply already in the conversation, which stays as it was written. */
+      ...(options.spokenOver ? [{ type: 'text' as const, text: `[The user spoke over your last reply and stopped it. The last of it they heard was: ${JSON.stringify(options.spokenOver)}]` }] : []),
       { type: 'text', text: `[${stamp()}${source}] ${input}` },
     ],
   });

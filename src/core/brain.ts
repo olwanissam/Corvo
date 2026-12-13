@@ -9,7 +9,10 @@ import { session } from './session';
  * which holds the API key and calls the language model.
  */
 export interface Brain {
-  respond(input: string, file?: File): AsyncIterable<string>;
+  /** `spokenOver`: the user spoke over the last reply, and this is the last of it they heard. */
+  respond(input: string, file?: File, spokenOver?: string): AsyncIterable<string>;
+  /** Give up on the reply being written, if there is one. */
+  cancel?(): void;
 }
 
 /** An error whose message is a sentence the character can say out loud. */
@@ -19,7 +22,7 @@ let inflight: AbortController | null = null;
 
 /** Talks to this app's server, which holds the conversation and the API key. */
 const serverBrain: Brain = {
-  async *respond(input, file) {
+  async *respond(input, file, spokenOver) {
     inflight?.abort();
     const controller = (inflight = new AbortController());
 
@@ -36,7 +39,7 @@ const serverBrain: Brain = {
         response = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: input, mode }),
+          body: JSON.stringify({ text: input, mode, ...(spokenOver && { spokenOver }) }),
           signal: controller.signal,
         });
       }
@@ -69,12 +72,20 @@ const serverBrain: Brain = {
           }
         }
       }
+    } catch (error) {
+      /* Cancelled on purpose, by a newer message or by the user speaking: the reply just ends here. */
+      if (controller.signal.aborted) return;
+      throw error;
     } finally {
       session.settle();
       /* Also runs when the reply is interrupted, which tells the server to stop writing it. */
       controller.abort();
       if (inflight === controller) inflight = null;
     }
+  },
+
+  cancel() {
+    inflight?.abort();
   },
 };
 
@@ -87,15 +98,18 @@ export function setBrain(next: Brain) {
 /**
  * Hand the user's words, and a file if they attached one, to the brain and
  * speak the answer. Resolves true when the answer was spoken to the end.
+ * `spokenOver` is passed when the user cut the last reply short by speaking:
+ * the last of it they heard, so the model does not assume they heard it all.
  */
-export async function ask(input: string, file?: File) {
+export async function ask(input: string, file?: File, spokenOver?: string) {
   const heard = file ? (input ? `${file.name}: ${input}` : file.name) : input;
   assistant.hush();
   assistant.hear(heard);
   assistant.setMood('thinking');
   if (file) assistant.work(`Reading ${file.name}…`);
   try {
-    return await assistant.say(brain.respond(input, file));
+    /* Being hushed cancels the request at once, even before the first word of the reply has arrived. */
+    return await assistant.say(brain.respond(input, file, spokenOver), () => brain.cancel?.());
   } catch (error) {
     console.error(error);
     assistant.hear(heard);

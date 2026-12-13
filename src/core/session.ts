@@ -37,6 +37,8 @@ export interface SessionState {
   unseen: number;
   /** The screen showing what the model has cost is open. */
   usage: boolean;
+  /** The voice settings are open. */
+  voice: boolean;
 }
 
 const MODE_KEY = 'companion.mode';
@@ -62,6 +64,7 @@ let state: SessionState = {
   news: false,
   unseen: unseenReleases(),
   usage: false,
+  voice: false,
 };
 const listeners = new Set<() => void>();
 
@@ -147,6 +150,10 @@ export const session = {
 
   showUsage(open: boolean) {
     set({ usage: open });
+  },
+
+  showVoice(open: boolean) {
+    set({ voice: open });
   },
 
   /** The user has the release notes in front of them. */

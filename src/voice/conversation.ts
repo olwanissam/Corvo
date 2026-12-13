@@ -1,0 +1,236 @@
+import { assistant } from '../core/assistant';
+import { ask } from '../core/brain';
+import { ears } from './ears';
+import { listen, type Heard, type Listening } from './listener';
+import { voiceSettings } from './settings';
+import { speaker } from './speaker';
+
+/**
+ * A spoken conversation: who is talking, and whose turn is next.
+ *
+ * Tap to talk (the default) is hands free. One press of the microphone
+ * starts it; after each reply it listens again, and it ends when nothing is
+ * said. While the assistant is answering, the microphone stays open, and
+ * the moment a voice is heard the assistant stops, the rest of its reply is
+ * cancelled, and what the user says is taken down as the next message.
+ *
+ * Hold to talk listens only while the button is held and sends on release.
+ * Nothing is open in between, so there the assistant is interrupted by
+ * pressing the button.
+ */
+
+export interface ConversationState {
+  /** The user's words are being taken down right now. */
+  live: boolean;
+  /** What has been heard of the message so far. */
+  interim: string;
+  /** The assistant is answering with the microphone open, so that speaking will stop it. */
+  armed: boolean;
+}
+
+/** One go at listening. */
+interface Ear {
+  handle: Listening | null;
+  /** Words this message carries on from. */
+  carried: string;
+}
+
+/**
+ * For this long after the assistant's voice starts, a voice heard is
+ * checked again before it counts. Echo cancellation needs a moment to learn
+ * what the speakers sound like, and until then may let the assistant's own
+ * first words through.
+ */
+const SETTLE_MS = 400;
+
+let state: ConversationState = { live: false, interim: '', armed: false };
+const listeners = new Set<() => void>();
+/** The listener taking the user's words down. */
+let taking: Ear | null = null;
+/** The listener kept running, quiet, while the assistant answers. */
+let standby: Ear | null = null;
+/** Bumped whenever the conversation moves on, so that a step overtaken by events knows to stand down. */
+let turn = 0;
+/** The message being answered. */
+let lastSaid = '';
+/** How far the assistant had got when it was last spoken over; sent along with the next message. */
+let spokenOver: string | null = null;
+let speakingSince = 0;
+
+function set(patch: Partial<ConversationState>) {
+  state = { ...state, ...patch };
+  listeners.forEach((listener) => listener());
+}
+
+/* Note when the assistant's voice starts, for the settling time above. */
+let wasSpeaking = false;
+assistant.subscribe(() => {
+  const speaking = assistant.getState().mood === 'speaking';
+  if (speaking && !wasSpeaking) speakingSince = Date.now();
+  wasSpeaking = speaking;
+});
+
+/** Start the recogniser for `ear`. It must already be in its place (`taking` or `standby`), as the outcome can come at once. */
+function attend(ear: Ear, quiet: boolean, hold = false) {
+  ear.handle = listen({
+    pause: hold ? 0 : voiceSettings.get().pause,
+    prefix: ear.carried,
+    quiet,
+    voiced: ears.voiced,
+    onInterim: (text) => taking === ear && set({ interim: text }),
+    onEnd: (heard) => ended(ear, heard),
+  });
+}
+
+/** Take down what the user says next. */
+function hear(carried = '', hold = false) {
+  turn++;
+  const ear: Ear = { handle: null, carried };
+  taking = ear;
+  set({ live: true, interim: carried, armed: false });
+  assistant.setMood('listening');
+  attend(ear, false, hold);
+}
+
+function disarm() {
+  standby?.handle?.cancel();
+  standby = null;
+  if (state.armed) set({ armed: false });
+}
+
+/** Keep listening, quietly, while the assistant answers. */
+function arm() {
+  const { interrupt } = voiceSettings.get();
+  /*
+   * Only when the assistant's voice is sound this page plays, which echo
+   * cancellation can take back out of the microphone, or when there is no
+   * voice at all. The browser's own synthesiser would be heard as the user.
+   */
+  if (!interrupt || !ears.available || !(speaker.isHosted() || !speaker.isEnabled())) return;
+  const ear: Ear = { handle: null, carried: '' };
+  standby = ear;
+  set({ armed: true });
+  attend(ear, true);
+  /* Usually open since the conversation began. Without it nothing can tell a voice has started, so the reply is left alone. */
+  void ears.open().then((open) => !open && standby === ear && disarm());
+}
+
+/** The user has started speaking over the assistant. */
+function bargeIn() {
+  const ear = standby;
+  if (!ear) return;
+  standby = null;
+  const { caption, said } = assistant.getState();
+  const heardSome = caption !== null || said !== null;
+  /* Spoken over before a word of the answer was heard: the user had not finished, so this carries on from what they said. */
+  ear.carried = heardSome ? '' : lastSaid;
+  spokenOver = heardSome ? (caption ?? '') : null;
+  turn++;
+  /* Stops the voice, empties its queue and, by ending the reply's stream, tells the server to stop writing it. */
+  assistant.hush();
+  taking = ear;
+  set({ live: true, interim: ear.carried, armed: false });
+  assistant.setMood('listening');
+  if (ear.handle) ear.handle.begin(ear.carried);
+  else attend(ear, false);
+}
+
+/** Stop listening in every way. The microphone is closed too, unless the conversation is carrying straight on. */
+function quit(keepMicrophone = false) {
+  turn++;
+  taking?.handle?.cancel();
+  taking = null;
+  disarm();
+  spokenOver = null;
+  if (!keepMicrophone) ears.close();
+  if (state.live || state.interim) set({ live: false, interim: '' });
+  if (assistant.getState().mood === 'listening') assistant.setMood('idle');
+}
+
+ears.onVoice(() => {
+  if (!standby) return;
+  const since = Date.now() - speakingSince;
+  if (assistant.getState().mood === 'speaking' && since < SETTLE_MS) {
+    setTimeout(() => ears.voiced() && bargeIn(), SETTLE_MS - since);
+    return;
+  }
+  bargeIn();
+});
+
+/** Send what was said and speak the answer, with the microphone open if the user may speak over it. */
+async function answer(text: string) {
+  const mine = ++turn;
+  lastSaid = text;
+  const over = spokenOver;
+  spokenOver = null;
+  const handsFree = voiceSettings.get().talk === 'tap';
+  if (handsFree) arm();
+  const answered = await ask(text, undefined, over ?? undefined);
+  /* Spoken over, or the conversation went another way. */
+  if (mine !== turn) return;
+  disarm();
+  /* A spoken turn keeps a hands-free conversation open: listen again after answering. */
+  if (answered && handsFree) hear();
+  else conversation.end();
+}
+
+function ended(ear: Ear, heard: Heard) {
+  if (standby === ear) {
+    /* The quiet listener gave up (no recogniser, or no permission). The reply carries on; it just cannot be spoken over. */
+    standby = null;
+    set({ armed: false });
+    return;
+  }
+  if (taking !== ear) return;
+  taking = null;
+  set({ live: false, interim: '' });
+  if ('text' in heard) return void answer(heard.text);
+  /* Nothing more came. A thought that was being carried on still stands as it was first said. */
+  if (ear.carried) return void answer(ear.carried);
+  conversation.end();
+  if (heard.problem === 'blocked') void assistant.say("I can't hear you. Microphone access is blocked for this page.");
+  else if (heard.problem === 'error') void assistant.say("I couldn't reach the speech recognition service.");
+}
+
+export const conversation = {
+  getState: () => state,
+
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+
+  /** Tap to talk: start a conversation, or speak over the assistant by hand. */
+  start() {
+    const wanted = voiceSettings.get().interrupt && ears.available;
+    quit(wanted);
+    assistant.hush();
+    if (wanted) void ears.open();
+    hear();
+  },
+
+  /** Stop listening now and send what was heard. */
+  stop() {
+    taking?.handle?.stop();
+  },
+
+  /** Hold to talk: the button went down. */
+  press() {
+    if (taking) return;
+    quit();
+    assistant.hush();
+    hear('', true);
+  },
+
+  /** Hold to talk: the button came up. */
+  release() {
+    taking?.handle?.stop();
+  },
+
+  /** End the conversation and close the microphone, as when the user types instead. */
+  end() {
+    quit();
+  },
+};

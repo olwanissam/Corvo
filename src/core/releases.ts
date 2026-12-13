@@ -17,6 +17,19 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'Talking that feels like talking',
+    changes: [
+      { kind: 'new', text: 'You can speak over Corvo. In a hands-free conversation the microphone stays open while he answers, and the moment your voice is heard he stops, the rest of his reply is dropped, and what you say becomes your next message. This works on a computer, with the server voice or with the voice muted, and is best with headphones.' },
+      { kind: 'new', text: 'Hold to talk: he listens only while you hold the microphone button (or Space with the button in focus) and your message goes when you let go, so a pause never sends it early.' },
+      { kind: 'new', text: 'A Voice screen in the Menu: hands free or hold to talk, how long a pause ends your message, whether speaking stops him, and a slider that holds the subtitles back to match Bluetooth headphones.' },
+      { kind: 'improved', text: 'He waits longer before deciding you have finished: nearly two seconds of quiet by default, longer still after a word such as "and" or "because". Your words show in the message box as you say them, and pressing the microphone again sends at once.' },
+      { kind: 'improved', text: 'The voice and the words stay together. The next sentence is fetched while the current one plays, so the gaps between sentences are gone, and each phrase appears when its sound starts.' },
+      { kind: 'fixed', text: 'The first words of a reply were lost on Bluetooth headphones, which go to sleep between sounds. A silent sound now keeps them awake during a conversation, and the first word waits half a second for them.' },
+      { kind: 'fixed', text: 'A sentence could be cut off by the next one starting. Sentences now play one after another from a queue, and only a new message, the mute button or your own voice stops one.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'Files on the screen, a tidier toolbar and a Usage screen',
     changes: [
       { kind: 'new', text: 'Files can be attached on the screen: the paperclip in the message box, dropping a file anywhere on the page, or pasting one. A bank statement is imported and anything else is read, as on Telegram.' },
