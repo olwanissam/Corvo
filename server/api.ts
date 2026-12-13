@@ -46,7 +46,8 @@ startReflection();
  *   GET    /api/weather     the weather where the user is
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
- *   GET    /api/events      server-sent events: one message per change
+ *   GET    /api/events      server-sent events: one message per change to an item, and a named
+ *                           event when the topics or the memory change
  */
 export function handleApi(req: IncomingMessage, res: ServerResponse): boolean {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
@@ -228,10 +229,12 @@ function events(req: IncomingMessage, res: ServerResponse) {
   res.write(': connected\n\n');
   const stop = store.onChange((change) => res.write(`data: ${JSON.stringify(change)}\n\n`));
   const stopTopics = topics.onChange(() => res.write('event: topics\ndata: {}\n\n'));
+  const stopMemory = memory.onChange(() => res.write('event: memories\ndata: {}\n\n'));
   const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
   req.on('close', () => {
     stop();
     stopTopics();
+    stopMemory();
     clearInterval(heartbeat);
   });
 }

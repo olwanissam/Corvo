@@ -15,6 +15,9 @@ const TITLES: Record<MemoryKind, string> = {
   feature: `Things worth building for ${ASSISTANT_NAME}`,
 };
 
+/** Ideas for what to build are kept in the memory too, but have a screen of their own. */
+const SHOWN = MEMORY_KINDS.filter((kind) => kind !== 'feature');
+
 /** Everything the assistant remembers about the user, to read, add to and delete. */
 export function Memory() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().memory);
@@ -80,12 +83,12 @@ export function Memory() {
 
         <div className="history-body">
           {entries === null && <p className="hint">Loading…</p>}
-          {entries?.length === 0 && (
+          {entries?.every((entry) => entry.kind === 'feature') && (
             <p className="hint">
               Nothing yet. {ASSISTANT_NAME} adds to this as you talk: your goals, routines, the people you mention, how you like to be helped.
             </p>
           )}
-          {MEMORY_KINDS.map((group) => {
+          {SHOWN.map((group) => {
             const mine = entries?.filter((entry) => entry.kind === group) ?? [];
             if (mine.length === 0) return null;
             return (
@@ -108,7 +111,7 @@ export function Memory() {
 
         <form className="memory-add" onSubmit={add}>
           <select value={kind} onChange={(event) => setKind(event.target.value as MemoryKind)} aria-label="Kind of memory">
-            {MEMORY_KINDS.filter((option) => option !== 'journal' && option !== 'feature').map((option) => (
+            {SHOWN.filter((option) => option !== 'journal').map((option) => (
               <option key={option} value={option}>
                 {TITLES[option]}
               </option>

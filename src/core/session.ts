@@ -1,5 +1,6 @@
 import { assistant } from './assistant';
 import type { Finding, Mode } from './items';
+import { RELEASES } from './releases';
 
 /**
  * How the user is talking to the assistant right now, and what it last found
@@ -28,9 +29,25 @@ export interface SessionState {
   jobs: boolean;
   /** An application the assistant has just written a résumé or note for, until the user has looked. */
   fresh: string | null;
+  /** The screen of abilities worth building next is open. */
+  ideas: boolean;
+  /** The release notes are open. */
+  news: boolean;
+  /** How many release notes have been added since the user last opened them. */
+  unseen: number;
 }
 
 const MODE_KEY = 'companion.mode';
+/** How many release notes there were when the user last looked. */
+const SEEN_KEY = 'companion.releases.seen';
+
+function unseenReleases(): number {
+  const stored = localStorage.getItem(SEEN_KEY);
+  const seen = Number(stored);
+  /* A browser that has never opened them is pointed at the latest one only. */
+  if (stored === null || !Number.isInteger(seen) || seen < 0) return 1;
+  return Math.max(0, RELEASES.length - seen);
+}
 
 let state: SessionState = {
   mode: localStorage.getItem(MODE_KEY) === 'discuss' ? 'discuss' : 'assist',
@@ -39,6 +56,9 @@ let state: SessionState = {
   memory: false,
   jobs: false,
   fresh: null,
+  ideas: false,
+  news: false,
+  unseen: unseenReleases(),
 };
 const listeners = new Set<() => void>();
 
@@ -112,6 +132,20 @@ export const session = {
   /** The assistant wrote a résumé or a note for this application. */
   wrote(id: string) {
     set({ fresh: id });
+  },
+
+  showIdeas(open: boolean) {
+    set({ ideas: open });
+  },
+
+  showNews(open: boolean) {
+    set({ news: open });
+  },
+
+  /** The user has the release notes in front of them. */
+  sawNews() {
+    localStorage.setItem(SEEN_KEY, String(RELEASES.length));
+    set({ unseen: 0 });
   },
 
   closeSearch() {

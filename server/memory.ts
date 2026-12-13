@@ -7,6 +7,8 @@ import { synced } from './synced.ts';
  * they are working towards, how they like to be helped. The assistant
  * writes these itself as it learns them, they are given to it with every
  * message, and the user can read and delete them on the Memory screen.
+ * The abilities it suggests building are kept here too, as kind `feature`,
+ * and shown on the Ideas screen.
  */
 
 interface Row {
@@ -30,6 +32,12 @@ const list = synced<Memory, Row>({
   }),
 });
 
+const listeners = new Set<() => void>();
+function save(next: Memory[]) {
+  list.set(next);
+  listeners.forEach((listener) => listener());
+}
+
 const HEADINGS: Record<MemoryKind, string> = {
   about: 'About them',
   goal: 'Goals they are working towards',
@@ -49,7 +57,7 @@ export const memory = {
   add(kind: MemoryKind, text: string): Memory {
     const now = new Date().toISOString();
     const entry: Memory = { id: randomBytes(3).toString('hex'), kind, text, savedAt: now, updatedAt: now };
-    list.set([...list.get(), entry]);
+    save([...list.get(), entry]);
     return entry;
   },
 
@@ -57,15 +65,22 @@ export const memory = {
     const current = list.get().find((entry) => entry.id === id);
     if (!current) return null;
     const next: Memory = { ...current, ...patch, updatedAt: new Date().toISOString() };
-    list.set(list.get().map((entry) => (entry.id === id ? next : entry)));
+    save(list.get().map((entry) => (entry.id === id ? next : entry)));
     return next;
   },
 
   remove(id: string): Memory | null {
     const current = list.get().find((entry) => entry.id === id);
     if (!current) return null;
-    list.set(list.get().filter((entry) => entry.id !== id));
+    save(list.get().filter((entry) => entry.id !== id));
     return current;
+  },
+
+  onChange(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
   },
 
   /** Everything remembered, as text for the language model. Each line carries its id and the day it was last changed. */

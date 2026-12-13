@@ -1,0 +1,75 @@
+/**
+ * The release notes: what changed in the assistant, newest first, in the
+ * user's words rather than the code's. Every change someone using it would
+ * notice gets an entry here in the same commit, added at the top. The page
+ * shows them on the "What's new" screen and the assistant is told the latest.
+ */
+
+export type ChangeKind = 'new' | 'improved' | 'fixed';
+
+export interface Release {
+  /** YYYY-MM-DD, the day it went in. */
+  date: string;
+  title: string;
+  changes: { kind: ChangeKind; text: string }[];
+}
+
+export const RELEASES: Release[] = [
+  {
+    date: '2026-12-13',
+    title: 'Ideas and release notes',
+    changes: [
+      { kind: 'new', text: 'An Ideas screen for the abilities the assistant thinks are worth building next. Copy one to hand to your coding assistant, add your own, and remove one when it is built or not wanted.' },
+      { kind: 'new', text: "A What's new screen with these release notes, marked when there is something you have not seen yet." },
+      { kind: 'improved', text: 'The assistant is told what was recently built, so it can say what is new and clears an idea from its list once it has been built.' },
+      { kind: 'improved', text: 'Ideas moved off the Memory screen, which now holds only what it remembers about you.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
+    title: 'Files on Telegram, and job applications',
+    changes: [
+      { kind: 'new', text: 'Any PDF, Word (.docx) or text file sent on Telegram is read and answered like a message. Bank statements are still imported.' },
+      { kind: 'new', text: 'Job applications: your résumé is kept on file, and from a job posting the assistant writes a tailored résumé (as a Word file) and a short note, and logs the application on a Jobs screen.' },
+      { kind: 'new', text: 'Saying an application was sent adds a reminder to follow up a week later.' },
+      { kind: 'fixed', text: 'A résumé sent as a PDF was rejected for not being a bank statement.' },
+      { kind: 'fixed', text: 'A long message that Telegram splits in two was answered as two separate messages.' },
+    ],
+  },
+  {
+    date: '2026-12-12',
+    title: 'Memory, a nightly review and sign-in',
+    changes: [
+      { kind: 'new', text: 'Long-term memory: goals, commitments, routines, people and preferences are saved as you talk and shown on a Memory screen, where anything can be deleted.' },
+      { kind: 'new', text: "Every night the day's conversations are reviewed and the memory tidied, with a short journal entry for the day." },
+      { kind: 'new', text: 'The assistant notes abilities it lacks that would be worth building.' },
+      { kind: 'new', text: 'A password sign-in in front of everything, and a service file to keep it running.' },
+    ],
+  },
+  {
+    date: '2026-12-12',
+    title: 'Speaking speed',
+    changes: [{ kind: 'new', text: 'A VOICE_SPEED setting for how fast the assistant talks.' }],
+  },
+  {
+    date: '2026-12-12',
+    title: 'First version',
+    changes: [
+      { kind: 'new', text: 'A full-screen character to talk to, by voice or typing, with subtitles timed to the voice.' },
+      { kind: 'new', text: 'The Today board: date and weather, calendar, medication, tasks and reminders, with a spoken morning briefing.' },
+      { kind: 'new', text: 'Telegram, including voice notes, feeding the same lists as the screen.' },
+      { kind: 'new', text: 'Finances: reads the expense tracker, records spending you mention and imports bank statements.' },
+      { kind: 'new', text: 'Discussion mode with web search and topics saved to dig into later, and a searchable History of every conversation.' },
+    ],
+  },
+];
+
+const KIND_WORDS: Record<ChangeKind, string> = { new: 'New', improved: 'Improved', fixed: 'Fixed' };
+
+/** The latest release notes as text for the language model. */
+export function describeReleases(count = 3): string {
+  const latest = RELEASES.slice(0, count).map(
+    (release) => `${release.date}, ${release.title}:\n${release.changes.map((change) => `- ${KIND_WORDS[change.kind]}: ${change.text}`).join('\n')}`,
+  );
+  return `What was most recently built or fixed in you, newest first:\n\n${latest.join('\n\n')}`;
+}

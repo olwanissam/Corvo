@@ -19,6 +19,8 @@ A personal assistant that lives on a full screen as an animated character. You t
 - **Job applications**: keeps your résumé on file. Paste a job posting, or send it as a file, and it writes a résumé tailored to that job (delivered as a Word file) and a short note to send with it, logs the application, and sets a reminder to follow up once you say you have sent it. A Jobs screen lists every application with its status, résumé and note.
 - **Long-term memory**: lasting facts about you (goals, commitments, routines, people, preferences) that it saves as you talk, reviews every night, and shows on a Memory screen where you can delete anything.
 - **History**: every conversation, grouped into sessions and searchable.
+- **Ideas**: the abilities it notices it lacks, listed on their own screen as things worth building next. You can add your own, copy one to hand to a coding assistant, and remove it when it is built.
+- **What's new**: release notes for every feature added and bug fixed, with a mark on the button when there is one you have not seen.
 
 ## Architecture
 
@@ -95,7 +97,7 @@ In development the server code is mounted inside Vite's dev server as a plugin, 
 
 Every channel calls one function, `think` in `mind.ts`. It keeps a single running conversation with Claude and runs the tool loop by hand: the model replies, the server runs whatever tools it asked for, the results go back, and this repeats for up to eight rounds while the text streams out as it is written. Everyday replies ask for low effort so they come quickly; discussion mode, a file, or a long pasted text such as a job posting asks for medium.
 
-The instructions in `persona.ts` never change. Everything that does change (tracked items, the calendar, the weather, saved topics, the long-term memory) is attached to the user's turn. That keeps the instructions cached, and it is also required: see [Choices worth knowing](#choices-worth-knowing).
+The instructions in `persona.ts` never change. Everything that does change (tracked items, the calendar, the weather, saved topics, job applications, the long-term memory) is attached to the user's turn, and the latest release notes are attached to the first turn of each conversation. That keeps the instructions cached, and it is also required: see [Choices worth knowing](#choices-worth-knowing).
 
 The tools cover tracked items, memory, past conversations, weather, the calendar, saved topics, money, the résumé and job applications, plus Anthropic's web search, which runs on their side.
 
@@ -119,7 +121,7 @@ The server signs in to Supabase as the user, so row-level security applies to ev
 There are three layers:
 
 - **The conversation** itself, held in the server process, up to 120 messages.
-- **Long-term memory**: short sentences grouped by kind (goals, projects, commitments, routines, people, preferences, a daily journal). Claude writes them with the `remember`, `update_memory` and `forget` tools. The whole list is handed to it at the start of a conversation and again whenever it has changed.
+- **Long-term memory**: short sentences grouped by kind (goals, projects, commitments, routines, people, preferences, a daily journal). Claude writes them with the `remember`, `update_memory` and `forget` tools. The whole list is handed to it at the start of a conversation and again whenever it has changed. One kind, `feature`, holds abilities worth building; those are shown on the Ideas screen instead of the Memory screen.
 - **The transcript**: everything ever said, which Claude can search with a tool. The last eight exchanges are also shown to a conversation that starts fresh, so a restart does not lose the thread.
 
 Every night after 03:00 local time, `reflect.ts` reads the conversations since its last review and asks Claude for a list of additions, updates and removals, returned as structured output and applied to the memory. There are no embeddings and no vector database: the list is small enough to hand over whole.
@@ -131,8 +133,12 @@ Every night after 03:00 local time, `reflect.ts` reads the conversations since i
 | `src/core/` | `assistant.ts` holds the character's observable state: mood, reaction, subtitle, where it is looking. Everything drives the character through it and the character only reads from it. The rest are browser mirrors of server data, the board of cards, and `brain.ts`, which talks to `/api/chat`. |
 | `src/character/` | The character, an SVG drawn in code. One animation loop eases between expressions defined as plain numbers, blinks, breathes, follows the pointer and looks at cards. |
 | `src/modules/` | Capabilities as small modules with a start and a stop: the morning briefing, due reminders, glancing at changes, and dozing off when nobody is around. New ones are added to a list in `App.tsx`. |
-| `src/ui/` | The cards, the message box, web results, the history, memory and job application screens, and the subtitles. |
+| `src/ui/` | The cards, the message box, web results, the history, memory, job application, ideas and release note screens, and the subtitles. |
 | `src/voice/` | Speech recognition, and the speaker that queues sentences, plays their audio and keeps time for the subtitles. |
+
+### Release notes
+
+`src/core/releases.ts` is the list behind the What's new screen, newest first. Every change that someone using Corvo would notice gets an entry at the top, in the same commit as the change, written in plain words and marked as new, improved or fixed. The page counts how many there were when you last looked, in the browser's local storage, and marks the button when there are more.
 
 ### Outside services
 
@@ -181,6 +187,7 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 15. **Suggesting its own features.** Corvo now notes abilities it lacks that would be worth building, and lists them on the Memory screen.
 16. **Always on, and private.** A password sign-in in front of everything and a service file to keep it running, after working out why a serverless host would not fit.
 17. **Reading files, and the job hunt.** A résumé sent to the bot was rejected for not being a bank statement, so the bot learned to read the words of any PDF or Word file. Corvo had suggested, as a feature worth building, that it tailor a résumé and a note to a pasted job posting, log the application and remind about following up. That was built from its note.
+18. **Ideas and release notes.** The ideas Corvo keeps for what to build next were moved from the Memory screen to a screen of their own, and release notes were added. The notes live in `src/core/releases.ts`, are shown on the What's new screen, and are given to Corvo at the start of a conversation, so he can say what changed and drop an idea from his list once it exists.
 
 Still on the list from the first message: email, a diet tracker and a fitness tracker.
 

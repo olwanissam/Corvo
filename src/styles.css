@@ -1337,3 +1337,127 @@ body {
   font-size: 0.9rem;
   opacity: 0.9;
 }
+
+/* Ideas worth building, and the release notes. Both borrow the history screen's frame. */
+.ideas .spacer,
+.news .spacer {
+  flex: 1;
+}
+
+.ideas .lead {
+  margin: 0.9rem 0 1rem;
+  max-width: none;
+  padding: 0;
+  line-height: 1.45;
+  opacity: 0.7;
+}
+
+.ideas ul {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.ideas li {
+  padding: 0.8rem 0.9rem 0.6rem 1rem;
+  border: 1px solid rgb(116 236 255 / 0.3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0.9rem;
+  background: rgb(116 236 255 / 0.05);
+}
+
+.ideas li p {
+  margin: 0 0 0.5rem;
+  max-width: none;
+  padding: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ideas li div {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ideas li small {
+  opacity: 0.55;
+}
+
+.ideas li button {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.ideas li button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.ideas li button.quiet {
+  border-color: transparent;
+  background: none;
+  opacity: 0.6;
+}
+
+.ideas li button.quiet:hover {
+  opacity: 1;
+  color: #ffb4a8;
+}
+
+.news section {
+  padding: 0.2rem 0 0.9rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.news section:last-child {
+  border-bottom: 0;
+}
+
+.news h3 span {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #06121f;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.news h4 {
+  margin: 0 0 0.55rem;
+  font-size: 1.05rem;
+}
+
+.news ul {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.news li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  line-height: 1.45;
+}
+
+.news li b {
+  flex: none;
+  width: 4.6rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.news li b[data-kind='improved'] {
+  color: #b9a7ff;
+}
+
+.news li b[data-kind='fixed'] {
+  color: #ffc98a;
+}

@@ -4,6 +4,7 @@ import { calendar, clockOf, eventsOn } from '../core/calendar';
 import { weather } from '../core/weather';
 import { isDone, isLater, knowledge, listOf, repeatLabel, type Kind } from '../core/knowledge';
 import { WEEKDAYS } from '../core/items';
+import { ideas } from '../core/ideas';
 import { session } from '../core/session';
 import { topics } from '../core/topics';
 import { brief } from '../modules/today';
@@ -20,7 +21,8 @@ const CARD_NAMES: Record<CardId, string> = { date: 'Date', calendar: 'Calendar',
 export function Board() {
   const { open, revealed, active, hidden } = useSyncExternalStore(board.subscribe, board.getState);
   const shows = (id: CardId) => revealed.includes(id) && !hidden.includes(id);
-  const { mode, fresh } = useSyncExternalStore(session.subscribe, session.getState);
+  const { mode, fresh, unseen } = useSyncExternalStore(session.subscribe, session.getState);
+  const waitingIdeas = useSyncExternalStore(ideas.subscribe, ideas.getAll).length;
   const waiting = useSyncExternalStore(topics.subscribe, topics.getAll).filter((topic) => !topic.doneOn).length;
   const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id });
 
@@ -51,6 +53,14 @@ export function Board() {
         <button onClick={() => session.showJobs(true)} title="Job applications, and the résumé and note written for each">
           Jobs
           {fresh && <span aria-label="Something new was written">new</span>}
+        </button>
+        <button onClick={() => session.showIdeas(true)} title="Abilities worth building next">
+          Ideas
+          {waitingIdeas > 0 && <span aria-label={`${waitingIdeas} worth building`}>{waitingIdeas}</span>}
+        </button>
+        <button onClick={() => session.showNews(true)} title="Release notes: what changed with each feature added or bug fixed">
+          What's new
+          {unseen > 0 && <span aria-label={`${unseen} you have not seen`}>{unseen}</span>}
         </button>
         {open && (
           <div className="switches" role="group" aria-label="Cards to show">

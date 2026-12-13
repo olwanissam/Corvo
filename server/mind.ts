@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describeItems, describeTopics, type Finding, type Mode, type Origin, type ReplyEvent } from '../src/core/items.ts';
+import { describeReleases } from '../src/core/releases.ts';
 import { applications } from './applications.ts';
 import { describeCalendar } from './calendar.ts';
 import type { ReadFile } from './files.ts';
@@ -123,7 +124,8 @@ export async function think(
     onText(delta);
   };
 
-  const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), conversation.length === 0 ? recap() : '']);
+  const starting = conversation.length === 0;
+  const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), starting ? recap() : '']);
   const discussing = options.mode === 'discuss';
   /* A file or a long text, such as a job posting, is something to work on rather than a quick request. */
   const careful = discussing || options.file !== undefined || input.length > LONG_INPUT;
@@ -135,6 +137,8 @@ export async function think(
     content: [
       ...(earlier ? [{ type: 'text' as const, text: earlier }] : []),
       ...(showMemory ? [{ type: 'text' as const, text: `<memory>\n${remembered}\n</memory>` }] : []),
+      /* They only change when the server is restarted with new code, so once per conversation is enough. */
+      ...(starting ? [{ type: 'text' as const, text: `<release_notes>\n${describeReleases()}\n</release_notes>` }] : []),
       {
         type: 'text',
         text: `<current_state>\n${describeItems(store.list())}\n\n${calendarNow}\n\n${weatherNow}\n\n${describeTopics(topics.list())}\n\n${applications.describe()}\n</current_state>`,
