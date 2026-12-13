@@ -1,6 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describeItems, describeTopics, type Finding, type Mode, type Origin, type ReplyEvent } from '../src/core/items.ts';
+import { applications } from './applications.ts';
 import { describeCalendar } from './calendar.ts';
+import type { ReadFile } from './files.ts';
 import { describeWeather } from './weather.ts';
 import { memory } from './memory.ts';
 import { history } from './transcript.ts';
@@ -36,6 +38,9 @@ const conversation: Message[] = [];
 let memoryShown: string | null = null;
 let running: { abort: AbortController; checkpoint: number; finished: Promise<void> } | null = null;
 
+/** A message longer than this was pasted, not typed. */
+const LONG_INPUT = 1500;
+
 /** How much of the last conversation a fresh one is shown. */
 const RECAP_EXCHANGES = 8;
 
@@ -59,7 +64,9 @@ export interface ThinkOptions {
   wait?: boolean;
   /** Defaults to 'assist'. */
   mode?: Mode;
-  /** Told about web searches as they start and as their results come back. */
+  /** A file that came with the message, already turned into words. */
+  file?: ReadFile;
+  /** Told about web searches as they start and as their results come back, and about anything written for a job application. */
   onEvent?: (event: Exclude<ReplyEvent, { type: 'text' }>) => void;
 }
 
@@ -84,7 +91,7 @@ export async function think(
   onText: (delta: string) => void,
   options: ThinkOptions = {},
 ) {
-  await Promise.all([store.ready, topics.ready, memory.ready]);
+  await Promise.all([store.ready, topics.ready, memory.ready, applications.ready]);
   while (options.wait && running) await running.finished;
   if (running) {
     running.abort.abort();
@@ -118,6 +125,8 @@ export async function think(
 
   const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), conversation.length === 0 ? recap() : '']);
   const discussing = options.mode === 'discuss';
+  /* A file or a long text, such as a job posting, is something to work on rather than a quick request. */
+  const careful = discussing || options.file !== undefined || input.length > LONG_INPUT;
   const source =
     (origin !== 'telegram' ? '' : options.voice ? ', Telegram voice note' : ', Telegram message') +
     (discussing ? ', discussion mode' : '');
@@ -126,7 +135,18 @@ export async function think(
     content: [
       ...(earlier ? [{ type: 'text' as const, text: earlier }] : []),
       ...(showMemory ? [{ type: 'text' as const, text: `<memory>\n${remembered}\n</memory>` }] : []),
-      { type: 'text', text: `<current_state>\n${describeItems(store.list())}\n\n${calendarNow}\n\n${weatherNow}\n\n${describeTopics(topics.list())}\n</current_state>` },
+      {
+        type: 'text',
+        text: `<current_state>\n${describeItems(store.list())}\n\n${calendarNow}\n\n${weatherNow}\n\n${describeTopics(topics.list())}\n\n${applications.describe()}\n</current_state>`,
+      },
+      ...(options.file
+        ? [
+            {
+              type: 'text' as const,
+              text: `<file name=${JSON.stringify(options.file.name)}>\n${options.file.text}\n</file>${options.file.clipped ? '\nThe file was longer than this; only its beginning is shown.' : ''}`,
+            },
+          ]
+        : []),
       { type: 'text', text: `[${stamp()}${source}] ${input}` },
     ],
   });
@@ -140,8 +160,8 @@ export async function think(
         {
           model: MODEL,
           max_tokens: 16000,
-          /* Everyday replies are short and spoken, so favour a quick answer; a discussion earns more thought. */
-          output_config: { effort: discussing ? 'medium' : 'low' },
+          /* Everyday replies are short and spoken, so favour a quick answer; a discussion, a file or a long pasted text earns more thought. */
+          output_config: { effort: careful ? 'medium' : 'low' },
           /* If a safety classifier declines a request, let the API retry it on another model. */
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',
@@ -199,7 +219,12 @@ export async function think(
         role: 'user',
         content: await Promise.all(
           calls.map(async (call) => {
-            const outcome = await runTool(call.name, call.input, origin, pages);
+            const outcome = await runTool(call.name, call.input, {
+              origin,
+              heard: input,
+              pages,
+              wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
+            });
             exchange.did.push({ tool: call.name, input: call.input, result: outcome.content, ...(outcome.is_error && { failed: true }) });
             return { type: 'tool_result' as const, tool_use_id: call.id, ...outcome };
           }),

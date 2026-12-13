@@ -15,7 +15,8 @@ A personal assistant that lives on a full screen as an animated character. You t
 - **Morning briefing** and spoken reminders when something comes due or a calendar event is about to start.
 - **Discussion mode** for thinking things through, with web search and a list of saved topics to dig into later.
 - **Finances**: reads an expense-tracker database, records spending you mention, and imports bank statements sent over Telegram.
-- **Telegram**: text, voice notes (transcribed locally with Whisper) and documents.
+- **Telegram**: text, voice notes (transcribed locally with Whisper) and files. A bank statement is imported; any other PDF, Word or text file is read and answered like a message.
+- **Job applications**: keeps your résumé on file. Paste a job posting, or send it as a file, and it writes a résumé tailored to that job (delivered as a Word file) and a short note to send with it, logs the application, and sets a reminder to follow up once you say you have sent it. A Jobs screen lists every application with its status, résumé and note.
 - **Long-term memory**: lasting facts about you (goals, commitments, routines, people, preferences) that it saves as you talk, reviews every night, and shows on a Memory screen where you can delete anything.
 - **History**: every conversation, grouped into sessions and searchable.
 
@@ -35,7 +36,7 @@ flowchart LR
   subgraph Server["Node server (server/)"]
     Api["Sign-in and /api routes"]
     Mind["mind.ts: conversation and tool loop"]
-    Tools["tools.ts: 18 tools"]
+    Tools["tools.ts: 23 tools"]
     Lists["Items, topics, memory, transcript"]
     Review["reflect.ts: nightly review"]
     Speech["speech.ts: voice"]
@@ -84,18 +85,19 @@ In development the server code is mounted inside Vite's dev server as a plugin, 
 | Thinking | `mind.ts`, `persona.ts`, `tools.ts`, `chat.ts` | The conversation with Claude, the fixed instructions, the tools it can call, and the endpoint that streams its reply. |
 | Memory | `memory.ts`, `reflect.ts`, `transcript.ts` | Long-term facts, the nightly review that tends them, and the permanent record of everything said. |
 | Storage | `synced.ts`, `cloud.ts`, `store.ts`, `topics.ts` | Lists kept locally and in Supabase, and the two lists built on that: tracked items and saved topics. |
-| Channels | `telegram.ts`, `transcribe.ts` | The Telegram bot and voice-note transcription. |
+| Job hunt | `applications.ts`, `docx.ts` | The résumé on file, the applications with what was written for each, and the Word file a tailored résumé is delivered as. |
+| Channels | `telegram.ts`, `transcribe.ts`, `files.ts` | The Telegram bot, voice-note transcription, and reading the words out of PDF and Word files. |
 | World | `calendar.ts`, `weather.ts`, `zone.ts` | Calendar feeds, weather, and the user's time zone. |
 | Money | `ledger.ts`, `tracker.ts` | Reading and writing the expense tracker's database, using that app's own parsing code. |
 | Voice | `speech.ts` | Turns a sentence into audio with ElevenLabs or Piper. |
 
 ### The mind
 
-Every channel calls one function, `think` in `mind.ts`. It keeps a single running conversation with Claude and runs the tool loop by hand: the model replies, the server runs whatever tools it asked for, the results go back, and this repeats for up to eight rounds while the text streams out as it is written. Everyday replies ask for low effort so they come quickly; discussion mode asks for medium.
+Every channel calls one function, `think` in `mind.ts`. It keeps a single running conversation with Claude and runs the tool loop by hand: the model replies, the server runs whatever tools it asked for, the results go back, and this repeats for up to eight rounds while the text streams out as it is written. Everyday replies ask for low effort so they come quickly; discussion mode, a file, or a long pasted text such as a job posting asks for medium.
 
 The instructions in `persona.ts` never change. Everything that does change (tracked items, the calendar, the weather, saved topics, the long-term memory) is attached to the user's turn. That keeps the instructions cached, and it is also required: see [Choices worth knowing](#choices-worth-knowing).
 
-The tools cover tracked items, memory, past conversations, weather, the calendar, saved topics and money, plus Anthropic's web search, which runs on their side.
+The tools cover tracked items, memory, past conversations, weather, the calendar, saved topics, money, the résumé and job applications, plus Anthropic's web search, which runs on their side.
 
 ### How a message travels
 
@@ -129,7 +131,7 @@ Every night after 03:00 local time, `reflect.ts` reads the conversations since i
 | `src/core/` | `assistant.ts` holds the character's observable state: mood, reaction, subtitle, where it is looking. Everything drives the character through it and the character only reads from it. The rest are browser mirrors of server data, the board of cards, and `brain.ts`, which talks to `/api/chat`. |
 | `src/character/` | The character, an SVG drawn in code. One animation loop eases between expressions defined as plain numbers, blinks, breathes, follows the pointer and looks at cards. |
 | `src/modules/` | Capabilities as small modules with a start and a stop: the morning briefing, due reminders, glancing at changes, and dozing off when nobody is around. New ones are added to a list in `App.tsx`. |
-| `src/ui/` | The cards, the message box, web results, the history and memory screens, and the subtitles. |
+| `src/ui/` | The cards, the message box, web results, the history, memory and job application screens, and the subtitles. |
 | `src/voice/` | Speech recognition, and the speaker that queues sentences, plays their audio and keeps time for the subtitles. |
 
 ### Outside services
@@ -153,6 +155,8 @@ Every night after 03:00 local time, `reflect.ts` reads the conversations since i
 - **Only three tools use strict schemas.** A request may only contain so many nullable parameters across its strict tools, and the full set went over that limit. The three item tools are strict; the rest are plain schemas whose input the server checks itself.
 - **The voice is the clock.** Subtitles are timed by the speaker, not by the text arriving, so they stay with the audio whichever voice is in use. A muted voice still paces them at reading speed.
 - **The server follows the user's time zone.** It may run on a machine set to UTC, so the page reports the browser's zone and the server adopts it. "Today" then means the same on both sides.
+- **Long texts are passed by reference.** Saving a résumé or logging a posting would otherwise mean the model typing out again what the user just sent. The tools instead accept "the file just sent" or "this message" and the server copies the words itself, which is faster and cannot alter them.
+- **A tailored résumé is plain text until it is delivered.** Claude writes it in a handful of line conventions (`#`, `##`, `###`, `-`), and `docx.ts` turns that into a one-column Word file. The user's original layout is not kept: only the words of a résumé are read.
 - **The expense tracker's code is loaded, not copied.** `tracker.ts` imports that app's statement parsers and balance logic from its folder, so both apps always agree.
 - **Secrets stay on the server.** Keys and calendar addresses are read from `.env` by the server only and never reach the page.
 
@@ -176,6 +180,7 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 14. **Memory.** Asked how it could remember things, Corvo itself described a first version: a small set of core facts given to every conversation, tools to save notes and read them back, and a nightly reflection, with no vector database. That is what was built. The first test failed whenever a memory was saved mid-conversation, which is how the rule about never changing the instructions was learned.
 15. **Suggesting its own features.** Corvo now notes abilities it lacks that would be worth building, and lists them on the Memory screen.
 16. **Always on, and private.** A password sign-in in front of everything and a service file to keep it running, after working out why a serverless host would not fit.
+17. **Reading files, and the job hunt.** A résumé sent to the bot was rejected for not being a bank statement, so the bot learned to read the words of any PDF or Word file. Corvo had suggested, as a feature worth building, that it tailor a résumé and a note to a pasted job posting, log the application and remind about following up. That was built from its note.
 
 Still on the list from the first message: email, a diet tracker and a fitness tracker.
 

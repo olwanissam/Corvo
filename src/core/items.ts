@@ -113,14 +113,81 @@ export function describeTopics(topics: Topic[]) {
   return `Saved to dig into later, not yet read by the user:\n${lines.join('\n')}`;
 }
 
+export const APPLICATION_STATUSES = ['drafted', 'applied', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+/** A job the user is applying for, with what was prepared for it. */
+export interface Application {
+  id: string;
+  company: string;
+  role: string;
+  /** Where the posting is, when known. */
+  url?: string;
+  /** The posting's own words, kept because postings get taken down. */
+  posting: string;
+  /** The résumé as tailored for this job, in the plain-text form described in server/docx.ts. Empty when none was written. */
+  resume: string;
+  /** The short note to send with it. */
+  note: string;
+  status: ApplicationStatus;
+  /** ISO timestamps. */
+  savedAt: string;
+  updatedAt: string;
+  /** The day (YYYY-MM-DD) it was sent. */
+  appliedOn?: string;
+  /** The day to chase it up. */
+  followUpOn?: string;
+  /** The reminder on the board that stands for that follow-up. */
+  reminderId?: string;
+}
+
+/** The résumé the user keeps on file, which each application's version starts from. */
+export interface Resume {
+  /** The file it came from, when it came from one. */
+  name?: string;
+  text: string;
+  updatedAt: string;
+}
+
+/** An application that still needs something from the user. */
+export const isOpen = (application: Application) => application.status !== 'rejected' && application.status !== 'withdrawn';
+
+/** The applications as plain text, with their ids, for the language model. */
+export function describeApplications(applications: Application[], resume: Resume | null) {
+  const onFile = resume
+    ? `The user's résumé is on file (${resume.text.split(/\s+/).length} words, last changed ${resume.updatedAt.slice(0, 10)}).`
+    : "The user's résumé is not on file yet.";
+  const open = applications.filter(isOpen);
+  const closed = applications.length - open.length;
+  if (applications.length === 0) return `Job applications: none logged. ${onFile}`;
+  const today = dayKey();
+  const lines = open.map((application) => {
+    const stage =
+      application.status === 'drafted'
+        ? `prepared ${application.savedAt.slice(0, 10)}, not sent yet`
+        : `${application.status}${application.appliedOn ? `, sent ${application.appliedOn}` : ''}`;
+    const chase = !application.followUpOn
+      ? ''
+      : application.followUpOn < today
+        ? `, follow-up was due ${application.followUpOn}`
+        : application.followUpOn === today
+          ? ', follow-up is due today'
+          : `, follow up on ${application.followUpOn}`;
+    return `- [${application.id}] ${application.role} at ${application.company}: ${stage}${chase}`;
+  });
+  return `Job applications still open:\n${lines.join('\n') || '- none'}${closed ? `\n(${closed} more closed: rejected or withdrawn.)` : ''}\n${onFile}`;
+}
+
 /**
  * What the server sends while answering, one JSON object per line: pieces of
- * the spoken reply, and news of web searches as they start and come back.
+ * the spoken reply, news of web searches as they start and come back, and
+ * word of a résumé or note written for a job application.
  */
 export type ReplyEvent =
   | { type: 'text'; delta: string }
   | { type: 'searching' }
-  | { type: 'found'; query: string; results: Finding[] };
+  | { type: 'found'; query: string; results: Finding[] }
+  | { type: 'application'; id: string; company: string; role: string; resume: boolean; note: boolean };
 
 /** Sent to the browser whenever the stored items change. */
 export interface Change {

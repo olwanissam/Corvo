@@ -70,6 +70,16 @@ function deed({ tool, input }: PastExchange['did'][number]): string {
       return 'Categorised transactions';
     case 'create_money_account':
       return `Created account: ${field(input, 'name')}`;
+    case 'save_resume':
+      return 'Kept your résumé on file';
+    case 'get_resume':
+      return 'Read your résumé';
+    case 'save_application':
+      return `Logged an application: ${field(input, 'role')} at ${field(input, 'company')}`;
+    case 'update_application':
+      return field(input, 'status') ? `Marked an application as ${field(input, 'status')}` : 'Changed an application';
+    case 'get_applications':
+      return 'Looked at your applications';
     default:
       return tool.replace(/_/g, ' ');
   }

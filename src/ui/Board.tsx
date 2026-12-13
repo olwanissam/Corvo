@@ -20,7 +20,7 @@ const CARD_NAMES: Record<CardId, string> = { date: 'Date', calendar: 'Calendar',
 export function Board() {
   const { open, revealed, active, hidden } = useSyncExternalStore(board.subscribe, board.getState);
   const shows = (id: CardId) => revealed.includes(id) && !hidden.includes(id);
-  const { mode } = useSyncExternalStore(session.subscribe, session.getState);
+  const { mode, fresh } = useSyncExternalStore(session.subscribe, session.getState);
   const waiting = useSyncExternalStore(topics.subscribe, topics.getAll).filter((topic) => !topic.doneOn).length;
   const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id });
 
@@ -48,6 +48,10 @@ export function Board() {
         </button>
         <button onClick={() => session.showHistory(true)}>History</button>
         <button onClick={() => session.showMemory(true)}>Memory</button>
+        <button onClick={() => session.showJobs(true)} title="Job applications, and the résumé and note written for each">
+          Jobs
+          {fresh && <span aria-label="Something new was written">new</span>}
+        </button>
         {open && (
           <div className="switches" role="group" aria-label="Cards to show">
             {ALL_CARDS.map((id) => (

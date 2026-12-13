@@ -81,6 +81,8 @@ export interface RateRow {
 }
 
 export interface Tracker {
+  /** The parser that recognises a file as a statement, or null when none does. */
+  detectParser(fileName: string, bytes: ArrayBuffer): Promise<object | null>;
   parseStatement(fileName: string, bytes: ArrayBuffer): Promise<ParsedStatement>;
   sha256Hex(input: ArrayBuffer): Promise<string>;
   compileRules(rules: Rule[]): { compiled: unknown[] };
@@ -130,6 +132,7 @@ async function load(): Promise<Tracker> {
     from('src/lib/transfers.ts'),
   ]);
   return {
+    detectParser: parsers.detectParser,
     parseStatement: parsers.parseStatement,
     sha256Hex: hash.sha256Hex,
     compileRules: rules.compileRules,

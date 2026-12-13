@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { KINDS, isClock, type Kind } from '../src/core/items.ts';
+import { APPLICATION_STATUSES, KINDS, isClock, isDay, type ApplicationStatus, type Kind } from '../src/core/items.ts';
+import { applications, resume, type ApplicationPatch } from './applications.ts';
+import { resumeAsWord, resumeFileName } from './docx.ts';
 import { calendarConnected, upcoming } from './calendar.ts';
 import { weatherFor } from './weather.ts';
 import { handleSpeak, hostedVoice, voiceSpeed } from './speech.ts';
@@ -33,6 +35,11 @@ startReflection();
  *   POST   /api/memories    { kind, text } add one
  *   DELETE /api/memories/:id forget one
  *   POST   /api/reflect     review recent conversations and tidy the memory now
+ *   GET    /api/applications            job applications, and the résumé on file
+ *   PATCH  /api/applications/:id        { status, followUpOn, note }
+ *   DELETE /api/applications/:id        remove one
+ *   GET    /api/applications/:id/resume the résumé written for one, as a Word file
+ *   PUT    /api/resume      { text } replace the résumé on file
  *   GET    /api/calendar    today's and tomorrow's calendar events
  *   GET    /api/voice       whether a hosted voice is configured
  *   POST   /api/speak       { text } as MP3 audio in the hosted voice
@@ -101,6 +108,47 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   }
 
   if (pathname === '/api/reflect' && req.method === 'POST') return send(res, 200, await reflect());
+
+  if (pathname === '/api/applications' && req.method === 'GET') {
+    await applications.ready;
+    return send(res, 200, { resume: resume.get(), applications: applications.list() });
+  }
+  if (pathname === '/api/resume' && req.method === 'PUT') {
+    await applications.ready;
+    const body = (await readJson(req)) as { text?: unknown };
+    const text = typeof body.text === 'string' ? body.text.trim().slice(0, 40_000) : '';
+    if (text.length < 200) return fail(res, 400, 'That is too short to be a résumé.');
+    return send(res, 200, resume.set(text));
+  }
+  const application = /^\/api\/applications\/([\w-]+)(\/resume)?$/.exec(pathname);
+  if (application) {
+    await applications.ready;
+    const [, applicationId, file] = application;
+    if (file && req.method === 'GET') {
+      const found = applications.get(applicationId);
+      if (!found?.resume) return fail(res, 404, 'No résumé was written for that one.');
+      const name = resumeFileName(found.company, found.role);
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'Content-Disposition': `attachment; filename="${name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+        'Cache-Control': 'no-store',
+      });
+      return void res.end(await resumeAsWord(found.resume));
+    }
+    if (!file && req.method === 'PATCH') {
+      const body = (await readJson(req)) as Record<string, unknown>;
+      const patch: ApplicationPatch = {};
+      if ((APPLICATION_STATUSES as readonly unknown[]).includes(body.status)) patch.status = body.status as ApplicationStatus;
+      if (isDay(body.followUpOn)) patch.followUpOn = body.followUpOn;
+      else if (body.followUpOn === null) patch.followUpOn = undefined;
+      if (typeof body.note === 'string') patch.note = body.note.trim().slice(0, 40_000);
+      const changed = applications.update(applicationId, patch, 'screen');
+      return changed ? send(res, 200, changed) : fail(res, 404, 'No such application.');
+    }
+    if (!file && req.method === 'DELETE') {
+      return applications.remove(applicationId, 'screen') ? send(res, 200, {}) : fail(res, 404, 'No such application.');
+    }
+  }
 
   if (pathname === '/api/voice' && req.method === 'GET') return send(res, 200, { hosted: hostedVoice(), speed: voiceSpeed() });
   if (pathname === '/api/speak' && req.method === 'POST') return handleSpeak(req, res, await readJson(req));

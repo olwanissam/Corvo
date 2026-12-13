@@ -1,5 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { KINDS, dayKey, isClock, isDay, type Finding, type Kind, type Origin } from '../src/core/items.ts';
+import { APPLICATION_STATUSES, KINDS, dayKey, isClock, isDay, type Application, type ApplicationStatus, type Finding, type Kind, type Origin } from '../src/core/items.ts';
+import { applications, resume, type ApplicationPatch } from './applications.ts';
+import { lastFile } from './files.ts';
 import { eventsBetween, calendarConnected } from './calendar.ts';
 import { moveHome, weatherFor, WeatherError } from './weather.ts';
 import { memory } from './memory.ts';
@@ -288,7 +290,92 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'save_resume',
+    description:
+      "Keep the user's résumé on file, replacing the one kept before. It is what every job application starts from. Call it when the user sends or pastes their résumé, or asks for a lasting change to it. Leave `text` out to keep the file they last sent exactly as it arrived, which is right whenever the résumé came as a file; give `text` only when it was typed or pasted, or when you are saving an edited version.",
+    input_schema: {
+      type: 'object',
+      properties: { text: { type: 'string', description: 'The whole résumé. Leave out to keep the last file sent.' } },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_resume',
+    description: "Read the résumé the user keeps on file, in full. Call it before tailoring a résumé for a job, and whenever a question is about what their résumé says.",
+    input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
+  },
+  {
+    name: 'save_application',
+    description:
+      "Log a job the user is applying for, together with the résumé you tailored for it and the short note to send with it. Call it once you have read their résumé and the posting and written both. It also works for simply logging an application the user made on their own: then leave `resume` and `note` out. The résumé goes to the user as a Word file and the note as text, so write them out here and don't repeat them in your reply.\n\nWrite `resume` as plain lines in this form, which becomes the layout of the file: the first line '# Full Name'; contact details on the line under it, separated by ' | '; '## Section' for each section; '### Job title, Employer | Dates' for each position or degree, where what follows the last ' | ' is set against the right margin; '- ' before each bullet; any other line is a paragraph. **bold** works inside a line. Nothing else: no tables, links or symbols.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        company: { type: 'string' },
+        role: { type: 'string', description: 'The job title as the posting gives it.' },
+        url: { type: 'string', description: 'The address of the posting, when the user gave one.' },
+        posting_from: {
+          type: 'string',
+          enum: ['this_message', 'last_file', 'text'],
+          description:
+            "Where the posting's words are, so you need not retype them: 'this_message' when the user pasted the posting in the message you are answering now, 'last_file' when it is the file they last sent, 'text' when you give it yourself in `posting`. Leave out when there is no posting.",
+        },
+        posting: { type: 'string', description: "The posting's words, only with posting_from 'text'." },
+        resume: { type: 'string', description: 'The tailored résumé, complete, in the form described above.' },
+        note: { type: 'string', description: 'The short note to send with the application, ready to paste, written as the user in the first person.' },
+        status: {
+          type: 'string',
+          enum: [...APPLICATION_STATUSES],
+          description: "'drafted' while the user has not sent it yet, which is the usual case and the default; 'applied' when they say they already have.",
+        },
+        applied_on: { type: 'string', description: 'YYYY-MM-DD it was sent, when that was not today.' },
+      },
+      required: ['company', 'role'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'update_application',
+    description:
+      "Change a logged job application, identified by the id shown in square brackets in the current state. Use it when the user says they sent it (status 'applied', which sets a reminder to follow up a week later unless you give another day), when they hear back (status 'interview', 'offer' or 'rejected') or give up on it ('withdrawn'), when they have followed up (set follow_up_on to the next day worth chasing, or to an empty string for none), and when they ask for a change to the résumé or the note you wrote, in which case give the complete new text. Leave out whatever stays as it is. Pass remove: true to delete the application altogether.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        status: { type: 'string', enum: [...APPLICATION_STATUSES] },
+        applied_on: { type: 'string', description: 'YYYY-MM-DD it was sent, when that was not today.' },
+        follow_up_on: { type: 'string', description: 'YYYY-MM-DD to follow up on, or an empty string for no follow-up.' },
+        resume: { type: 'string', description: 'The complete rewritten résumé, in the same form as in save_application.' },
+        note: { type: 'string', description: 'The complete rewritten note.' },
+        company: { type: 'string' },
+        role: { type: 'string' },
+        url: { type: 'string' },
+        remove: { type: 'boolean' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_applications',
+    description:
+      "Read the user's job applications. With an id, one application in full: the posting, the résumé written for it and the note, which you need before revising either, drafting a follow-up message or helping them prepare for an interview. Without an id, a line for every application ever logged, including the rejected and withdrawn ones the current state leaves out.",
+    input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: [], additionalProperties: false },
+  },
 ];
+
+/** What a tool may need to know about the message being answered. */
+export interface Turn {
+  origin: Origin;
+  /** What the user said in this message, as they wrote it. */
+  heard: string;
+  /** Every page found on the web so far in this turn. */
+  pages: Finding[];
+  /** Called when a résumé or note was written for an application, so the channel can hand it over. */
+  wrote?: (application: Application, parts: { resume: boolean; note: boolean }) => void;
+}
 
 type Outcome = { content: string; is_error?: boolean };
 
@@ -297,13 +384,27 @@ const unknownId = (id: unknown) =>
   problem(`No item has the id ${JSON.stringify(id)}. The ids in use are: ${store.list().map((item) => item.id).join(', ') || 'none'}.`);
 
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
+
+/** Tells the model how what it wrote reaches the user, so it can say so. */
+function delivery(application: Application, written: { resume?: string; note?: string }, origin: Origin) {
+  if (!written.resume && !written.note) return '';
+  const parts = [written.resume && 'the résumé as a Word file', written.note && 'the note as a message of its own'].filter(Boolean).join(' and ');
+  return origin === 'telegram'
+    ? ` Right after your reply the user is sent ${parts}.`
+    : ` The user can get ${written.resume ? 'the résumé as a Word file' : ''}${written.resume && written.note ? ' and ' : ''}${written.note ? 'the note to copy' : ''} under Jobs on the screen, in the entry for ${application.company}.`;
+}
+
+const chase = (application: Application) =>
+  application.followUpOn && (application.status === 'applied' || application.status === 'interview')
+    ? ` A reminder to follow up is set for ${application.followUpOn}.`
+    : '';
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** Run one tool call. The input comes from the model, so every field is checked before use. */
-export async function runTool(name: string, input: unknown, origin: Origin, pages: Finding[] = []): Promise<Outcome> {
+export async function runTool(name: string, input: unknown, turn: Turn): Promise<Outcome> {
   const args = (input ?? {}) as Record<string, unknown>;
   try {
-    return await run(name, args, origin, pages);
+    return await run(name, args, turn);
   } catch (error) {
     /* A LedgerError is written for the model to act on; anything else is a fault to report plainly. */
     if (!(error instanceof LedgerError)) console.error(`[tools] ${name}`, error);
@@ -311,7 +412,11 @@ export async function runTool(name: string, input: unknown, origin: Origin, page
   }
 }
 
-async function run(name: string, args: Record<string, unknown>, origin: Origin, pages: Finding[]): Promise<Outcome> {
+/** The most text kept for one posting, résumé or note. */
+const MAX_TEXT = 40_000;
+
+async function run(name: string, args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
+  const { origin, pages } = turn;
 
   if (name === 'add_item') {
     const text = typeof args.text === 'string' ? args.text.trim() : '';
@@ -433,6 +538,95 @@ async function run(name: string, args: Record<string, unknown>, origin: Origin, 
     const topic = args.remove === true ? topics.remove(id) : topics.setDone(id, true);
     if (!topic) return problem(`No saved topic has the id ${JSON.stringify(args.id)}. The ids in use are: ${topics.list().map((t) => t.id).join(', ') || 'none'}.`);
     return { content: `${args.remove === true ? 'Removed' : 'Marked as read'}: ${JSON.stringify(topic.title)}.` };
+  }
+
+  if (name === 'save_resume') {
+    const given = text(args.text);
+    const file = given ? null : lastFile.get();
+    if (!given && !file) return problem('There is no file to keep: none has arrived since I was last restarted. Ask the user to send the résumé again, or give its text.');
+    const words = (given ?? file!.text).slice(0, MAX_TEXT);
+    if (words.length < 200) return problem('That is too short to be a résumé. Nothing was saved.');
+    const kept = resume.set(words, file?.name);
+    return { content: `Kept on file: ${kept.text.split(/\s+/).length} words${file ? `, from ${file.name}` : ''}.` };
+  }
+
+  if (name === 'get_resume') {
+    const kept = resume.get();
+    if (!kept) return problem('No résumé is on file. Ask the user to send it as a PDF or Word file on Telegram, or to paste it, then save it with save_resume.');
+    return { content: `Last changed ${kept.updatedAt.slice(0, 10)}.\n\n${kept.text}` };
+  }
+
+  if (name === 'save_application') {
+    const company = text(args.company);
+    const role = text(args.role);
+    if (!company || !role) return problem('An application needs a company and a role.');
+    if (args.status != null && !(APPLICATION_STATUSES as readonly unknown[]).includes(args.status)) return problem(`status must be one of: ${APPLICATION_STATUSES.join(', ')}.`);
+    if (args.applied_on != null && !isDay(args.applied_on)) return problem('applied_on must be YYYY-MM-DD.');
+    let posting = '';
+    if (args.posting_from === 'this_message') posting = turn.heard;
+    else if (args.posting_from === 'last_file') {
+      const file = lastFile.get();
+      if (!file) return problem("There is no file to take the posting from. Give its words in `posting` with posting_from 'text'.");
+      posting = file.text;
+    } else posting = text(args.posting) ?? '';
+    const written = { resume: (text(args.resume) ?? '').slice(0, MAX_TEXT), note: (text(args.note) ?? '').slice(0, MAX_TEXT) };
+    const saved = applications.add(
+      {
+        company,
+        role,
+        url: /^https?:\/\//.test(String(args.url)) ? String(args.url) : undefined,
+        posting: posting.slice(0, MAX_TEXT),
+        ...written,
+        status: (args.status as ApplicationStatus | undefined) ?? 'drafted',
+        ...(isDay(args.applied_on) && { appliedOn: args.applied_on }),
+      },
+      origin,
+    );
+    if (written.resume || written.note) turn.wrote?.(saved, { resume: Boolean(written.resume), note: Boolean(written.note) });
+    return { content: `Logged as [${saved.id}], ${saved.status}.${delivery(saved, written, origin)}${chase(saved)}` };
+  }
+
+  if (name === 'update_application') {
+    const id = String(args.id);
+    const known = () => `The ids in use are: ${applications.list().map((application) => application.id).join(', ') || 'none'}.`;
+    if (args.remove === true) {
+      const gone = applications.remove(id, origin);
+      return gone ? { content: `Deleted the application for ${gone.role} at ${gone.company}.` } : problem(`No application has the id ${JSON.stringify(args.id)}. ${known()}`);
+    }
+    if (args.status != null && !(APPLICATION_STATUSES as readonly unknown[]).includes(args.status)) return problem(`status must be one of: ${APPLICATION_STATUSES.join(', ')}.`);
+    if (args.applied_on != null && !isDay(args.applied_on)) return problem('applied_on must be YYYY-MM-DD.');
+    if (args.follow_up_on != null && args.follow_up_on !== '' && !isDay(args.follow_up_on)) return problem('follow_up_on must be YYYY-MM-DD, or an empty string.');
+    const patch: ApplicationPatch = {};
+    if (args.status != null) patch.status = args.status as ApplicationStatus;
+    if (isDay(args.applied_on)) patch.appliedOn = args.applied_on;
+    if (args.follow_up_on === '') patch.followUpOn = undefined;
+    else if (isDay(args.follow_up_on)) patch.followUpOn = args.follow_up_on;
+    const written = { resume: text(args.resume)?.slice(0, MAX_TEXT), note: text(args.note)?.slice(0, MAX_TEXT) };
+    if (written.resume) patch.resume = written.resume;
+    if (written.note) patch.note = written.note;
+    if (text(args.company)) patch.company = text(args.company);
+    if (text(args.role)) patch.role = text(args.role);
+    if (/^https?:\/\//.test(String(args.url))) patch.url = String(args.url);
+    const saved = applications.update(id, patch, origin);
+    if (!saved) return problem(`No application has the id ${JSON.stringify(args.id)}. ${known()}`);
+    if (written.resume || written.note) turn.wrote?.(saved, { resume: Boolean(written.resume), note: Boolean(written.note) });
+    return { content: `Updated [${saved.id}]: ${saved.role} at ${saved.company}, ${saved.status}.${delivery(saved, written, origin)}${chase(saved)}` };
+  }
+
+  if (name === 'get_applications') {
+    if (args.id != null) {
+      const found = applications.get(String(args.id));
+      if (!found) return problem(`No application has the id ${JSON.stringify(args.id)}. The ids in use are: ${applications.list().map((application) => application.id).join(', ') || 'none'}.`);
+      const { reminderId: _reminder, ...rest } = found;
+      return { content: JSON.stringify(rest) };
+    }
+    const all = applications.list();
+    if (all.length === 0) return { content: 'No applications have been logged.' };
+    return {
+      content: all
+        .map((a) => `[${a.id}] ${a.role} at ${a.company}: ${a.status}${a.appliedOn ? `, sent ${a.appliedOn}` : `, prepared ${a.savedAt.slice(0, 10)}`}${a.followUpOn ? `, follow-up ${a.followUpOn}` : ''}`)
+        .join('\n'),
+    };
   }
 
   if (name === 'get_finances') {

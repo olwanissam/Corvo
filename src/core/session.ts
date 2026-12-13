@@ -24,6 +24,10 @@ export interface SessionState {
   history: boolean;
   /** The screen listing what the assistant remembers is open. */
   memory: boolean;
+  /** The job applications screen is open. */
+  jobs: boolean;
+  /** An application the assistant has just written a résumé or note for, until the user has looked. */
+  fresh: string | null;
 }
 
 const MODE_KEY = 'companion.mode';
@@ -33,6 +37,8 @@ let state: SessionState = {
   search: null,
   history: false,
   memory: false,
+  jobs: false,
+  fresh: null,
 };
 const listeners = new Set<() => void>();
 
@@ -96,6 +102,16 @@ export const session = {
 
   showMemory(open: boolean) {
     set({ memory: open });
+  },
+
+  /** Closing the screen counts as having seen what was new on it. */
+  showJobs(open: boolean) {
+    set(open ? { jobs: true } : { jobs: false, fresh: null });
+  },
+
+  /** The assistant wrote a résumé or a note for this application. */
+  wrote(id: string) {
+    set({ fresh: id });
   },
 
   closeSearch() {

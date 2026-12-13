@@ -6,6 +6,7 @@ import { attention } from './modules/attention';
 import { presence } from './modules/presence';
 import { reminders } from './modules/reminders';
 import { today } from './modules/today';
+import { Applications } from './ui/Applications';
 import { Board } from './ui/Board';
 import { Composer } from './ui/Composer';
 import { Findings } from './ui/Findings';
@@ -31,6 +32,7 @@ export function App() {
       <Composer />
       <History />
       <Memory />
+      <Applications />
     </main>
   );
 }

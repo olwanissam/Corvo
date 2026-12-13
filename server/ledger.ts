@@ -436,6 +436,18 @@ export interface Imported {
 }
 
 /**
+ * Whether a file is a bank statement the expense tracker can read, judged by
+ * that app's own parsers. False when its code cannot be loaded at all.
+ */
+export async function isStatement(fileName: string, bytes: ArrayBuffer): Promise<boolean> {
+  try {
+    return (await (await tracker()).detectParser(fileName, bytes.slice(0))) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Import a bank statement file the way the expense tracker's Import page
  * does: refuse a file already imported, skip rows already present, apply
  * the category rules and then the AI to what they leave, and store the exchange rates the statement implies.

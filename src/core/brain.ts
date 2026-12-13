@@ -48,6 +48,7 @@ const serverBrain: Brain = {
           if (!line) continue;
           const event = JSON.parse(line) as ReplyEvent;
           if (event.type === 'text') yield event.delta;
+          else if (event.type === 'application') session.wrote(event.id);
           else {
             /* The results panel takes the place of the day's cards. */
             board.close();
