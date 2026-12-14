@@ -58,6 +58,9 @@ export const talkId = (at: string) => `talk-${at.replace(/\D/g, '').slice(0, 14)
 /** A pause this long between two exchanges starts a new conversation. */
 const SESSION_GAP_MS = 30 * 60_000;
 
+/** A habit on the Habits screen, and its ring in the toolbar. */
+export const habitPartId = (id: string) => `habit-${id}`;
+
 export interface Talk<E extends Pick<PastExchange, 'at'> = PastExchange> {
   /** When its first exchange arrived. */
   id: string;

@@ -15,9 +15,11 @@ import { topics } from './topics.ts';
 import { activity, clip } from './activity.ts';
 import { wakePhrase } from './wake.ts';
 import { HealthError, health } from './health.ts';
-import { MUSCLES } from '../src/core/items.ts';
+import { HabitError, habits } from './habits.ts';
+import { HABIT_ICONS, HABIT_SOURCES, MUSCLES } from '../src/core/items.ts';
+import { habitWords } from '../src/core/strength.ts';
 import { entryWords, gymWeek, vitality } from '../src/core/vitality.ts';
-import { PARTS, intoTalks, releaseId, talkId, usageDayId } from '../src/core/sections.ts';
+import { PARTS, habitPartId, intoTalks, releaseId, talkId, usageDayId } from '../src/core/sections.ts';
 import { RELEASES } from '../src/core/releases.ts';
 import { usageSummary } from './usage.ts';
 
@@ -484,6 +486,45 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
     input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
   },
   {
+    name: 'log_habit',
+    description:
+      "Mark one of the user's habits as done on a day when they say they did it (\"I practised guitar\", \"did my Duolingo yesterday\"), including in passing, or as not done to put a mistake right. The habits and their ids are in the current state. A habit counted from the health log is not marked here: log the workout or the cardio with log_health and it counts by itself.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        date: { type: 'string', description: 'YYYY-MM-DD when it was not today; otherwise leave it out.' },
+        done: { type: 'boolean', description: 'false takes the day back. Leave out to mark it done.' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'set_habit',
+    description:
+      "Start tracking a habit, change one, or stop tracking one, when the user asks (\"track reading three times a week\", \"make guitar five days a week\", \"stop tracking Duolingo\"). Without id it adds one: give its name in a word or two, days_a_week and the icon that fits best. With id it changes only what you give. counts says where its days come from and is set once: own, the usual, for a habit marked day by day; workouts or cardio for one read from the health log, whose target is the one on the Health screen. item_id ties it to a reminder or task of theirs, so that ticking that off counts as doing the habit; null unties it. remove: true stops tracking it and drops its days.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        name: { type: 'string' },
+        days_a_week: { type: 'integer' },
+        icon: { type: 'string', enum: [...HABIT_ICONS] },
+        counts: { type: 'string', enum: [...HABIT_SOURCES] },
+        item_id: { type: ['string', 'null'] },
+        remove: { type: 'boolean' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_habits',
+    description:
+      'Every habit on the Habits screen as text: its strength out of 100 and its level (new, forming, steady, strong), whether it is rising or slipping, this week against its target, and the four weeks before. Call it when the user asks how their habits are going, or which are solid and which are slipping, and the lines in the current state do not answer it.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
     name: 'show_screen',
     description:
       "Change what is on the user's screen: open one of the app's screens, and optionally bring one thing on it into view and highlight it. Use it when the user asks to see or open something (\"open my jobs\", \"show me that idea\", \"go to the activity log\", \"close that\"), and right after you have added or found something at their request that is easier to look at than to listen to, to show it where it now lives. Do not use it otherwise: a screen that changes unasked is an interruption. It works only while the user is talking to you on the screen, not on Telegram. Say what you have to say first and call this in the same turn: when it succeeds, your reply ends there.",
@@ -494,12 +535,12 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, ideas, health (vitality, training, cardio, weight and medications), usage (what the model has cost), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, ideas, health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), usage (what the model has cost), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
           description:
-            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic (discuss), a memory (memory), an idea (ideas), a job application (jobs) or an entry of the log (activity). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). ' +
+            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic (discuss), a memory (memory), an idea (ideas), a job application (jobs), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). ' +
             `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
             'A release note (news) and a past conversation (history) have ids too; a tour lists them, and so does the error for an id that is not there. Leave out to just open the screen.',
         },
@@ -509,7 +550,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
             { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 },
           ],
           description:
-            'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list or a screen ("go through my ideas", "walk me through the activity log", "take me through my health", "what is new, one by one", "scroll through it and point things out"): "all", or the ids in the order to visit them. Works on ideas, memory, jobs, activity, discuss, today, health, usage, news and history; on today, health and usage the things are the named parts of the screen. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
+            'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list or a screen ("go through my ideas", "walk me through the activity log", "take me through my health", "what is new, one by one", "scroll through it and point things out"): "all", or the ids in the order to visit them. Works on ideas, memory, jobs, activity, discuss, today, health, habits, usage, news and history; on today, health and usage the things are the named parts of the screen. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
         },
         pace: { type: 'string', enum: [...TOUR_PACES], description: 'For a tour, only when the user asks for a pace ("slowly", "quickly"). Otherwise leave it out and the pace they last chose is kept.' },
         asked: { type: 'boolean', description: 'True when the user asked in this message to see it. False when showing it is your own idea: then, if they are busy on another screen, they are offered it instead of being taken there.' },
@@ -627,17 +668,21 @@ const SCREEN_NAMES: Record<Screen, string> = {
   jobs: 'The Jobs screen is open',
   ideas: 'The Ideas screen is open',
   health: 'The Health screen is open',
+  habits: 'The Habits screen is open',
   usage: 'The Usage screen is open',
   voice: 'The Voice settings are open',
   news: 'The release notes are open',
 };
+
+/** A habit can be named by its own id, as the current state lists it, as well as by the id of its place on the screen. */
+const onScreen = <Id extends string | undefined>(screen: Screen, id: Id) => (screen === 'habits' && id && !id.startsWith('habit-') ? habitPartId(id) : id);
 
 /** Open a screen on the page, checking first that what is to be highlighted is really there. */
 async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
   if (!turn.control) return problem(NO_SCREEN);
   if (!(SCREENS as readonly unknown[]).includes(args.screen)) return problem(`screen must be one of: ${SCREENS.join(', ')}.`);
   let screen = args.screen as Screen;
-  const id = text(args.id);
+  const id = onScreen(screen, text(args.id));
   if (args.tour !== undefined && args.tour !== null) return id ? problem('Give either id, to point at one thing, or tour, to go through several; not both.') : startTour(screen, args, turn);
   let shown = '';
   if (id) {
@@ -758,6 +803,10 @@ async function rows(screen: Toured): Promise<Row[]> {
     const words = health.parts();
     return PARTS.health.map((part) => ({ id: part.id, name: `the part called ${part.name}`, about: clip(words[part.id], 500) }));
   }
+  if (screen === 'habits') {
+    await habits.ready;
+    return habits.rows().map((row) => ({ ...row, about: clip(row.about, 500) }));
+  }
   if (screen === 'usage') {
     const spent = usageSummary(30);
     if (spent.length === 0) return [];
@@ -796,7 +845,7 @@ async function startTour(screen: Screen, args: Record<string, unknown>, turn: Tu
   let most = MOST_TOURED;
   if (args.tour === 'all') most = FEWER[screen as Toured] ?? MOST_TOURED;
   else {
-    const wanted = Array.isArray(args.tour) ? args.tour.map(text).filter(Boolean) : [];
+    const wanted = Array.isArray(args.tour) ? args.tour.map((id) => onScreen(screen, text(id))).filter(Boolean) : [];
     if (wanted.length === 0) return problem('tour must be "all" or a list of ids.');
     const unknown = wanted.filter((id) => !there.some((row) => row.id === id));
     if (unknown.length > 0) return problem(`Not on ${screen}: ${unknown.join(', ')}. The ids there are: ${there.slice(0, 40).map((row) => row.id).join(', ')}.`);
@@ -869,6 +918,27 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
 
   if (name === 'show_screen') return showScreen(args, turn);
   if (name === 'scroll_screen') return scrollScreen(args, turn);
+  if (name === 'log_habit' || name === 'set_habit' || name === 'get_habits') {
+    await habits.ready;
+    try {
+      if (name === 'get_habits') return { content: habits.detail() };
+      if (name === 'log_habit') {
+        const now = habits.mark(text(args.id) ?? '', { day: text(args.date), done: args.done }, origin);
+        return { content: `${now.habit.name} is marked as ${args.done === false ? 'not done' : 'done'} ${text(args.date) && text(args.date) !== dayKey() ? `on ${text(args.date)}` : 'today'}. It now stands at: ${habitWords(now)}.` };
+      }
+      const id = text(args.id);
+      if (args.remove === true) {
+        const removed = id ? habits.remove(id) : null;
+        return removed ? { content: `${removed.name} is no longer tracked. Its ring is gone from the screen.` } : problem(`No habit has the id ${JSON.stringify(args.id)}. The current state lists the habits with their ids.`);
+      }
+      const given = { name: args.name, icon: args.icon, target: args.days_a_week, source: args.counts, item: args.item_id };
+      const habit = id ? habits.change(id, given) : habits.add(given);
+      return { content: `${id ? 'Changed' : 'Now tracking'} [${habit.id}] ${habit.name}: ${habitWords(habits.now(habit.id))}. ${id ? '' : 'Its ring is on the screen beside the heart, and its calendar is on the Habits screen.'}`.trim() };
+    } catch (error) {
+      if (error instanceof HabitError) return problem(error.message);
+      throw error;
+    }
+  }
   if (name === 'log_health' || name === 'set_health_profile' || name === 'get_health' || name === 'remove_health_entry') {
     await health.ready;
     try {

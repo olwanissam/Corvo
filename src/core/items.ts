@@ -37,7 +37,7 @@ export interface Item {
 
 /** Who made a change: the assistant answering on the screen or on Telegram, the user on the screen, the morning job search, or the nightly review. */
 export type Actor = 'assistant' | 'telegram' | 'screen' | 'search' | 'review';
-export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health';
+export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit';
 
 /** One change to what the assistant keeps, as recorded in the activity log. */
 export interface Activity {
@@ -60,14 +60,14 @@ export interface Activity {
  * Whether a change is worth a heads-up on the screen. Only what happens
  * out of sight is: anything that arrives through Telegram or from work done
  * in the background, and what the assistant does to things that have no card
- * (its memory, the money records, the health log). What the user does themselves, and what
+ * (its memory, the money records, the health log, the habits). What the user does themselves, and what
  * the assistant does to the cards in front of them, is not.
  */
 export const worthToast = (entry: Activity) =>
   entry.by === 'telegram' ||
   entry.by === 'search' ||
   entry.by === 'review' ||
-  (entry.by === 'assistant' && (entry.area === 'memory' || entry.area === 'money' || entry.area === 'statement' || entry.area === 'health'));
+  (entry.by === 'assistant' && (entry.area === 'memory' || entry.area === 'money' || entry.area === 'statement' || entry.area === 'health' || entry.area === 'habit'));
 
 /** How the assistant is being talked to: getting things done, or thinking something through together. */
 export type Mode = 'assist' | 'discuss';
@@ -140,6 +140,36 @@ export interface Health {
   taken: Record<string, string[]>;
   /** For each medication, the first day it was kept track of. */
   since: Record<string, string>;
+}
+
+/** The pictures a habit can wear inside its ring. */
+export const HABIT_ICONS = ['dumbbell', 'pulse', 'guitar', 'music', 'globe', 'book', 'drop', 'moon', 'leaf', 'pen', 'code', 'sun', 'star'] as const;
+export type HabitIcon = (typeof HABIT_ICONS)[number];
+/** Where a habit's days come from: days of its own, or the workouts or the cardio in the health log. */
+export const HABIT_SOURCES = ['own', 'workouts', 'cardio'] as const;
+export type HabitSource = (typeof HABIT_SOURCES)[number];
+/** The most habits kept track of at once. */
+export const MOST_HABITS = 12;
+
+/** Something the user means to do regularly. */
+export interface Habit {
+  id: string;
+  name: string;
+  icon: HabitIcon;
+  source: HabitSource;
+  /** Days a week to aim for, 1 to 7. A habit read from the health log aims for the target on the Health screen instead. */
+  target: number;
+  /** A reminder or task whose tick counts as a day done. Only for a habit with days of its own. */
+  item?: string;
+  /** The day (YYYY-MM-DD) it was first kept track of. */
+  since: string;
+}
+
+/** Everything behind the habit rings and the Habits screen. */
+export interface Habits {
+  habits: Habit[];
+  /** For each habit with days of its own, the days it was done on, in order. */
+  done: Record<string, string[]>;
 }
 
 /** One thing the user said and what the assistant answered, as kept in the transcript. */
@@ -304,7 +334,7 @@ export type ReplyEvent =
  * character with nothing in front of it, `today` the day's cards, `discuss`
  * discussion mode with its saved topics, and the rest the screens in the Menu.
  */
-export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'ideas', 'health', 'usage', 'voice', 'news'] as const;
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'ideas', 'health', 'habits', 'usage', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;
@@ -312,7 +342,7 @@ export type TourPace = (typeof TOUR_PACES)[number];
 export const SCROLL_DIRECTIONS = ['up', 'down', 'top', 'bottom'] as const;
 export type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 /** The screens the assistant can take the user through one thing at a time: the rows of a list, or the named parts of a screen (see `sections.ts`). */
-export const TOURED = ['ideas', 'memory', 'jobs', 'activity', 'discuss', 'today', 'health', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
+export const TOURED = ['ideas', 'memory', 'jobs', 'activity', 'discuss', 'today', 'health', 'habits', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
 
 /** What the assistant asks of the page, sent with the reply it belongs to. */
 export interface ScreenControl {

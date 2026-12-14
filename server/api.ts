@@ -18,6 +18,7 @@ import { adoptZone, restoreZone } from './zone.ts';
 import { usageSummary } from './usage.ts';
 import { activity } from './activity.ts';
 import { handleWake } from './wake.ts';
+import { HabitError, habits } from './habits.ts';
 import { HealthError, health } from './health.ts';
 
 restoreZone();
@@ -55,6 +56,11 @@ startJobSearch();
  *   POST   /api/health/entries      { kind, day, ... } log a workout, cardio or a weight
  *   DELETE /api/health/entries/:id  remove one
  *   PUT    /api/health/profile      { heightCm, goalKg, gymTarget, cardioTarget, conditions } change the profile
+ *   GET    /api/habits      the habits and the days each was done on
+ *   POST   /api/habits      { name, icon, target, source, item } start tracking one
+ *   PUT    /api/habits/:id  { name, icon, target, item } change one
+ *   DELETE /api/habits/:id  stop tracking one
+ *   PUT    /api/habits/:id/days/:day  { done } mark it as done, or not, on a day
  *   GET    /api/calendar    today's and tomorrow's calendar events
  *   GET    /api/usage       what the model cost per day and purpose; ?days=14
  *   GET    /api/activity    every change made, newest first; ?before=<ISO time> for older ones
@@ -67,7 +73,7 @@ startJobSearch();
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
  *   GET    /api/events      server-sent events: one message per change to an item, a named event
- *                           when the topics, the memory, the job hunt or the health log change, and an `activity`
+ *                           when the topics, the memory, the job hunt, the health log or the habits change, and an `activity`
  *                           event carrying each new entry of the activity log
  */
 export function handleApi(req: IncomingMessage, res: ServerResponse): boolean {
@@ -234,7 +240,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     const body = (await readJson(req)) as { ids?: unknown };
     const ids = (Array.isArray(body.ids) ? body.ids : []).filter((id): id is string => typeof id === 'string').slice(0, 50);
     if (ids.length === 0) return fail(res, 400, 'Say which changes to undo.');
-    await Promise.all([store.ready, memory.ready, topics.ready, health.ready]);
+    await Promise.all([store.ready, memory.ready, topics.ready, health.ready, habits.ready]);
     return send(res, 200, await activity.undo(ids));
   }
   if (pathname === '/api/wake' || pathname.startsWith('/api/wake/')) return handleWake(req, res, pathname);
@@ -249,6 +255,24 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       if (entry && req.method === 'DELETE') return health.remove(entry) ? send(res, 200, {}) : fail(res, 404, 'No such entry.');
     } catch (error) {
       if (error instanceof HealthError) return fail(res, 400, error.message);
+      throw error;
+    }
+  }
+
+  if (pathname.startsWith('/api/habits')) {
+    await habits.ready;
+    try {
+      if (pathname === '/api/habits' && req.method === 'GET') return send(res, 200, habits.get());
+      if (pathname === '/api/habits' && req.method === 'POST') return send(res, 201, habits.add((await readJson(req)) as Record<string, unknown>));
+      const [, id, day] = /^\/api\/habits\/([\w-]+)(?:\/days\/(\d{4}-\d{2}-\d{2}))?$/.exec(pathname) ?? [];
+      if (id && day && req.method === 'PUT') {
+        habits.mark(id, { day, done: ((await readJson(req)) as { done?: unknown }).done }, 'screen');
+        return send(res, 200, {});
+      }
+      if (id && !day && req.method === 'PUT') return send(res, 200, habits.change(id, (await readJson(req)) as Record<string, unknown>));
+      if (id && !day && req.method === 'DELETE') return habits.remove(id) ? send(res, 200, {}) : fail(res, 404, 'No such habit.');
+    } catch (error) {
+      if (error instanceof HabitError) return fail(res, error.message.startsWith('No habit has the id') ? 404 : 400, error.message);
       throw error;
     }
   }
@@ -339,6 +363,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const jobsChanged = () => res.write('event: jobs\ndata: {}\n\n');
   const stopJobs = [applications.onChange(jobsChanged), jobSearch.onChange(jobsChanged)];
   const stopHealth = health.onChange(() => res.write('event: health\ndata: {}\n\n'));
+  const stopHabits = habits.onChange(() => res.write('event: habits\ndata: {}\n\n'));
   const stopActivity = activity.onChange((news) => res.write(`event: activity\ndata: ${JSON.stringify(news)}\n\n`));
   const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
   req.on('close', () => {
@@ -348,6 +373,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stopJobs.forEach((stop) => stop());
     stopActivity();
     stopHealth();
+    stopHabits();
     clearInterval(heartbeat);
   });
 }

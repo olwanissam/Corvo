@@ -29,6 +29,7 @@ const NAMES: Record<Screen, string> = {
   jobs: 'the Jobs screen',
   ideas: 'the Ideas screen',
   health: 'the Health screen',
+  habits: 'the Habits screen',
   usage: 'the Usage screen',
   voice: 'the Voice settings',
   news: 'the release notes',
@@ -46,7 +47,7 @@ function clearSpot() {
 }
 
 /** Bring one thing into view, light it up for a few seconds and turn the character's eyes to it. */
-async function spotlight(id: string) {
+export async function spotlight(id: string) {
   clearSpot();
   let element: HTMLElement | null = null;
   for (let i = 0; i < FIND_TRIES && !element; i++) {
@@ -96,6 +97,7 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false) {
     session.showJobs(true);
   } else if (open === 'ideas') session.showIdeas(true);
   else if (open === 'health') session.showHealth(true);
+  else if (open === 'habits') session.showHabits(true);
   else if (open === 'usage') session.showUsage(true);
   else if (open === 'voice') session.showVoice(true);
   else if (open === 'news') session.showNews(true);

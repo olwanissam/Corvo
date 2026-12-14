@@ -3368,3 +3368,367 @@ body {
     transition: none;
   }
 }
+
+/* Habits: a ring for each in the toolbar, and a screen with each one's week and calendar. */
+.habit-rings {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.toggles .habit-ring {
+  width: 2.45rem;
+  height: 2.45rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+}
+
+.ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+
+.ring .track {
+  stroke: rgb(116 236 255 / 0.16);
+  stroke-width: 3.5;
+}
+
+.ring .fill {
+  stroke: var(--accent);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.4s var(--ease, ease);
+}
+
+/* The colour deepens with the level, as well as the ring filling. */
+.ring[data-level='new'] .fill {
+  stroke-opacity: 0.6;
+}
+
+.ring[data-level='forming'] .fill {
+  stroke-opacity: 0.78;
+}
+
+.ring .glyph {
+  stroke: rgb(241 246 251 / 0.62);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Done today: the picture lights up on a disc of its own. */
+.ring .lit {
+  fill: rgb(116 236 255 / 0.18);
+}
+
+.ring[data-done] .glyph {
+  stroke: var(--accent);
+}
+
+.habit-ring:hover .track {
+  stroke: rgb(116 236 255 / 0.3);
+}
+
+.habits .history-panel {
+  width: min(62rem, 100%);
+}
+
+.habit-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.habit .head {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr) auto;
+  gap: 0.8rem;
+  align-items: center;
+}
+
+/* The habit's name is the title of its panel, not a label over part of it. */
+.habit .head h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.habit .standing {
+  max-width: none;
+  margin: 0.15rem 0 0;
+  padding: 0;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.habit .standing b {
+  color: var(--paper);
+}
+
+.habit .standing span {
+  white-space: nowrap;
+}
+
+.habit .standing [data-trend] {
+  margin-left: 0.6rem;
+}
+
+.habit .standing [data-trend='rising'] {
+  color: var(--accent);
+}
+
+.habit .standing [data-trend='slipping'] {
+  color: #ffb4a8;
+}
+
+.habit button,
+.habits .add button,
+.habits select {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.habit .today {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 999px;
+  background: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.habit .today[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: rgb(116 236 255 / 0.14);
+  color: var(--accent);
+}
+
+.habit .today[aria-pressed='true']::before {
+  content: '✓ ';
+}
+
+.habit .progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 0.9rem;
+  font-size: 0.9rem;
+}
+
+/* A column for each week, Monday at the top; the first column and the first row are the lettering. */
+.calendar {
+  display: grid;
+  grid-template-rows: 1rem repeat(7, 1.35rem);
+  grid-auto-flow: column;
+  grid-auto-columns: 1.35rem;
+  gap: 0.3rem;
+  justify-content: start;
+  margin-top: 0.9rem;
+  font-size: 0.7rem;
+  line-height: 1.35rem;
+  color: var(--ink-2);
+}
+
+.calendar .month {
+  line-height: 1rem;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.calendar i,
+.calendar button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0.35rem;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
+}
+
+.calendar [data-state='done'] {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.calendar [data-state='out'] {
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.06);
+}
+
+/* Today is ringed, at a small gap, whether or not it is done. */
+.calendar [data-today] {
+  outline: 1.5px solid var(--paper);
+  outline-offset: 1.5px;
+}
+
+.calendar button:hover {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.calendar button[data-state='done']:hover {
+  background: rgb(116 236 255 / 0.7);
+}
+
+.calendar button:focus-visible,
+.habit button:focus-visible,
+.habits select:focus-visible,
+.habits .add button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* What can be changed is folded away behind a small button, not a bar across the panel. */
+.habit .edit {
+  margin: 0.8rem 0 0;
+  border: 0;
+  border-radius: 0;
+  font-size: 0.9rem;
+}
+
+.habit .edit summary {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+.habit .edit summary:hover,
+.habit .edit[open] summary {
+  border-color: var(--accent);
+  background: none;
+  color: var(--paper);
+}
+
+.habit .fields {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+}
+
+.habit .fields label {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.habit .fields span {
+  color: var(--ink-2);
+}
+
+.habits select {
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 0.6rem;
+  background: #111c2e;
+}
+
+.habit .icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.7rem;
+}
+
+.habit .icons button {
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0.35rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 0.6rem;
+  background: none;
+}
+
+.habit .icons svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.habit .icons button[aria-checked='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.habit button.quiet {
+  margin-top: 0.8rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: none;
+  font-size: 0.82rem;
+  opacity: 0.75;
+}
+
+.habit button.quiet:hover {
+  border-color: #ffb4a8;
+  opacity: 1;
+}
+
+.habits .add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.habits .add input {
+  flex: 1 1 12rem;
+}
+
+.habits .add button {
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--accent);
+  color: #06202a;
+  font-weight: 700;
+}
+
+.habits .add button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.habits .add .trouble {
+  width: 100%;
+}
+
+@media (max-aspect-ratio: 3/2), (max-width: 46rem) {
+  .habit-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toggles .habit-ring {
+    width: 2.15rem;
+    height: 2.15rem;
+  }
+
+  .habit .fields label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring .fill {
+    transition: none;
+  }
+}

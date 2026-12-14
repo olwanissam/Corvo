@@ -15,6 +15,7 @@ import { store } from './store.ts';
 import { TOOLS, runTool, workingOn } from './tools.ts';
 import { activity } from './activity.ts';
 import { topics } from './topics.ts';
+import { habits } from './habits.ts';
 import { health } from './health.ts';
 import { record, type Exchange } from './transcript.ts';
 
@@ -185,7 +186,7 @@ export async function think(
   onText: (delta: string) => void,
   options: ThinkOptions = {},
 ) {
-  await Promise.all([store.ready, topics.ready, memory.ready, applications.ready, health.ready]);
+  await Promise.all([store.ready, topics.ready, memory.ready, applications.ready, health.ready, habits.ready]);
   while (options.wait && running) await running.finished;
   /* A turn still being written is stopped and taken back out; this message is told what it was. */
   let cut: Exchange | null = null;
@@ -240,6 +241,7 @@ export async function think(
     applications: applications.describe(),
     jobSearch: jobSearch.describe(),
     health: health.describe(),
+    habits: habits.describe(),
   };
   const changed = Object.entries(parts).filter(([name, text]) => shown[name] !== text);
   const whole = changed.length === Object.keys(parts).length;

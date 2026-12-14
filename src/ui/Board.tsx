@@ -8,6 +8,7 @@ import { ideas } from '../core/ideas';
 import { jobs } from '../core/jobs';
 import { activityLog } from '../core/activity';
 import { health } from '../core/health';
+import { HabitRings } from './Habits';
 import { vitality } from '../core/vitality';
 import { session } from '../core/session';
 import { topics } from '../core/topics';
@@ -69,6 +70,7 @@ export function Board() {
     { name: 'Jobs', hint: 'Applications, your résumé and the morning search', badge: jobsBadge, open: () => session.showJobs(true) },
     { name: 'Ideas', hint: 'Abilities worth building next', badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
     { name: 'Health', hint: 'Vitality, training, cardio, weight and medications', badge: '', open: () => session.showHealth(true) },
+    { name: 'Habits', hint: 'How strong each habit is, and the days it was done', badge: '', open: () => session.showHabits(true) },
     { name: 'Usage', hint: 'What the model has cost', badge: '', open: () => session.showUsage(true) },
     { name: 'Voice', hint: 'Hands free or hold to talk, pauses and speaking over him', badge: '', open: () => session.showVoice(true) },
     { name: "What's new", hint: 'Release notes', badge: unseen > 0 ? String(unseen) : '', open: () => session.showNews(true) },
@@ -100,7 +102,7 @@ export function Board() {
             {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
           </button>
           <div className="more" ref={more}>
-            <button aria-haspopup="menu" aria-expanded={menu} title="History, activity, memory, jobs, ideas, health, usage, voice and release notes" onClick={() => setMenu(!menu)}>
+            <button aria-haspopup="menu" aria-expanded={menu} title="History, activity, memory, jobs, ideas, health, habits, usage, voice and release notes" onClick={() => setMenu(!menu)}>
               Menu
               {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
             </button>
@@ -129,6 +131,7 @@ export function Board() {
             </svg>
             {vitalityNow !== null && <b>{vitalityNow}</b>}
           </button>
+          <HabitRings />
         </div>
         {open && (
           <div className="switches" role="group" aria-label="Cards to show">

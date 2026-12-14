@@ -16,6 +16,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-14',
+    title: 'Habit rings',
+    changes: [
+      { kind: 'new', text: 'Each habit has a small ring in the toolbar, beside the heart. The ring fills with how strong the habit is, and its picture lights up once you have done it today. To start with there are two, the gym and cardio, which count the workouts and the runs you already log on the Health side.' },
+      { kind: 'new', text: 'Add your own by asking ("track guitar every day", "track reading three times a week") or on the Habits screen. Tell Corvo when you have done one ("I practised guitar", "did my Duolingo yesterday"), on the screen or on Telegram, or tie the habit to a reminder or task so that ticking it off counts.' },
+      { kind: 'new', text: 'Pressing a ring opens the Habits screen at that habit: its level (new, forming, steady or strong), whether it is rising or slipping, this week against its target, and a calendar of the last ten weeks. Press a day on the calendar to fill it in or clear it, which is how days from before today are added.' },
+      { kind: 'new', text: 'Strength is not a streak. It leans on the recent weeks, so one missed day dips it a little and never resets it, a day of rest that was due costs nothing, and doing the habit never lowers it.' },
+      { kind: 'new', text: 'Ask "how are my habits going" and he can say which are solid and which are slipping. "Open my habits", "show me my guitar habit" and "take me through my habits" work as on the other screens.' },
+    ],
+  },
+  {
     date: '2026-12-13',
     title: 'He can take you through any screen',
     changes: [

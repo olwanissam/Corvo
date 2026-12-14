@@ -38,6 +38,7 @@ export interface SessionState {
   /** The screen showing what the model has cost is open. */
   usage: boolean;
   health: boolean;
+  habits: boolean;
   /** The voice settings are open. */
   voice: boolean;
   /** The log of every change is open. */
@@ -68,6 +69,7 @@ let state: SessionState = {
   unseen: unseenReleases(),
   usage: false,
   health: false,
+  habits: false,
   voice: false,
   activity: false,
 };
@@ -157,6 +159,10 @@ export const session = {
     set({ health: open });
   },
 
+  showHabits(open: boolean) {
+    set({ habits: open });
+  },
+
   showUsage(open: boolean) {
     set({ usage: open });
   },
@@ -171,7 +177,7 @@ export const session = {
 
   /** Close every screen that covers the character, as when it is called by name. */
   closeScreens() {
-    set({ history: false, memory: false, jobs: false, fresh: null, ideas: false, health: false, news: false, usage: false, voice: false, activity: false });
+    set({ history: false, memory: false, jobs: false, fresh: null, ideas: false, health: false, habits: false, news: false, usage: false, voice: false, activity: false });
   },
 
   /** The user has the release notes in front of them. */
