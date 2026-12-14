@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type Ref } from 'react';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type Ref } from 'react';
 import { ALL_CARDS, board, type CardId } from '../core/board';
 import { calendar, clockOf, eventsOn } from '../core/calendar';
 import { weather } from '../core/weather';
-import { isDone, isLater, knowledge, listOf, repeatLabel, type Kind } from '../core/knowledge';
+import { TASK_GROUPS, isDone, isLater, knowledge, listOf, repeatLabel, taskGroup, tasksByName, type Item, type Kind } from '../core/knowledge';
 import { WEEKDAYS } from '../core/items';
 import { ideas } from '../core/ideas';
 import { jobs } from '../core/jobs';
@@ -103,7 +103,7 @@ export function Board() {
             {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
           </button>
           <div className="more" ref={more}>
-            <button aria-haspopup="menu" aria-expanded={menu} title="History, activity, memory, jobs, ideas, health, habits, guitar, usage, voice and release notes" onClick={() => setMenu(!menu)}>
+            <button aria-haspopup="menu" aria-expanded={menu} data-control="menu" title="History, activity, memory, jobs, ideas, health, habits, guitar, usage, voice and release notes" onClick={() => setMenu(!menu)}>
               Menu
               {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
             </button>
@@ -272,9 +272,14 @@ function CalendarCard(props: object) {
 const dayLabel = (day: string) =>
   new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
+/** How the task list is ordered, remembered in this browser. */
+const ORDER_KEY = 'companion.taskOrder';
+
 function ListCard({ kind, ...props }: { kind: Kind }) {
   const all = useSyncExternalStore(knowledge.subscribe, knowledge.getItems);
-  const items = listOf(kind, all);
+  const [byName, setByName] = useState(() => localStorage.getItem(ORDER_KEY) === 'name');
+  const dated = kind === 'task' && !byName;
+  const items = kind === 'task' && byName ? tasksByName(listOf(kind, all)) : listOf(kind, all);
   const { title, empty, add, timed } = LISTS[kind];
   const [text, setText] = useState('');
   const [time, setTime] = useState('');
@@ -284,6 +289,17 @@ function ListCard({ kind, ...props }: { kind: Kind }) {
   const removed = useSyncExternalStore(knowledge.subscribe, knowledge.getRemoved);
   /* A row just removed stays a moment to fold away, and a new one grows in. */
   const rows = useLingering(items, (item) => item.id);
+  /* Tasks are read under headings by day; the other lists, and tasks by name, are one run. */
+  const sections = dated ? TASK_GROUPS.map((group) => ({ ...group, rows: rows.filter((row) => taskGroup(row.item) === group.id) })).filter((group) => group.rows.length > 0) : [{ id: 'all' as const, title: '', rows }];
+  /* The day beside a row, where its heading does not already say it. */
+  const dayOf = (item: Item, heading: string) => {
+    if (isLater(item)) return heading === 'tomorrow' ? null : item.date ? dayLabel(item.date) : WEEKDAYS[item.weekday ?? 0].slice(0, 3);
+    return kind === 'task' && taskGroup(item) === 'overdue' && item.date ? `was due ${dayLabel(item.date)}` : null;
+  };
+  const reorder = () => {
+    localStorage.setItem(ORDER_KEY, byName ? 'date' : 'name');
+    setByName(!byName);
+  };
 
   const onAdd = (event: FormEvent) => {
     event.preventDefault();
@@ -298,51 +314,64 @@ function ListCard({ kind, ...props }: { kind: Kind }) {
     <section className="card" data-kind={kind} aria-label={title} {...props}>
       <h2>
         {title}
+        {kind === 'task' && items.length > 1 && (
+          <button className="order" aria-pressed={byName} data-control="tasks-order" aria-label="Sort tasks by name" title={byName ? 'Sorted by name. Press for by date.' : 'Sorted by date. Press for by name.'} onClick={reorder}>
+            A–Z
+          </button>
+        )}
         {items.length > 0 && <span>{left ? `${left} left` : 'all done'}</span>}
       </h2>
 
       {rows.length === 0 ? (
         <p className="empty">{empty}</p>
       ) : (
-        <ul>
-          {rows.map(({ item, entering, leaving }) => (
-            <Fold key={item.id} entering={entering} leaving={leaving} data-id={item.id} data-done={isDone(item)}>
-              <label>
-                <input type="checkbox" checked={isDone(item)} onChange={() => knowledge.toggleDone(item.id)} />
-                <span>
-                  {item.text}
-                  {/* On a line of its own, so a date never squeezes the text into a column of single words. */}
-                  {(item.time || isLater(item)) && <time>{[isLater(item) && (item.date ? dayLabel(item.date) : WEEKDAYS[item.weekday ?? 0].slice(0, 3)), item.time].filter(Boolean).join(' ')}</time>}
-                </span>
-              </label>
-              {kind !== 'medication' && (
-                <button
-                  className="repeat"
-                  aria-pressed={Boolean(item.repeat)}
-                  aria-label={item.repeat ? `Stop repeating ${item.text}` : `Repeat ${item.text} every day`}
-                  title={item.repeat ? `Repeats ${repeatLabel(item)}` : 'Repeat every day'}
-                  onClick={() => knowledge.toggleRepeat(item.id)}
-                >
-                  ↻
-                </button>
-              )}
-              {kind === 'task' && (
-                <button
-                  className="star"
-                  aria-pressed={item.important ?? false}
-                  aria-label={item.important ? `Unmark ${item.text} as important` : `Mark ${item.text} as important`}
-                  title="Important"
-                  onClick={() => knowledge.toggleImportant(item.id)}
-                >
-                  ★
-                </button>
-              )}
-              <button aria-label={`Remove ${item.text}`} title="Remove" onClick={() => knowledge.remove(item.id)}>
-                ×
-              </button>
-            </Fold>
+        /* One box that scrolls when the card runs out of room, whether it holds one list or several under headings. */
+        <div className="rows">
+          {sections.map((section) => (
+            <Fragment key={section.id}>
+              {section.title && <h3 data-group={section.id}>{section.title}</h3>}
+              <ul data-group={section.title ? section.id : undefined}>
+                {section.rows.map(({ item, entering, leaving }) => (
+                  <Fold key={item.id} entering={entering} leaving={leaving} data-id={item.id} data-done={isDone(item)}>
+                    <label>
+                      <input type="checkbox" checked={isDone(item)} onChange={() => knowledge.toggleDone(item.id)} />
+                      <span>
+                        {item.text}
+                        {/* On a line of its own, so a date never squeezes the text into a column of single words. */}
+                        {(item.time || dayOf(item, section.id)) && <time>{[dayOf(item, section.id), item.time].filter(Boolean).join(' ')}</time>}
+                      </span>
+                    </label>
+                    {kind !== 'medication' && (
+                      <button
+                        className="repeat"
+                        aria-pressed={Boolean(item.repeat)}
+                        aria-label={item.repeat ? `Stop repeating ${item.text}` : `Repeat ${item.text} every day`}
+                        title={item.repeat ? `Repeats ${repeatLabel(item)}` : 'Repeat every day'}
+                        onClick={() => knowledge.toggleRepeat(item.id)}
+                      >
+                        ↻
+                      </button>
+                    )}
+                    {kind === 'task' && (
+                      <button
+                        className="star"
+                        aria-pressed={item.important ?? false}
+                        aria-label={item.important ? `Unmark ${item.text} as important` : `Mark ${item.text} as important`}
+                        title="Important"
+                        onClick={() => knowledge.toggleImportant(item.id)}
+                      >
+                        ★
+                      </button>
+                    )}
+                    <button aria-label={`Remove ${item.text}`} title="Remove" onClick={() => knowledge.remove(item.id)}>
+                      ×
+                    </button>
+                  </Fold>
+                ))}
+              </ul>
+            </Fragment>
           ))}
-        </ul>
+        </div>
       )}
 
       {removed?.kind === kind && (

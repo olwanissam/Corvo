@@ -19,6 +19,7 @@ import { usageSummary } from './usage.ts';
 import { activity } from './activity.ts';
 import { handleWake } from './wake.ts';
 import { GuitarError, guitar } from './guitar.ts';
+import { hands } from './hands.ts';
 import { HabitError, habits } from './habits.ts';
 import { HealthError, health } from './health.ts';
 
@@ -66,6 +67,7 @@ startJobSearch();
  *   POST   /api/guitar/sessions  what a stretch of practice on the Guitar screen measured
  *   DELETE /api/guitar/sessions/:id  take one out
  *   PUT    /api/guitar/aim  { minutes } a day to aim for
+ *   POST   /api/control/answer  { token, ok, text } what came of a control the assistant asked the page to work
  *   GET    /api/calendar    today's and tomorrow's calendar events
  *   GET    /api/usage       what the model cost per day and purpose; ?days=14
  *   GET    /api/activity    every change made, newest first; ?before=<ISO time> for older ones
@@ -277,6 +279,11 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       throw error;
     }
     return fail(res, 404, 'Not found.');
+  }
+
+  if (pathname === '/api/control/answer' && req.method === 'POST') {
+    const body = (await readJson(req)) as Record<string, unknown>;
+    return hands.answer(body.token, body) ? send(res, 200, {}) : fail(res, 404, 'Nobody is waiting for that answer.');
   }
 
   if (pathname.startsWith('/api/habits')) {

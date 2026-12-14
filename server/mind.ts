@@ -16,6 +16,7 @@ import { TOOLS, runTool, workingOn } from './tools.ts';
 import { activity } from './activity.ts';
 import { topics } from './topics.ts';
 import { guitar } from './guitar.ts';
+import { hands } from './hands.ts';
 import { habits } from './habits.ts';
 import { health } from './health.ts';
 import { record, type Exchange } from './transcript.ts';
@@ -87,7 +88,7 @@ function takeBack(turn: Running) {
  * second request, which is where a reply after a tool call normally gets
  * written and what the user used to sit waiting for, is not made at all.
  */
-const SPOKEN_WITH = new Set(['show_screen', 'scroll_screen']);
+const SPOKEN_WITH = new Set(['show_screen', 'scroll_screen', 'press_control']);
 /** A marker the model writes in front of what it says about one item of a tour: for the page, and never part of what was said. */
 const MARK = /\[\[[\w-]+\]\]\s*/g;
 
@@ -373,7 +374,12 @@ export async function think(
               heard: input,
               pages,
               wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
-              ...(options.screen && options.onEvent && { control: (change) => options.onEvent?.({ type: 'control', ...change }), page: options.page }),
+              ...(options.screen &&
+                options.onEvent && {
+                  control: (change) => options.onEvent?.({ type: 'control', ...change }),
+                  ask: (change) => hands.ask((token) => options.onEvent?.({ type: 'control', ...change, token })),
+                  page: options.page,
+                }),
             }),
           );
           exchange.did.push({ tool: call.name, input: call.input, result: outcome.content, ...(outcome.is_error && { failed: true }) });

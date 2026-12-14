@@ -73,6 +73,9 @@ function checked(raw: Record<string, unknown>): Omit<GuitarSession, 'id' | 'at' 
       session.timing = { mean: whole(timing.mean, -1000, 1000, 'timing.mean'), spread: whole(timing.spread, 0, 1000, 'timing.spread'), on: whole(timing.on, 0, 20000, 'timing.on'), of: whole(timing.of, 1, 20000, 'timing.of'), measured: timing.measured === true };
     }
   }
+  /* What the coach said of it, for the summing up: a few short sentences at most. */
+  const notes = Array.isArray(raw.notes) ? raw.notes.filter((note): note is string => typeof note === 'string' && note.trim() !== '').map((note) => note.trim().slice(0, 200)) : [];
+  if (notes.length > 0) session.notes = notes.slice(-6);
   return session;
 }
 
@@ -150,12 +153,16 @@ export const guitar = {
     const now = guitarNow(state);
     const days = [...new Set(state.sessions.map((session) => session.day))];
     const played = state.sessions.filter((session) => session.kind === 'play' && session.timing);
+    const remarked = state.sessions.filter((session) => session.notes?.length).slice(-8);
     return [
       `Today is ${dayKey()}. ${guitarWords(now)}. Practised on ${days.length} ${days.length === 1 ? 'day' : 'days'} in all, the first ${days[0]}, the latest ${days.at(-1)}. A day counts as practised from ${COUNTS_FROM_MINUTES} minutes.`,
       now.pairs.length ? `One-minute changes, by pair:\n${now.pairs.map((pair) => `- ${pair.pair}: first ${pair.first}, best ${pair.best}, latest ${pair.latest}, over ${pair.tries} ${pair.tries === 1 ? 'try' : 'tries'}`).join('\n')}` : 'No one-minute changes yet.',
       played.length ? `With the click, oldest first (negative is ahead of the click):\n${played.slice(-8).map((session) => `- ${session.day} at ${session.bpm} bpm, ${names(session.chords)}: ${session.bars!.clean} of ${session.bars!.of} chords right; ${timingWords(session.timing!)}, ${session.timing!.spread} ms from the click on average${session.timing!.measured ? '' : ' (approximate: the click was not heard in the microphone)'}`).join('\n')}` : 'Nothing played along with the click yet.',
       now.checks.length ? `Chords checked string by string, latest of each: ${now.checks.map((check) => `${chordOf(check.chord)?.name ?? check.chord} ${check.ring} of ${check.of} ringing (${check.day})`).join('; ')}.` : 'No chord checked string by string yet.',
-    ].join('\n');
+      remarked.length ? `What the coach said aloud during the latest drills, oldest first (its own rule-made remarks: use them to say what kept going wrong and what went well):\n${remarked.map((session) => `- ${session.day}, ${sessionWords(session)}: ${session.notes!.join(' ')}`).join('\n')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
   },
 
   onChange(listener: () => void) {

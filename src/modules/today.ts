@@ -54,10 +54,12 @@ function lineFor(card: CardId): string | null {
   }
   if (card === 'task') {
     if (open.length === 0) return 'Every task on your list is done.';
-    const lead = open[0].important ? 'The most important one is' : 'First on the list is';
+    /* The list is in date order now, so the important one is looked for, not assumed to be first. */
+    const first = open.find((item) => item.important) ?? open[0];
+    const lead = first.important ? 'The most important one is' : 'First on the list is';
     return open.length === 1
       ? `You have one task open: ${open[0].text}.`
-      : `You have ${open.length} tasks open. ${lead} ${open[0].text}.`;
+      : `You have ${open.length} tasks open. ${lead} ${first.text}.`;
   }
   return open.length
     ? `You have ${plural(open.length, 'reminder')}: ${inWords(open)}.`

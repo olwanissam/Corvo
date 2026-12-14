@@ -3,7 +3,7 @@ import { ask } from '../core/brain';
 import { jobs } from '../core/jobs';
 import { ASSISTANT_NAME } from '../config';
 import { copyText } from '../core/clipboard';
-import { APPLICATION_STATUSES, isFind, type Application, type ApplicationStatus, type Resume } from '../core/items';
+import { APPLICATION_STATUSES, FRESH_DAYS, daysSince, isFind, postedOn, postedWords, type Application, type ApplicationStatus, type Resume } from '../core/items';
 import { session } from '../core/session';
 import { usePresence } from './motion';
 
@@ -197,33 +197,42 @@ export function Applications() {
           {finds.length > 0 && (
             <section>
               <h3>Found for you</h3>
-              {finds.map((application) => (
-                <details key={application.id} data-id={application.id} className="find">
-                  <summary>
-                    <strong>
-                      {application.role} at {application.company}
-                    </strong>
-                    <span>Found {day(application.savedAt)}</span>
-                  </summary>
-                  <div className="job">
-                    <div className="job-row">
-                      <button className="primary" onClick={() => prepare(application)}>
-                        Prepare the application
-                      </button>
-                      {application.url && (
-                        <a href={application.url} target="_blank" rel="noreferrer">
-                          Open the posting
-                        </a>
-                      )}
-                      <span className="spacer" />
-                      <button className="quiet" onClick={() => void fetch(`/api/applications/${application.id}`, { method: 'DELETE' }).then(load)}>
-                        Not for me
-                      </button>
+              {finds.map((application) => {
+                const posted = postedOn(application);
+                /* A posting that was fresh when it was found goes stale while it waits here. */
+                const old = posted !== null && daysSince(posted) > FRESH_DAYS;
+                return (
+                  <details key={application.id} data-id={application.id} className="find">
+                    <summary>
+                      <strong>
+                        {application.role} at {application.company}
+                      </strong>
+                      <span className="posted" data-old={old || undefined}>
+                        {postedWords(posted)}
+                        {old && ', may have closed'}
+                      </span>
+                      <span>Found {day(application.savedAt)}</span>
+                    </summary>
+                    <div className="job">
+                      <div className="job-row">
+                        <button className="primary" onClick={() => prepare(application)}>
+                          Prepare the application
+                        </button>
+                        {application.url && (
+                          <a href={application.url} target="_blank" rel="noreferrer">
+                            Open the posting
+                          </a>
+                        )}
+                        <span className="spacer" />
+                        <button className="quiet" data-risky="" onClick={() => void fetch(`/api/applications/${application.id}`, { method: 'DELETE' }).then(load)}>
+                          Not for me
+                        </button>
+                      </div>
+                      <div className="words">{application.posting}</div>
                     </div>
-                    <div className="words">{application.posting}</div>
-                  </div>
-                </details>
-              ))}
+                  </details>
+                );
+              })}
             </section>
           )}
 

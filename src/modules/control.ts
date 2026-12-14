@@ -10,6 +10,7 @@ import { canListen } from '../voice/listener';
 import { voiceSettings } from '../voice/settings';
 import { speaker } from '../voice/speaker';
 import { wake } from '../voice/wake';
+import { press, see, type Answer } from './hands';
 
 /** How long the highlight stays on what was pointed out. */
 const SPOT_MS = 4500;
@@ -74,6 +75,18 @@ export async function spotlight(id: string) {
   }, SPOT_MS);
 }
 
+/** Whether one of the Menu's screens is the one open. The day's cards and the main page are put in place again every time. */
+function isOpen(screen: Screen): boolean {
+  const open = session.getState();
+  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, memory: open.memory, jobs: open.jobs, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, usage: open.usage, voice: open.voice, news: open.news };
+  return flags[screen] === true;
+}
+
+/** Tell the server what came of a control it asked to have worked. */
+function answer(token: string, result: Answer) {
+  void fetch('/api/control/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...result }) }).catch(() => {});
+}
+
 /** Open a screen, and highlight one thing on it, or begin a tour of several, when asked to. `during`: a reply is in progress. */
 function show({ open, id, tour: rows, pace }: ScreenControl, during = false) {
   if (!open) return;
@@ -128,6 +141,10 @@ export const control: AssistantModule = {
     let replying = false;
     /* The reply put something in front of the user: a screen, a part of one, or more of a list. */
     let moved = false;
+    /* What is to be pressed once the reply has been spoken to the end. */
+    let afterSpeaking: (() => void)[] = [];
+    /* One control at a time, in the order asked for. */
+    let hand: Promise<unknown> = Promise.resolve();
     const touched = () => (touchedAt = performance.now());
     const signs = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
     signs.forEach((sign) => window.addEventListener(sign, touched, { capture: true, passive: true }));
@@ -144,6 +161,7 @@ export const control: AssistantModule = {
         replying = true;
         listenAfter = false;
         moved = false;
+        afterSpeaking = [];
         conversation.reading(0);
         controls.dismiss();
       },
@@ -157,6 +175,16 @@ export const control: AssistantModule = {
         } else if (change.microphone) listenAfter = true;
         if (change.scroll) tour.scroll(change.scroll);
         if (change.scroll || (change.open && change.open !== 'home')) moved = true;
+        if (change.press || change.see) {
+          const { press: pressed, see: looked, token, open } = change;
+          /* The screen it is on is opened first, unless it is the one in front: opening it again would stop what is running there. */
+          if (open && !isOpen(open)) show({ open, asked: true }, replying);
+          hand = hand
+            .then(() => (pressed ? press(pressed, (act) => afterSpeaking.push(act)) : see(looked?.within)))
+            .catch((error: unknown) => ({ ok: false, text: `The page could not do that: ${error instanceof Error ? error.message : String(error)}` }))
+            .then((result) => token && answer(token, result));
+          return;
+        }
         if (!change.open) return;
         if (!change.asked && touchedAt > sentAt) controls.offer({ what: NAMES[change.open], change });
         else show(change, replying);
@@ -165,6 +193,10 @@ export const control: AssistantModule = {
       done(answered) {
         replying = false;
         tour.replyDone();
+        /* What was to wait for the end of the reply is done now, a moment after a spoken conversation has opened its microphone again: the Guitar screen closes that, and opens it once more when it stops. */
+        const waiting = afterSpeaking;
+        afterSpeaking = [];
+        if (answered && waiting.length) setTimeout(() => waiting.forEach((act) => act()), 250);
         /* They were given something to look at, and looking takes longer than the pause a conversation allows. */
         if (moved && answered) conversation.reading(READING_MS);
         if (!listenAfter) return;

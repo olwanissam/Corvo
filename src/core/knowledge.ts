@@ -6,7 +6,7 @@ import { dayKey, isDone, sortItems, type Change, type Item, type Kind } from './
  * refreshes whenever the server reports a change from anywhere else.
  */
 
-export { clockKey, dayKey, isDone, isLater, repeatLabel } from './items';
+export { TASK_GROUPS, clockKey, dayKey, isDone, isLater, repeatLabel, taskGroup, tasksByName } from './items';
 export type { Item, Kind } from './items';
 
 /** Items saved by the earlier, browser-only version; moved to the server once. */

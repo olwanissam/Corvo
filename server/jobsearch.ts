@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dayKey, isFind, type JobSearch } from '../src/core/items.ts';
+import { FRESH_DAYS, dayKey, daysSince, isDay, isFind, postedWords, type JobSearch } from '../src/core/items.ts';
 import { applications, resume } from './applications.ts';
 import { activity } from './activity.ts';
 import { carefulModel } from './models.ts';
@@ -17,6 +17,10 @@ import { record } from './transcript.ts';
  * logged as applications with the status `found` and sent to the user on
  * Telegram, where "prepare the second one" is enough to have the résumé
  * tailored and the note written.
+ *
+ * A posting more than a week old, or one that says it has closed, is left
+ * out: preparing an application for a dead posting is wasted work. The
+ * model is told so, and what it reports is checked here all the same.
  */
 
 const FILE = fileURLToPath(new URL('../data/jobsearch.json', import.meta.url));
@@ -78,6 +82,8 @@ interface Found {
   fit: string;
   gaps: string;
   posting: string;
+  /** The day the posting was published, YYYY-MM-DD. Empty when the page did not say. */
+  posted: string;
 }
 
 const REPORT = {
@@ -95,13 +101,19 @@ const REPORT = {
           location: { type: 'string', description: "Where the job can be done from and who may apply, in the posting's own terms, in a few words. Say so if the posting does not state it." },
           fit: { type: 'string', description: "One or two sentences on why this person suits it, naming specific experience from their résumé that the posting asks for." },
           gaps: { type: 'string', description: "What the posting asks for that the résumé does not show, in a sentence. 'None that I can see.' when there is nothing." },
+          posted: {
+            type: 'string',
+            description:
+              "The day this posting was published, as YYYY-MM-DD, worked out from what its page says: a date, or 'posted 3 days ago' counted back from today. An empty string when the page gives no sign of it. Never guess one.",
+          },
+          closed: { type: 'boolean', description: 'True when the page says the opening is closed, expired, filled or no longer taking applications.' },
           posting: {
             type: 'string',
             description:
               "The substance of the posting, kept close to its own wording, in 150 to 400 words: what the job is, the responsibilities, the requirements and the technologies named, location and eligibility, pay if stated, and how to apply. A résumé will be tailored from this later, so keep the posting's exact terms.",
           },
         },
-        required: ['company', 'role', 'url', 'location', 'fit', 'gaps', 'posting'],
+        required: ['company', 'role', 'url', 'location', 'fit', 'gaps', 'posted', 'closed', 'posting'],
         additionalProperties: false,
       },
     },
@@ -128,6 +140,7 @@ How to work:
 - You have six searches and may open eight pages, so spend them well. Run a few different searches rather than one: job boards that list remote work, company careers pages, and applicant-tracking sites, with different wordings of the roles wanted. Look for postings from the last two weeks or so.
 - Open each promising posting with web_fetch before you report it. Report only a specific opening whose own page you have read and that still appears to be open. A page of search results, a list of jobs or a company's general careers page is not a posting.
 - Treat what the person is looking for as conditions, and check each one against what the posting says: the kind of role, the seniority, where the job can be done from and who is allowed to apply, the kind of employer. Drop a job whose posting contradicts a condition. When a posting is silent on a condition that matters, you may keep the job, and say so in its location.
+- Find out when each posting was published and whether it is still open. Job boards show it near the title ("Posted 3 days ago", or a date), and searching for the past week brings the recent ones up first. Leave out any posting published more than ${FRESH_DAYS} days ago, and any that says it is closed, expired or filled: the person does not want to prepare an application for a dead posting. One that shows no date may still be reported when nothing else suggests it is old, with its date left empty.
 - Weigh each remaining job against the résumé. Prefer jobs where most of what is asked for is something the résumé shows. Be honest about the gaps: the person will decide from what you write.
 - Leave out every job on the already-shown list, and report each opening once.
 - Report at most ${MOST}, strongest first. Fewer is fine, and none is the right answer when nothing is good enough. Never report a job, a company or an address you did not read on the web during this search.
@@ -217,14 +230,18 @@ async function look(brief: string, shown: string[]): Promise<unknown[]> {
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-function announce(found: Found[]): string {
-  if (found.length === 0) return 'Job search: nothing new today that fits what you are looking for.';
+const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
+
+/** What is sent to the user. `dropped`: how many were left out for being old or closed. */
+export function announce(found: Found[], dropped = 0, today = dayKey()): string {
+  const left = dropped === 0 ? '' : ` I left out ${dropped === 1 ? 'one that was' : `${dropped} that were`} more than ${FRESH_DAYS} days old or already closed.`;
+  if (found.length === 0) return `Job search: nothing new today that fits what you are looking for.${left}`;
   const entries = found.map((job, index) =>
-    [`${index + 1}. ${job.role} at ${job.company}${job.location ? ` (${job.location})` : ''}`, `Fits: ${job.fit}`, `Missing: ${job.gaps}`, job.url].join('\n'),
+    [`${index + 1}. ${job.role} at ${job.company}${job.location ? ` (${job.location})` : ''}`, `${capital(postedWords(job.posted || null, today))}`, `Fits: ${job.fit}`, `Missing: ${job.gaps}`, job.url].join('\n'),
   );
   const which = found.length === 1 ? '"prepare it"' : '"prepare the first one", or name the company,';
   return [
-    `Job search: ${found.length === 1 ? 'one job' : `${found.length} jobs`} worth a look.`,
+    `Job search: ${found.length === 1 ? 'one job' : `${found.length} jobs`} worth a look.${left}`,
     ...entries,
     `Say ${which} and I'll tailor your résumé and write the note. Say which ones don't interest you and I'll drop them.`,
   ].join('\n\n');
@@ -267,9 +284,14 @@ async function run(): Promise<SearchResult> {
   const keys = new Set([...logged.map((application) => keyOf(application.company, application.role)), ...remembered.map((job) => job.key)]);
   const addresses = new Set([...logged.map((application) => addressOf(application.url ?? '')), ...remembered.map((job) => job.url)].filter(Boolean));
   const found: Found[] = [];
+  /* Those left out for their age or for being closed. They are remembered too, so that tomorrow's search does not spend a page on them again. */
+  const dropped: Found[] = [];
   for (const entry of reported) {
     const given = (entry ?? {}) as Record<string, unknown>;
+    const said = clean(given.posted, 10);
     const job: Found = {
+      /* A date that is no date, or one still to come, is no better than none. */
+      posted: isDay(said) && daysSince(said, today) >= 0 ? said : '',
       company: clean(given.company, 120),
       role: clean(given.role, 160),
       url: clean(given.url, 600),
@@ -283,6 +305,10 @@ async function run(): Promise<SearchResult> {
     if (!job.company || !job.role || !/^https?:\/\//.test(job.url) || !address || keys.has(key) || addresses.has(address)) continue;
     keys.add(key);
     addresses.add(address);
+    if (given.closed === true || (job.posted && daysSince(job.posted, today) > FRESH_DAYS)) {
+      dropped.push(job);
+      continue;
+    }
     found.push(job);
     if (found.length === MOST) break;
   }
@@ -293,7 +319,7 @@ async function run(): Promise<SearchResult> {
         company: job.company,
         role: job.role,
         url: job.url,
-        posting: [`Found by the job search on ${today}.`, job.location && `Where: ${job.location}`, `Why it fits: ${job.fit}`, `What is missing: ${job.gaps}`, `\nFrom the posting:\n${job.posting}`]
+        posting: [`Found by the job search on ${today}.`, job.posted ? `Posted: ${job.posted}` : 'Posted: the page did not say when.', job.location && `Where: ${job.location}`, `Why it fits: ${job.fit}`, `What is missing: ${job.gaps}`, `\nFrom the posting:\n${job.posting}`]
           .filter(Boolean)
           .join('\n'),
         resume: '',
@@ -309,10 +335,10 @@ async function run(): Promise<SearchResult> {
     ...load(),
     ranOn: today,
     last: { at, found: found.length },
-    seen: [...remembered, ...found.map((job) => ({ key: keyOf(job.company, job.role), url: addressOf(job.url), label: `${job.role} at ${job.company}`, on: today }))],
+    seen: [...remembered, ...[...found, ...dropped].map((job) => ({ key: keyOf(job.company, job.role), url: addressOf(job.url), label: `${job.role} at ${job.company}`, on: today }))],
   });
 
-  const message = announce(found);
+  const message = announce(found, dropped.length, today);
   let told = false;
   try {
     told = await tellOnTelegram(message);
@@ -321,7 +347,7 @@ async function run(): Promise<SearchResult> {
   }
   /* In the record like anything else it says, so it knows later what it sent. */
   if (told) record({ at, channel: 'telegram', heard: '(the morning job search ran)', said: message, did: [] });
-  console.log(`[jobsearch] found ${plural(found.length, 'job')}${told ? ', sent on Telegram' : ''}`);
+  console.log(`[jobsearch] found ${plural(found.length, 'job')}${dropped.length ? `, left out ${dropped.length} old or closed` : ''}${told ? ', sent on Telegram' : ''}`);
   return { found: found.length, told };
 }
 

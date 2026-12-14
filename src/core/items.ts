@@ -204,6 +204,8 @@ export interface GuitarSession {
   timing?: { mean: number; spread: number; on: number; of: number; measured: boolean };
   /** check: how many of the chord's strings rang clearly. */
   strings?: { ring: number; of: number };
+  /** What the coach remarked on while it was played and when it ended, in its own words. */
+  notes?: string[];
 }
 
 /** Everything behind the Guitar screen's progress. */
@@ -309,6 +311,29 @@ export const isOpen = (application: Application) => application.status !== 'reje
 /** A job the morning search turned up that the user has not acted on: nothing has been written for it yet. */
 export const isFind = (application: Application) => application.status === 'found';
 
+/** A posting older than this many days is not worth preparing for: by then most have closed. */
+export const FRESH_DAYS = 7;
+
+/**
+ * The day a found job's posting was published, when the search could tell.
+ * It is kept as a line of the posting's text ("Posted: 2026-12-11"), where
+ * the user reads it and the résumé writer sees it too.
+ */
+export function postedOn(application: Pick<Application, 'posting'>): string | null {
+  const day = /^Posted: (\d{4}-\d{2}-\d{2})\b/m.exec(application.posting)?.[1];
+  return day && isDay(day) ? day : null;
+}
+
+/** How many days ago a day was. */
+export const daysSince = (day: string, today = dayKey()) => Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${day}T12:00:00Z`)) / 86_400_000);
+
+/** "posted 3 days ago", or that the posting did not say. */
+export function postedWords(day: string | null, today = dayKey()): string {
+  if (!day) return 'posting date not given';
+  const days = daysSince(day, today);
+  return days <= 0 ? 'posted today' : days === 1 ? 'posted yesterday' : `posted ${days} days ago`;
+}
+
 /** Whether an application at this stage has gone to the employer. */
 export const wasSent = (status: ApplicationStatus) => status !== 'found' && status !== 'drafted';
 
@@ -351,7 +376,7 @@ function describeFinds(finds: Application[]) {
   const older = finds.length - batch.length;
   return [
     `Jobs the search found on ${latest}, in the order they were sent to the user, none acted on yet:`,
-    ...batch.map((application, index) => `${index + 1}. [${application.id}] ${application.role} at ${application.company}`),
+    ...batch.map((application, index) => `${index + 1}. [${application.id}] ${application.role} at ${application.company} (${postedWords(postedOn(application))})`),
     ...(older ? [`(${older} older finds are still waiting; get_applications lists them.)`] : []),
   ].join('\n');
 }
@@ -386,6 +411,15 @@ export type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 /** The screens the assistant can take the user through one thing at a time: the rows of a list, or the named parts of a screen (see `sections.ts`). */
 export const TOURED = ['ideas', 'memory', 'jobs', 'activity', 'discuss', 'today', 'health', 'habits', 'guitar', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
 
+/** One control on the screen to be worked as the user's hand would: pressed, switched, chosen from or typed into. */
+export interface Press {
+  id: string;
+  /** on or off for a toggle, the choice for a picker, the words for a field. */
+  value?: string;
+  /** The user has said yes to it, for a control that removes, sends or undoes. */
+  confirmed?: boolean;
+}
+
 /** What the assistant asks of the page, sent with the reply it belongs to. */
 export interface ScreenControl {
   /** The screen to open. */
@@ -406,6 +440,12 @@ export interface ScreenControl {
   microphone?: boolean;
   /** Switch the wake word on or off. */
   wake?: boolean;
+  /** Work one control on the screen. */
+  press?: Press;
+  /** Say which controls are on the screen in front; `within` one part or row of it. */
+  see?: { within?: string };
+  /** The page is to say what came of `press` or `see`, to /api/control/answer under this token. */
+  token?: string;
 }
 
 /** What the page says about itself with each message, so the assistant's tools can answer for what they did. */
@@ -446,10 +486,64 @@ export const isLater = (item: Item) =>
 export const repeatLabel = (item: Item) =>
   item.repeat === 'daily' ? 'every day' : item.repeat === 'weekly' ? `every ${WEEKDAYS[item.weekday ?? 0]}` : '';
 
+/** The headings the task list is read under, in the order they come. */
+export type TaskGroupId = 'overdue' | 'today' | 'tomorrow' | 'week' | 'later' | 'none';
+export const TASK_GROUPS: readonly { id: TaskGroupId; title: string }[] = [
+  { id: 'overdue', title: 'Overdue' },
+  { id: 'today', title: 'Today' },
+  { id: 'tomorrow', title: 'Tomorrow' },
+  { id: 'week', title: 'This week' },
+  { id: 'later', title: 'Later' },
+  { id: 'none', title: 'No date' },
+];
+
+const daysOn = (from: Date, days: number) => {
+  const date = new Date(from);
+  date.setDate(date.getDate() + days);
+  return dayKey(date);
+};
+
+/** The day a task is next for: today for one done every day, the coming weekday for a weekly one, its date for a dated one. Null when it has none. */
+export function taskDay(item: Item, now = new Date()): string | null {
+  if (item.repeat === 'daily') return dayKey(now);
+  if (item.repeat === 'weekly') return daysOn(now, ((item.weekday ?? 0) - now.getDay() + 7) % 7);
+  return item.date ?? null;
+}
+
+/**
+ * The heading a task belongs under. "This week" is the six days from
+ * today, not what is left until Sunday, so that a week's plan stays in
+ * one run whichever day it is read on. A task past its day is overdue
+ * until it is ticked, and then it is among today's.
+ */
+export function taskGroup(item: Item, now = new Date()): TaskGroupId {
+  const day = taskDay(item, now);
+  if (!day) return 'none';
+  const today = dayKey(now);
+  if (day < today) return item.doneOn === today ? 'today' : 'overdue';
+  if (day === today) return 'today';
+  if (day === daysOn(now, 1)) return 'tomorrow';
+  return day <= daysOn(now, 6) ? 'week' : 'later';
+}
+
+/** Tasks by name, for someone looking one up. */
+export const tasksByName = (tasks: Item[]) => [...tasks].sort((a, b) => a.text.localeCompare(b.text, undefined, { sensitivity: 'base', numeric: true }));
+
 /** Items of one kind in the order they should be dealt with. */
-export function sortItems(kind: Kind, from: Item[]) {
+export function sortItems(kind: Kind, from: Item[], now = new Date()) {
   const list = from.filter((item) => item.kind === kind);
-  if (kind === 'task') return list.sort((a, b) => Number(b.important ?? false) - Number(a.important ?? false));
+  if (kind === 'task') {
+    /* By heading, then by day, the important ones first within a day, and otherwise as they were added. */
+    const today = dayKey(now);
+    const placed = list.map((item, added) => {
+      const group = taskGroup(item, now);
+      /* One ticked late is among today's, not ahead of them. */
+      return { item, added, group: TASK_GROUPS.findIndex((heading) => heading.id === group), day: group === 'today' ? today : (taskDay(item, now) ?? '') };
+    });
+    return placed
+      .sort((a, b) => a.group - b.group || a.day.localeCompare(b.day) || Number(b.item.important ?? false) - Number(a.item.important ?? false) || (a.item.time ?? '99').localeCompare(b.item.time ?? '99') || a.added - b.added)
+      .map(({ item }) => item);
+  }
   return list.sort((a, b) =>
     `${a.date ?? ''} ${a.time ?? '99'}`.localeCompare(`${b.date ?? ''} ${b.time ?? '99'}`),
   );

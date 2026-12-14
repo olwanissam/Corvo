@@ -1,9 +1,12 @@
-import { chordOf, sessionWords } from '../core/guitar.ts';
+import { assistant } from '../core/assistant';
+import { chordOf, guitarNow, sessionWords, type GuitarNow } from '../core/guitar.ts';
 import { guitarLog } from '../core/guitarLog';
+import { dayKey } from '../core/items';
 import { conversation } from '../voice/conversation';
 import { speaker } from '../voice/speaker';
 import { Analyser, type Listener } from './analyser.ts';
 import { CLICK_HZ, ClickTrack } from './beat.ts';
+import { PlayCoach, TunerCoach, aimReached, endLine, freshMemory } from './coach.ts';
 import { BEATS, Changes, Freestyle, PlayAlong, StringCheck, Tuner, type ChangesView, type CheckView, type FreestyleView, type PlayView, type Result, type TunerView } from './drills.ts';
 
 /**
@@ -16,6 +19,12 @@ import { BEATS, Changes, Freestyle, PlayAlong, StringCheck, Tuner, type ChangesV
  * help a voice treat a ringing string as noise and wear it away, so they are
  * off here, and the assistant's own listening is closed while this listens:
  * it would take a guitar for someone speaking.
+ *
+ * It is also where the coach's remarks are said (`coach.ts` decides what
+ * and when). One made while a drill listens is played beside the click,
+ * and what the microphone hears while it sounds is set aside, as with the
+ * chord names; one made when a drill ends is said in the assistant's own
+ * voice, before its microphone opens again.
  */
 
 export type Mode = 'tuner' | 'check' | 'changes' | 'play' | 'freestyle';
@@ -43,9 +52,14 @@ export interface DeskState {
   freestyle: FreestyleView | null;
   /** What the last drill came to, in a line, once it has been kept. */
   kept: string | null;
+  /** The coach's latest remark. */
+  remark: string | null;
+  /** The coach's remarks are made at all, and aloud when the voice is on. */
+  coaching: boolean;
 }
 
-let state: DeskState = { mode: null, opening: false, problem: null, level: 0, tuner: null, check: null, changes: null, play: null, freestyle: null, kept: null };
+const COACHING_KEY = 'guitar-coach';
+let state: DeskState = { mode: null, opening: false, problem: null, level: 0, tuner: null, check: null, changes: null, play: null, freestyle: null, kept: null, remark: null, coaching: localStorage.getItem(COACHING_KEY) !== 'false' };
 const listeners = new Set<() => void>();
 function set(patch: Partial<DeskState>) {
   state = { ...state, ...patch };
@@ -83,6 +97,25 @@ let turn = 0;
 let click: { track: ClickTrack; next: number; timer: number; options: PlayOptions; clips: Map<string, AudioBuffer> } | null = null;
 let dirty = false;
 let resumeTalk = false;
+/** When the drill last heard something it could use, and a count that tells one strum from the next. */
+let heardAt = 0;
+let strumsSeen = 0;
+/** A part left listening to nothing stops by itself after this long, so that the microphone goes back to the assistant without a hand on the screen. */
+const IDLE_MS = 30_000;
+const IDLE_WORDS = 'Stopped listening: nothing was heard for half a minute.';
+
+/* The coach, for the drill that is running. */
+const memory = freshMemory();
+let tunerCoach: TunerCoach | null = null;
+let playCoach: PlayCoach | null = null;
+/** How the log stood when the drill began, and when that was. */
+let before: GuitarNow | null = null;
+let beganAt = 0;
+/** What the coach has said during this drill, kept with it for the summing up. */
+let notes: string[] = [];
+/** While the coach's voice sounds in a tuner or in freestyle, the microphone is taken to hear nothing: from and to, on the sound's own clock. */
+let deaf: [number, number] | null = null;
+const MOST_NOTES = 6;
 
 async function openMicrophone(): Promise<Open> {
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode !== 'function') throw new Error('This browser cannot listen to a microphone from this page. It needs HTTPS, or localhost.');
@@ -119,7 +152,8 @@ function close(which: Open | null) {
 /** A block of sound has come in. One from a microphone that is being let go of, whose clock is another's, is not for the drill that has started since. */
 function heard(from: Open, sound: Float32Array, first: number) {
   if (from !== open || !drill) return;
-  open.analyser.push(sound, first);
+  const at = first / open.analyser.rate;
+  open.analyser.push(deaf && at >= deaf[0] && at <= deaf[1] ? new Float32Array(sound.length) : sound, first);
   if (click && drill instanceof PlayAlong) drill.delay = click.track.upTo((first + sound.length) / open.analyser.rate);
   if (dirty) return;
   dirty = true;
@@ -131,25 +165,81 @@ function show() {
   dirty = false;
   if (!drill || !state.mode || !open) return;
   const level = open.analyser.level;
-  if (drill instanceof Tuner) set({ level, tuner: drill.view() });
-  else if (drill instanceof Freestyle) set({ level, freestyle: drill.view() });
-  else if (drill instanceof PlayAlong) set({ level, play: { ...drill.view(), bpm: drill.bpm, delayMeasured: drill.delay.measured, calls: click?.options.calls ?? false } });
-  else if (drill instanceof StringCheck) {
-    set({ level, check: drill.view() });
-    if (drill.done) finish(drill.result());
+  const now = performance.now();
+  if (drill instanceof Tuner) {
+    const view = drill.view();
+    if (view?.fresh) heardAt = now;
+    set({ level, tuner: view });
+    remark(tunerCoach?.hear(view, now / 1000));
+  } else if (drill instanceof Freestyle) {
+    const view = drill.view();
+    if (view.label) heardAt = now;
+    set({ level, freestyle: view });
+    remark(aimReached(before, view.seconds, memory, dayKey()));
+  } else if (drill instanceof PlayAlong) {
+    const view = drill.view();
+    if (view.strums !== strumsSeen) heardAt = now;
+    strumsSeen = view.strums;
+    set({ level, play: { ...view, bpm: drill.bpm, delayMeasured: drill.delay.measured, calls: click?.options.calls ?? false } });
+    remark(playCoach?.hear(view, drill.delay.measured) ?? aimReached(before, (now - beganAt) / 1000, memory, dayKey()));
+  } else if (drill instanceof StringCheck) {
+    const view = drill.view();
+    if (view.hearing) heardAt = now;
+    set({ level, check: view });
+    if (drill.done) return finish(drill.result());
   } else if (drill instanceof Changes) {
+    heardAt = now;
     set({ level, changes: drill.view() });
     if (drill.done) {
       tick(open.ctx.currentTime + 0.05, true);
       tick(open.ctx.currentTime + 0.25, true);
-      finish(drill.result());
+      return finish(drill.result());
     }
   }
+  if (now - heardAt > IDLE_MS) finish(drill instanceof PlayAlong || drill instanceof Freestyle ? drill.result() : null, IDLE_WORDS);
 }
 
-/** Stop listening and keep what the drill measured, if it measured anything. */
-function finish(result: Result | null) {
-  turn++;
+/** The coach has something to say while the drill listens: show it, and say it if the voice is on. */
+function remark(words: string | null | undefined) {
+  if (!words || !state.coaching || !open) return;
+  notes.push(words);
+  set({ remark: words });
+  if (!speaker.isEnabled()) return;
+  const from = open;
+  const mine = turn;
+  void voiceOf(from.ctx, words).then((clip) => {
+    if (!clip || mine !== turn || open !== from) return;
+    const { ctx } = from;
+    let at = ctx.currentTime + 0.05;
+    if (drill instanceof PlayAlong && click) {
+      /* Just after the first strum of the next bar, and over before that bar's chord is called. Where the tempo leaves no room for both, the remark is only shown. */
+      const { track } = click;
+      const beat = Math.ceil((ctx.currentTime + 0.1 - track.first) / track.period / BEATS) * BEATS;
+      at = track.first + beat * track.period + SAID_AFTER_S;
+      const called = track.first + (beat + BEATS - 2) * track.period + SAID_AFTER_S;
+      if (click.options.calls && at + clip.duration > called - 0.1) return;
+      drill.hush(at, at + clip.duration);
+    } else deaf = [at - 0.05, at + clip.duration + 0.3];
+    const voice = ctx.createBufferSource();
+    voice.buffer = clip;
+    voice.connect(ctx.destination);
+    voice.start(at);
+  });
+}
+
+/**
+ * Stop listening and keep what the drill measured, if it measured anything.
+ * `why`: it stopped by itself, and this says so. `quiet`: nothing is said
+ * aloud of how it went, because the user has turned to something else.
+ */
+function finish(result: Result | null, why?: string, quiet = false) {
+  const mine = ++turn;
+  const ended = state.coaching ? endLine(result, before, memory, dayKey(), drill instanceof StringCheck ? drill.view() : undefined) : null;
+  const said = [...notes, ...(ended ? [ended] : [])].slice(-MOST_NOTES);
+  notes = [];
+  tunerCoach = null;
+  playCoach = null;
+  deaf = null;
   /* The microphone is let go of a moment later: the last clicks are still to sound. */
   const closing = open;
   window.setTimeout(() => close(closing), 400);
@@ -158,10 +248,17 @@ function finish(result: Result | null) {
   open = null;
   click = null;
   drill = null;
-  set({ mode: null, opening: false, level: 0 });
-  if (result) void guitarLog.add(result).then((trouble) => set({ kept: trouble ?? `Kept: ${sessionWords({ ...result, id: '', at: '', day: '' })}.` }));
-  if (resumeTalk) conversation.start();
-  resumeTalk = false;
+  set({ mode: null, opening: false, level: 0, remark: ended ?? (why ? null : state.remark), ...(why && { kept: why }) });
+  if (result) void guitarLog.add({ ...result, ...(said.length > 0 && { notes: said }) }).then((trouble) => set({ kept: [why, trouble ?? `Kept: ${sessionWords({ ...result, id: '', at: '', day: '' })}.`].filter(Boolean).join(' ') }));
+  /* The assistant's microphone opens again once the coach has had its say, so that it does not hear itself. Nothing is owed if another drill has started by then. */
+  const back = () => {
+    if (mine !== turn) return;
+    if (resumeTalk) conversation.start();
+    resumeTalk = false;
+  };
+  const aloud = [ended, why && resumeTalk ? 'I have stopped listening to the guitar.' : null].filter(Boolean).join(' ');
+  if (aloud && !quiet && speaker.isEnabled()) void assistant.say(aloud).then(back, back);
+  else back();
 }
 
 /** One click of the metronome at a moment of the sound's own clock. Only high sound, where no string is, so that it is never taken for a strum. */
@@ -182,20 +279,21 @@ function tick(at: number, strong: boolean) {
 /** How long after the third strum the next chord is said. */
 const SAID_AFTER_S = 0.15;
 
-/** The voice saying a chord's name, fetched once and kept for this visit. */
+/** The voice saying a sentence, fetched once and kept for this visit: a chord is called many times, and the coach's remarks repeat. */
 const clips = new Map<string, Promise<AudioBuffer | null>>();
-function clipOf(ctx: AudioContext, chord: string): Promise<AudioBuffer | null> {
-  let clip = clips.get(chord);
+function voiceOf(ctx: AudioContext, words: string): Promise<AudioBuffer | null> {
+  let clip = clips.get(words);
   if (!clip) {
-    clip = fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `${chordOf(chord)!.name}.` }) })
+    clip = fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: words }) })
       .then(async (response) => (response.ok ? await ctx.decodeAudioData(await response.arrayBuffer()) : null))
       .catch(() => null);
-    clips.set(chord, clip);
+    clips.set(words, clip);
     /* One that failed is asked for again next time. */
-    void clip.then((made) => made || clips.delete(chord));
+    void clip.then((made) => made || clips.delete(words));
   }
   return clip;
 }
+const clipOf = (ctx: AudioContext, chord: string) => voiceOf(ctx, `${chordOf(chord)!.name}.`);
 
 /** Send to the speaker every click, and every call of a chord, due in the next fifth of a second. */
 function schedule() {
@@ -237,11 +335,13 @@ export const desk = {
     /* The assistant's own microphone would hear the guitar as speech. It is closed for as long as this listens, and opened again after if it was open. */
     const wasTalking = resumeTalk || conversation.getState().live || conversation.getState().armed;
     resumeTalk = false;
-    desk.stop();
+    desk.stop(true);
     const mine = ++turn;
     resumeTalk = wasTalking;
     conversation.end();
-    set({ mode, opening: true, problem: null, kept: null, tuner: null, freestyle: null, play: null, ...(mode === 'check' && { check: options.resume?.view() ?? null }), ...(mode === 'changes' && { changes: null }) });
+    /* Whatever the coach was still saying of the last drill would be heard as the guitar. */
+    assistant.hush();
+    set({ mode, opening: true, problem: null, kept: null, remark: null, tuner: null, freestyle: null, play: null, ...(mode === 'check' && { check: options.resume?.view() ?? null }), ...(mode === 'changes' && { changes: null }) });
     try {
       const made = await openMicrophone();
       if (mine !== turn) return close(made);
@@ -273,6 +373,14 @@ export const desk = {
         schedule();
       }
       analyser.listener = drill;
+      heardAt = performance.now();
+      strumsSeen = 0;
+      beganAt = heardAt;
+      notes = [];
+      const log = guitarLog.get();
+      before = log ? guitarNow(log) : null;
+      tunerCoach = mode === 'tuner' ? new TunerCoach() : null;
+      playCoach = mode === 'play' ? new PlayCoach() : null;
       set({ opening: false });
     } catch (error) {
       if (mine !== turn) return;
@@ -285,11 +393,17 @@ export const desk = {
     }
   },
 
-  /** Stop listening. A drill that got far enough to say something is kept. */
-  stop() {
+  /** Whether the coach remarks on the playing. Remembered in this browser. */
+  setCoaching(on: boolean) {
+    localStorage.setItem(COACHING_KEY, JSON.stringify(on));
+    set({ coaching: on, ...(!on && { remark: null }) });
+  },
+
+  /** Stop listening. A drill that got far enough to say something is kept. `quiet`: without a word from the coach, as when the screen is closed or the user starts talking. */
+  stop(quiet = false) {
     if (!state.mode) return;
     const current = drill;
-    finish(current instanceof PlayAlong || current instanceof Freestyle ? current.result() : null);
+    finish(current instanceof PlayAlong || current instanceof Freestyle ? current.result() : null, undefined, quiet);
   },
 
   /** In the chord check, hear one string again. */
@@ -313,6 +427,6 @@ export const desk = {
 conversation.subscribe(() => {
   if (state.mode && conversation.getState().live) {
     resumeTalk = false;
-    desk.stop();
+    desk.stop(true);
   }
 });

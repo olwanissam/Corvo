@@ -8,7 +8,7 @@ import { eventsBetween, calendarConnected } from './calendar.ts';
 import { moveHome, weatherFor, WeatherError } from './weather.ts';
 import { memory } from './memory.ts';
 import { history } from './transcript.ts';
-import { MEMORY_KINDS, SCROLL_DIRECTIONS, TOURED, TOUR_PACES, isFind, type MemoryKind, type ScrollDirection, type TourPace } from '../src/core/items.ts';
+import { MEMORY_KINDS, SCROLL_DIRECTIONS, TOURED, TOUR_PACES, isFind, postedOn, postedWords, type MemoryKind, type ScrollDirection, type TourPace } from '../src/core/items.ts';
 import { LedgerError, addEntry, categorizeOpen, createAccount, overview, removeEntry, transactions } from './ledger.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
@@ -16,6 +16,7 @@ import { activity, clip } from './activity.ts';
 import { wakePhrase } from './wake.ts';
 import { HealthError, health } from './health.ts';
 import { guitar } from './guitar.ts';
+import type { HandAnswer } from './hands.ts';
 import { HabitError, habits } from './habits.ts';
 import { HABIT_ICONS, HABIT_SOURCES, MUSCLES } from '../src/core/items.ts';
 import { habitWords } from '../src/core/strength.ts';
@@ -568,6 +569,35 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
     },
   },
   {
+    name: 'press_control',
+    description:
+      "Work one control on the user's screen as their hand would: press a button, switch a toggle, choose from a picker or type into a field. This is for what has no tool of its own: starting and stopping the guitar drills, choosing their chords and tempo, a screen's filters, pickers and buttons. Where a tool does the thing itself (ticking or changing an item, marking a habit, logging health, your voice and the wake word, opening a screen), use that tool. `screen` opens that screen first when it is not the one in front. On the Guitar screen the ids are: guitar-tuner-go, guitar-check-go, guitar-changes-go, guitar-freestyle-go and guitar-play-go (value on starts that part listening, off stops it); guitar-check-chord (value Em, Am, C, G, D, A, E or Dm); guitar-changes-first and guitar-changes-second (the two chords of one-minute changes); guitar-play-tempo (strums a minute, 40 to 120 in tens); guitar-play-calls (on or off: whether you say the next chord); guitar-play-chord-Em and the like (on or off: whether play along uses that chord); guitar-aim (minutes a day); guitar-coach (on or off: whether the coach remarks aloud on the playing as it goes). The tuner takes no string: it names whichever string is played. Every other control has an id too: get it from see_controls, never guess one. Several calls in one turn are carried out in order, so \"check my G chord\" is guitar-check-chord with value G and then guitar-check-go with value on. Say your few words first and make the calls in the same turn, as with show_screen: the result says what really happened, and only when something failed are you asked again, to say so. Anything that starts the guitar listening begins the moment you stop speaking, and your own microphone is closed while it listens, so keep that reply to one short sentence that also says how they get you back: the wake word, pressing Stop, or half a minute of silence, after which it stops by itself. A control that removes, sends or undoes something is refused until the user has said yes to exactly that: ask, and call again with confirmed true once they have. It works only while the user is talking to you on the screen.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The id of the control.' },
+        value: { type: 'string', description: 'on or off for a toggle or a part that listens (left out, it is flipped); the choice for a picker, by its name or number; the words for a field. Left out for a plain button.' },
+        screen: { type: 'string', enum: [...SCREENS], description: 'The screen the control is on, to open it first if need be.' },
+        confirmed: { type: 'boolean', description: 'True only when the user has just said yes to this removal, sending or undoing.' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'see_controls',
+    description:
+      'The controls on the screen in front of the user right now: each with its id for press_control, what it is called, what kind it is, how it is set and what it can be set to. Call it before pressing anything whose id you have not been given, and to answer what something on the screen is set to. `screen` opens that screen first; `within` narrows the list to one part or row of the screen by its id, which a long screen needs.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        screen: { type: 'string', enum: [...SCREENS] },
+        within: { type: 'string', description: 'The id of a part of the screen or of a row on it.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'scroll_screen',
     description:
       'Scroll whichever screen is open on the user\'s screen, when they ask ("scroll down", "go back up", "to the bottom"): up or down by a page, or to the top or bottom. It works only while the user is talking to you on the screen. Say what you have to say first and call this in the same turn: your reply ends there. To go to a named part of a screen, or to take them through a screen part by part, use show_screen with id or tour instead.',
@@ -606,6 +636,8 @@ export interface Turn {
   wrote?: (application: Application, parts: { resume: boolean; note: boolean }) => void;
   /** Changes what is on the page the message came from, or its sound. Absent when it came from somewhere with no page. */
   control?: (change: ScreenControl) => void;
+  /** Has that page do something and waits for it to say what happened. */
+  ask?: (change: ScreenControl) => Promise<HandAnswer>;
   /** What that page said about itself, when it did. */
   page?: PageState;
 }
@@ -888,6 +920,29 @@ function scrollScreen(args: Record<string, unknown>, turn: Turn): Outcome {
   return { content: direction === 'top' || direction === 'bottom' ? `Scrolled to the ${direction} of whichever list is open.` : `Scrolled ${direction} by a page, if a list is open and has more that way.` };
 }
 
+/** Work one control on the page, and say what the page said came of it. */
+async function pressControl(args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
+  if (!turn.ask) return problem(NO_SCREEN);
+  const id = typeof args.id === 'string' ? args.id.trim() : '';
+  if (!id) return problem('id must be the id of a control. see_controls lists those on the screen.');
+  if (args.screen !== undefined && !(SCREENS as readonly unknown[]).includes(args.screen)) return problem(`screen must be one of: ${SCREENS.join(', ')}.`);
+  const value = args.value === undefined || args.value === null ? undefined : typeof args.value === 'boolean' ? (args.value ? 'on' : 'off') : String(args.value).trim();
+  const answer = await turn.ask({
+    ...(args.screen !== undefined && { open: args.screen as Screen, asked: true }),
+    press: { id, ...(value !== undefined && value !== '' && { value }), ...(args.confirmed === true && { confirmed: true }) },
+  });
+  return answer.ok ? { content: answer.text } : problem(answer.text);
+}
+
+/** The controls on the page in front of the user, as the page tells them. */
+async function seeControls(args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
+  if (!turn.ask) return problem(NO_SCREEN);
+  if (args.screen !== undefined && !(SCREENS as readonly unknown[]).includes(args.screen)) return problem(`screen must be one of: ${SCREENS.join(', ')}.`);
+  const within = typeof args.within === 'string' && args.within.trim() ? args.within.trim() : undefined;
+  const answer = await turn.ask({ ...(args.screen !== undefined && { open: args.screen as Screen, asked: true }), see: { ...(within && { within }) } });
+  return answer.ok ? { content: answer.text } : problem(answer.text);
+}
+
 /** Switch the voice, the listening or the wake word on the page. */
 function setSound(args: Record<string, unknown>, turn: Turn): Outcome {
   if (!turn.control) return problem(NO_SCREEN);
@@ -932,6 +987,8 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
 
   if (name === 'show_screen') return showScreen(args, turn);
   if (name === 'scroll_screen') return scrollScreen(args, turn);
+  if (name === 'press_control') return pressControl(args, turn);
+  if (name === 'see_controls') return seeControls(args, turn);
   if (name === 'get_guitar') {
     await guitar.ready;
     return { content: guitar.detail() };
@@ -1254,7 +1311,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     if (all.length === 0) return { content: 'No applications have been logged.' };
     return {
       content: all
-        .map((a) => `[${a.id}] ${a.role} at ${a.company}: ${a.status}${a.appliedOn ? `, sent ${a.appliedOn}` : a.status === 'found' ? ` by the search on ${a.savedAt.slice(0, 10)}` : `, prepared ${a.savedAt.slice(0, 10)}`}${a.followUpOn ? `, follow-up ${a.followUpOn}` : ''}`)
+        .map((a) => `[${a.id}] ${a.role} at ${a.company}: ${a.status}${a.appliedOn ? `, sent ${a.appliedOn}` : a.status === 'found' ? ` by the search on ${a.savedAt.slice(0, 10)}, ${postedWords(postedOn(a))}` : `, prepared ${a.savedAt.slice(0, 10)}`}${a.followUpOn ? `, follow-up ${a.followUpOn}` : ''}`)
         .join('\n'),
     };
   }

@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ASSISTANT_NAME } from '../config';
+import { ask } from '../core/brain';
 import { CHORDS, COUNTS_FROM_MINUTES, ON_THE_BEAT_MS, STRINGS, chordOf, guitarNow, leanOf, pairOf, secondsByDay, sessionWords, type Chord } from '../core/guitar';
 import { guitarLog } from '../core/guitarLog';
 import { dayKey, type Guitar as GuitarData } from '../core/items';
@@ -34,11 +35,13 @@ function useKept<T>(name: string, first: T): [T, (value: T) => void] {
   ];
 }
 
+const NAMES: Record<Mode, string> = { tuner: 'Tuner', check: 'Chord check', changes: 'One-minute changes', play: 'Play along', freestyle: 'Freestyle' };
+
 /** The button that starts a part listening, and stops it. */
 function Go({ mode, start, state, label = 'Start' }: { mode: Mode; start: () => void; state: DeskState; label?: string }) {
   const mine = state.mode === mode;
   return (
-    <button className="go" aria-pressed={mine} disabled={mine && state.opening} onClick={() => (mine ? desk.stop() : start())}>
+    <button className="go" aria-pressed={mine} aria-label={`${NAMES[mode]}: ${mine ? 'stop listening' : 'start listening'}`} data-control={`guitar-${mode}-go`} data-listens="" disabled={mine && state.opening} onClick={() => (mine ? desk.stop() : start())}>
       {mine ? (state.opening ? 'Opening the microphone…' : 'Stop') : label}
     </button>
   );
@@ -95,9 +98,14 @@ const verdictWords = (verdict: StringVerdict, wanted: string) =>
 
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 
-function Today({ log, today }: { log: GuitarData; today: string }) {
+function Today({ log, today, state }: { log: GuitarData; today: string; state: DeskState }) {
   const now = guitarNow(log, today);
   const minutes = Math.floor(now.today / 60);
+  /* The summing up is the assistant's: it is asked in words, as if the user had asked, and answers on the main page. */
+  const sumUp = () => {
+    session.showGuitar(false);
+    void ask('How did my guitar practice go today? Sum it up in a few sentences and say what to work on next.');
+  };
   return (
     <section className="today" aria-label={TODAY.name} data-id={TODAY.id} data-region="">
       <div className="row">
@@ -109,7 +117,7 @@ function Today({ log, today }: { log: GuitarData; today: string }) {
         </span>
         <label>
           Aim for
-          <select value={now.aim} onChange={(event) => void guitarLog.setAim(Number(event.target.value))}>
+          <select value={now.aim} data-control="guitar-aim" onChange={(event) => void guitarLog.setAim(Number(event.target.value))}>
             {[...new Set([5, 10, 15, 20, 30, 45, 60, now.aim])]
               .sort((a, b) => a - b)
               .map((aim) => (
@@ -119,6 +127,18 @@ function Today({ log, today }: { log: GuitarData; today: string }) {
               ))}
           </select>
         </label>
+      </div>
+      <div className="row">
+        <label className="tick">
+          <input type="checkbox" checked={state.coaching} data-control="guitar-coach" onChange={(event) => desk.setCoaching(event.target.checked)} />
+          The coach speaks up while you play
+        </label>
+        <span className="spacer" />
+        {log.sessions.some((session) => session.day === today) && (
+          <button data-control="guitar-sum-up" disabled={state.mode !== null} onClick={sumUp}>
+            Ask {ASSISTANT_NAME} how it went
+          </button>
+        )}
       </div>
       <p className="quiet">
         {now.week} of the last 7 days practised. A day counts from {COUNTS_FROM_MINUTES} minutes of the drills below; the tuner does not count. While a part is listening, {ASSISTANT_NAME}'s own microphone is closed, and it opens again when you stop.
@@ -173,7 +193,7 @@ function CheckPart({ state }: { state: DeskState }) {
         {listening && <Level state={state} />}
         <Go mode="check" state={state} start={() => void desk.start('check', { chord: chord.id })} label={check && check.next === null ? 'Check it again' : 'Start'} />
       </div>
-      <div className="chords" role="radiogroup" aria-label="The chord to check">
+      <div className="chords" role="radiogroup" aria-label="The chord to check" data-control="guitar-check-chord">
         {CHORD_PICK.map((pick) => (
           <button key={pick.id} role="radio" aria-checked={pick.id === chord.id} disabled={listening} onClick={() => (setId(pick.id), desk.clear('check'))}>
             {pick.id}
@@ -188,7 +208,7 @@ function CheckPart({ state }: { state: DeskState }) {
             const wanted = NOTE_NAMES[(STRINGS[string].note + chord.frets[string]) % 12];
             return (
               <li key={string} data-state={verdict?.state ?? (check?.next === string && listening ? 'next' : undefined)}>
-                <button disabled={!check} title="Hear this string again" onClick={() => desk.again(string)}>
+                <button disabled={!check} title="Hear this string again" data-listens="" onClick={() => desk.again(string)}>
                   {STRING_WORDS[string]}
                 </button>
                 <span>{verdict ? verdictWords(verdict, wanted) : check?.next === string && listening ? (check.hearing ? 'listening…' : 'pick it now') : ''}</span>
@@ -228,7 +248,7 @@ function ChangesPart({ state, log }: { state: DeskState; log: GuitarData }) {
       </div>
       <div className="row">
         {([0, 1] as const).map((at) => (
-          <select key={at} value={pair[at]} disabled={going} aria-label={at === 0 ? 'The first chord' : 'The second chord'} onChange={(event) => choose(at, event.target.value)}>
+          <select key={at} value={pair[at]} disabled={going} aria-label={at === 0 ? 'The first chord' : 'The second chord'} data-control={at === 0 ? 'guitar-changes-first' : 'guitar-changes-second'} onChange={(event) => choose(at, event.target.value)}>
             {CHORD_PICK.map((pick) => (
               <option key={pick.id} value={pick.id}>
                 {pick.name}
@@ -292,14 +312,14 @@ function PlayPart({ state }: { state: DeskState }) {
       <div className="row">
         <div className="chords" role="group" aria-label="The chords to be called">
           {CHORD_PICK.map((pick) => (
-            <button key={pick.id} aria-pressed={chords.includes(pick.id)} disabled={going} onClick={() => toggle(pick.id)}>
+            <button key={pick.id} aria-pressed={chords.includes(pick.id)} aria-label={`Use ${pick.name}`} data-control={`guitar-play-chord-${pick.id}`} disabled={going} onClick={() => toggle(pick.id)}>
               {pick.id}
             </button>
           ))}
         </div>
         <label>
           Tempo
-          <select value={bpm} disabled={going} onChange={(event) => setBpm(Number(event.target.value))}>
+          <select value={bpm} disabled={going} data-control="guitar-play-tempo" onChange={(event) => setBpm(Number(event.target.value))}>
             {TEMPOS.map((tempo) => (
               <option key={tempo} value={tempo}>
                 {tempo} a minute
@@ -308,7 +328,7 @@ function PlayPart({ state }: { state: DeskState }) {
           </select>
         </label>
         <label className="tick">
-          <input type="checkbox" checked={calls} disabled={going} onChange={(event) => setCalls(event.target.checked)} />
+          <input type="checkbox" checked={calls} disabled={going} data-control="guitar-play-calls" onChange={(event) => setCalls(event.target.checked)} />
           Say the next chord
         </label>
       </div>
@@ -451,7 +471,7 @@ function Progress({ log, today }: { log: GuitarData; today: string }) {
                     {sessionWords(entry)}
                     {entry.timing && !entry.timing.measured ? ' (timing approximate)' : ''}
                   </span>
-                  <button aria-label={`Remove: ${sessionWords(entry)}`} title="Remove" onClick={() => void guitarLog.remove(entry.id)}>
+                  <button aria-label={`Remove: ${sessionWords(entry)}`} title="Remove" data-risky="" onClick={() => void guitarLog.remove(entry.id)}>
                     ×
                   </button>
                 </li>
@@ -472,7 +492,7 @@ export function Guitar() {
   const today = dayKey();
 
   useEffect(() => {
-    if (!open) return desk.stop();
+    if (!open) return desk.stop(true);
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && session.showGuitar(false);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -495,7 +515,7 @@ export function Guitar() {
             <p className="hint">Looking it up…</p>
           ) : (
             <>
-              <Today log={log} today={today} />
+              <Today log={log} today={today} state={state} />
               {state.problem && (
                 <p className="trouble" role="alert">
                   {state.problem}
@@ -504,6 +524,12 @@ export function Guitar() {
               {state.kept && !state.mode && (
                 <p className="kept" role="status">
                   {state.kept}
+                </p>
+              )}
+              {state.remark && (
+                <p className="coach" role="status">
+                  <span>Coach</span>
+                  {state.remark}
                 </p>
               )}
               <div className="pair">

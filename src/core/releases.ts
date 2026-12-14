@@ -17,6 +17,45 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-14',
+    title: 'Corvo can press things for you',
+    changes: [
+      { kind: 'new', text: 'Corvo can now work the controls on a screen, not only open it. "Start the tuner", "check my G chord", "set the tempo to 80 and stop calling the chords", "set my guitar aim to 20 minutes", "sort my tasks by name", "track chess as a habit": he presses the button, flips the switch, picks from the list or fills in the box, as your hand would. It works on every screen, and what he pressed lights up for a moment so you can see it.' },
+      { kind: 'new', text: 'Ask "what is the tempo set to" or "what can I press here" and he looks at the screen in front of you and tells you.' },
+      { kind: 'new', text: 'Anything that removes, sends or undoes something is not pressed until you have said yes to it.' },
+      { kind: 'new', text: 'A guitar drill started by voice begins listening the moment he stops talking. To get him back, say the wake word, press Stop, or just stop playing: after half a minute of silence the drill stops by itself, he says so, and his microphone opens again.' },
+      { kind: 'fixed', text: 'He said "the tuner is open" when he had only opened the Guitar screen and could not press Start. He now reports only what a press on the screen really did, and says so when it did not work.' },
+    ],
+  },
+  {
+    date: '2026-12-14',
+    title: 'The guitar coach speaks up',
+    changes: [
+      { kind: 'new', text: 'The guitar coach now talks while you play, and only when there is something worth saying. In the tuner he tells you a string is flat or sharp and which way to turn it, and when it is in tune, so you can keep your eyes on the pegs. Playing along, he says so if a chord comes out wrong twice, if you keep rushing or dragging and by about how much, when you are back on the click, and at eight and sixteen clean bars.' },
+      { kind: 'new', text: 'When a drill ends he says how it went: which string of the chord did not ring and what usually fixes it (and when the same string fails again, or rings at last), whether a minute of changes beat your best, how many chords were right. He also says when you reach your minutes for the day.' },
+      { kind: 'new', text: 'These remarks come from simple rules on this computer, not from the AI, so they are quick and add nothing to the bill beyond the voice. They are kept with the session, and "Ask Corvo how it went" on the Guitar screen (or just asking him) has him sum up the practice from them.' },
+      { kind: 'new', text: 'The last remark is also shown on the screen, for when the voice is muted. To practise without remarks, untick "The coach speaks up while you play", or tell him to switch the coach off.' },
+      { kind: 'new', text: 'Like the rest of the listening, this has only been tried on computer-made guitar sound so far. If he speaks too often, too seldom or at the wrong moments on your guitar, say so and the rules can be adjusted.' },
+    ],
+  },
+  {
+    date: '2026-12-14',
+    title: 'Posting dates on found jobs',
+    changes: [
+      { kind: 'new', text: 'The morning job search now finds out when each posting was published. Anything more than 7 days old, or marked closed, expired or filled, is left out before the list is sent, and the message says how many were left out.' },
+      { kind: 'new', text: 'Each job in the Telegram list and on the Jobs screen says how old its posting is ("posted 3 days ago"), or that the page gave no date. A find that has been waiting on the Jobs screen until its posting is over a week old is marked as one that may have closed.' },
+    ],
+  },
+  {
+    date: '2026-12-14',
+    title: 'Tasks by day',
+    changes: [
+      { kind: 'improved', text: 'The task list is now read under headings: Overdue, Today, Tomorrow, This week, Later and No date. Within a day the important ones come first. A weekly task sits under the day it is next due, so a plan like the week\'s gym split reads in order.' },
+      { kind: 'new', text: 'A task past its date is shown at the top under Overdue with the day it was due, until you tick it.' },
+      { kind: 'new', text: 'The A–Z button on the Tasks card sorts the list by name instead, and remembers your choice.' },
+    ],
+  },
+  {
+    date: '2026-12-14',
     title: 'Guitar practice coach',
     changes: [
       { kind: 'new', text: 'A Guitar screen, in the menu or by asking ("open the guitar screen", "open the tuner"). It listens to your guitar through the microphone and works everything out on this computer. No AI does the listening, and nothing you play is recorded or sent anywhere: only the scores are kept.' },

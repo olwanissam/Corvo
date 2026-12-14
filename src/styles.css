@@ -758,6 +758,52 @@ body {
   opacity: 0.55;
 }
 
+/* The task list's headings by day. What is overdue is the one that stands out. */
+.card h3[data-group] {
+  margin: 0.55rem 0 0.15rem;
+}
+
+.card h3[data-group]:first-child {
+  margin-top: 0;
+}
+
+.card h3[data-group='overdue'] {
+  color: #ff9d8a;
+  opacity: 1;
+}
+
+.card ul[data-group] {
+  margin-bottom: 0.2rem;
+}
+
+.card .rows > ul:last-child {
+  margin-bottom: 0.6rem;
+}
+
+.card ul[data-group='overdue'] time {
+  color: #ff9d8a;
+}
+
+/* By date or by name. */
+.card h2 button.order {
+  margin-left: auto;
+  margin-right: 0.6rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid rgb(241 246 251 / 0.25);
+  border-radius: 999px;
+  background: none;
+  color: rgb(241 246 251 / 0.6);
+  font: inherit;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.card h2 button.order[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .card[data-kind='medication'] h2 {
   color: #8ff0b6;
 }
@@ -1326,7 +1372,8 @@ body {
     flex: none;
   }
 
-  .board-col .card[data-kind] > ul {
+  .board-col .card[data-kind] > ul,
+  .board-col .card[data-kind] > .rows {
     flex: 0 1 auto;
     min-height: 4.2rem;
     overflow-y: auto;
@@ -1881,6 +1928,11 @@ body {
   border-color: rgb(116 236 255 / 0.3);
   border-left: 3px solid var(--accent);
   background: rgb(116 236 255 / 0.04);
+}
+
+/* How old the posting is. One past a week is marked: it may be gone. */
+.jobs details.find .posted[data-old] {
+  color: #ffb86b;
 }
 
 /* What the model has cost. It borrows the history screen's frame. */
@@ -3733,6 +3785,28 @@ body {
   }
 }
 
+/* What the assistant has just pressed, shown for a moment. */
+[data-pressed] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  animation: pressed 1.2s ease-out;
+}
+
+@keyframes pressed {
+  from {
+    box-shadow: 0 0 0 0 rgb(116 236 255 / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 14px rgb(116 236 255 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pressed] {
+    animation: none;
+  }
+}
+
 /* ------------------------------------------------------------------ Guitar */
 
 .guitar {
@@ -3869,6 +3943,47 @@ body {
 .guitar p.trouble {
   margin: 0;
   color: var(--wrong);
+}
+
+/* What the coach last said, for when the voice is off or was missed. It stays in sight while the page scrolls under it. */
+.guitar p.coach {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  max-width: none;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.8rem;
+  border: 1px solid rgb(116 236 255 / 0.35);
+  background: rgb(18 34 48 / 0.96);
+}
+
+.guitar p.coach span {
+  margin-right: 0.6rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.guitar .today .spacer {
+  flex: 1;
+}
+
+.guitar .today button {
+  padding: 0.35rem 0.85rem;
+  border: 1px solid rgb(116 236 255 / 0.4);
+  border-radius: 999px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.guitar .today button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* The tuner and freestyle: one large name with a line under it. */
