@@ -18,6 +18,7 @@ import { adoptZone, restoreZone } from './zone.ts';
 import { usageSummary } from './usage.ts';
 import { activity } from './activity.ts';
 import { handleWake } from './wake.ts';
+import { GuitarError, guitar } from './guitar.ts';
 import { HabitError, habits } from './habits.ts';
 import { HealthError, health } from './health.ts';
 
@@ -61,6 +62,10 @@ startJobSearch();
  *   PUT    /api/habits/:id  { name, icon, target, item } change one
  *   DELETE /api/habits/:id  stop tracking one
  *   PUT    /api/habits/:id/days/:day  { done } mark it as done, or not, on a day
+ *   GET    /api/guitar      the guitar practice log and the minutes a day aimed for
+ *   POST   /api/guitar/sessions  what a stretch of practice on the Guitar screen measured
+ *   DELETE /api/guitar/sessions/:id  take one out
+ *   PUT    /api/guitar/aim  { minutes } a day to aim for
  *   GET    /api/calendar    today's and tomorrow's calendar events
  *   GET    /api/usage       what the model cost per day and purpose; ?days=14
  *   GET    /api/activity    every change made, newest first; ?before=<ISO time> for older ones
@@ -73,7 +78,7 @@ startJobSearch();
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
  *   GET    /api/events      server-sent events: one message per change to an item, a named event
- *                           when the topics, the memory, the job hunt, the health log or the habits change, and an `activity`
+ *                           when the topics, the memory, the job hunt, the health log, the habits or the guitar log change, and an `activity`
  *                           event carrying each new entry of the activity log
  */
 export function handleApi(req: IncomingMessage, res: ServerResponse): boolean {
@@ -259,6 +264,21 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     }
   }
 
+  if (pathname.startsWith('/api/guitar')) {
+    await guitar.ready;
+    try {
+      if (pathname === '/api/guitar' && req.method === 'GET') return send(res, 200, guitar.get());
+      if (pathname === '/api/guitar/sessions' && req.method === 'POST') return send(res, 201, guitar.add((await readJson(req)) as Record<string, unknown>));
+      if (pathname === '/api/guitar/aim' && req.method === 'PUT') return send(res, 200, guitar.setAim(((await readJson(req)) as { minutes?: unknown }).minutes));
+      const [, id] = /^\/api\/guitar\/sessions\/([\w-]+)$/.exec(pathname) ?? [];
+      if (id && req.method === 'DELETE') return guitar.remove(id) ? send(res, 200, {}) : fail(res, 404, 'No such session.');
+    } catch (error) {
+      if (error instanceof GuitarError) return fail(res, 400, error.message);
+      throw error;
+    }
+    return fail(res, 404, 'Not found.');
+  }
+
   if (pathname.startsWith('/api/habits')) {
     await habits.ready;
     try {
@@ -364,6 +384,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stopJobs = [applications.onChange(jobsChanged), jobSearch.onChange(jobsChanged)];
   const stopHealth = health.onChange(() => res.write('event: health\ndata: {}\n\n'));
   const stopHabits = habits.onChange(() => res.write('event: habits\ndata: {}\n\n'));
+  const stopGuitar = guitar.onChange(() => res.write('event: guitar\ndata: {}\n\n'));
   const stopActivity = activity.onChange((news) => res.write(`event: activity\ndata: ${JSON.stringify(news)}\n\n`));
   const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
   req.on('close', () => {
@@ -374,6 +395,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stopActivity();
     stopHealth();
     stopHabits();
+    stopGuitar();
     clearInterval(heartbeat);
   });
 }

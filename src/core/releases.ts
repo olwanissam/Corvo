@@ -17,6 +17,21 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-14',
+    title: 'Guitar practice coach',
+    changes: [
+      { kind: 'new', text: 'A Guitar screen, in the menu or by asking ("open the guitar screen", "open the tuner"). It listens to your guitar through the microphone and works everything out on this computer. No AI does the listening, and nothing you play is recorded or sent anywhere: only the scores are kept.' },
+      { kind: 'new', text: 'Tuner: pick one string and it shows the note, how many cents flat or sharp it is, and which way to turn the peg.' },
+      { kind: 'new', text: 'Chord check: choose a chord (E minor, A minor, C, G, D, A, E or D minor), hold it and pick its strings one at a time. On a drawing of the chord, each string turns green if it rings, amber if it is muffled and red if it is the wrong note. Press a string\'s name to try that one again.' },
+      { kind: 'new', text: 'One-minute changes: pick two chords and it counts you in, then counts every change you make in a minute and keeps your best for each pair.' },
+      { kind: 'new', text: 'Play along: a metronome at the tempo you choose, with Corvo calling out the next chord. A marker shows whether each strum landed ahead of the click or behind it, it says if you are rushing or dragging, and each chord is ticked when it was the one called.' },
+      { kind: 'new', text: 'Freestyle: strum whatever you like. It shows the note or chord and your tempo, and makes no comment.' },
+      { kind: 'new', text: 'Progress: the minutes you practised each day against your aim (15 a day unless you change it), your best changes for each pair of chords, and your latest sessions. Five minutes of drills in a day counts as practised and marks your Guitar habit by itself. Ask "how is my guitar going" and he can tell you.' },
+      { kind: 'new', text: 'While a part of the Guitar screen is listening, Corvo\'s own microphone is closed, so the guitar is not taken for speech. It opens again when you press Stop.' },
+      { kind: 'new', text: 'So far the listening has only been tried on computer-made guitar sound, not on a real guitar in a real room. If the tuner or the chord check misreads yours, say so and it can be adjusted.' },
+    ],
+  },
+  {
+    date: '2026-12-14',
     title: 'Habit rings',
     changes: [
       { kind: 'new', text: 'Each habit has a small ring in the toolbar, beside the heart. The ring fills with how strong the habit is, and its picture lights up once you have done it today. To start with there are two, the gym and cardio, which count the workouts and the runs you already log on the Health side.' },

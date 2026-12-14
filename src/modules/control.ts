@@ -30,6 +30,7 @@ const NAMES: Record<Screen, string> = {
   ideas: 'the Ideas screen',
   health: 'the Health screen',
   habits: 'the Habits screen',
+  guitar: 'the Guitar screen',
   usage: 'the Usage screen',
   voice: 'the Voice settings',
   news: 'the release notes',
@@ -98,6 +99,7 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false) {
   } else if (open === 'ideas') session.showIdeas(true);
   else if (open === 'health') session.showHealth(true);
   else if (open === 'habits') session.showHabits(true);
+  else if (open === 'guitar') session.showGuitar(true);
   else if (open === 'usage') session.showUsage(true);
   else if (open === 'voice') session.showVoice(true);
   else if (open === 'news') session.showNews(true);

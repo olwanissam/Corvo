@@ -15,6 +15,7 @@ import { topics } from './topics.ts';
 import { activity, clip } from './activity.ts';
 import { wakePhrase } from './wake.ts';
 import { HealthError, health } from './health.ts';
+import { guitar } from './guitar.ts';
 import { HabitError, habits } from './habits.ts';
 import { HABIT_ICONS, HABIT_SOURCES, MUSCLES } from '../src/core/items.ts';
 import { habitWords } from '../src/core/strength.ts';
@@ -513,6 +514,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         icon: { type: 'string', enum: [...HABIT_ICONS] },
         counts: { type: 'string', enum: [...HABIT_SOURCES] },
         item_id: { type: ['string', 'null'] },
+        guitar_practice: { type: 'boolean', description: 'True makes a day with five minutes of practice on the Guitar screen count as a day done; false stops that.' },
         remove: { type: 'boolean' },
       },
       additionalProperties: false,
@@ -522,6 +524,12 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
     name: 'get_habits',
     description:
       'Every habit on the Habits screen as text: its strength out of 100 and its level (new, forming, steady, strong), whether it is rising or slipping, this week against its target, and the four weeks before. Call it when the user asks how their habits are going, or which are solid and which are slipping, and the lines in the current state do not answer it.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'get_guitar',
+    description:
+      "The guitar practice log as text: minutes today against the aim, the days practised, one-minute chord changes for each pair of chords from the first try to the best, how the strums sat against the click each time (rushing or dragging, and by how much), and the chords checked string by string. Call it when the user asks how their guitar is going or what to work on, and the line in the current state does not answer it. The practice itself happens on the Guitar screen, which listens through the microphone: open it with show_screen when they want to tune or practise.",
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -535,13 +543,13 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, ideas, health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), usage (what the model has cost), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, ideas, health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), usage (what the model has cost), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
           description:
             'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic (discuss), a memory (memory), an idea (ideas), a job application (jobs), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). ' +
-            `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
+            `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
             'A release note (news) and a past conversation (history) have ids too; a tour lists them, and so does the error for an id that is not there. Leave out to just open the screen.',
         },
         tour: {
@@ -550,7 +558,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
             { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 },
           ],
           description:
-            'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list or a screen ("go through my ideas", "walk me through the activity log", "take me through my health", "what is new, one by one", "scroll through it and point things out"): "all", or the ids in the order to visit them. Works on ideas, memory, jobs, activity, discuss, today, health, habits, usage, news and history; on today, health and usage the things are the named parts of the screen. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
+            'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list or a screen ("go through my ideas", "walk me through the activity log", "take me through my health", "what is new, one by one", "scroll through it and point things out"): "all", or the ids in the order to visit them. Works on ideas, memory, jobs, activity, discuss, today, health, habits, guitar, usage, news and history; on today, health, guitar and usage the things are the named parts of the screen. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
         },
         pace: { type: 'string', enum: [...TOUR_PACES], description: 'For a tour, only when the user asks for a pace ("slowly", "quickly"). Otherwise leave it out and the pace they last chose is kept.' },
         asked: { type: 'boolean', description: 'True when the user asked in this message to see it. False when showing it is your own idea: then, if they are busy on another screen, they are offered it instead of being taken there.' },
@@ -669,6 +677,7 @@ const SCREEN_NAMES: Record<Screen, string> = {
   ideas: 'The Ideas screen is open',
   health: 'The Health screen is open',
   habits: 'The Habits screen is open',
+  guitar: 'The Guitar screen is open',
   usage: 'The Usage screen is open',
   voice: 'The Voice settings are open',
   news: 'The release notes are open',
@@ -807,6 +816,11 @@ async function rows(screen: Toured): Promise<Row[]> {
     await habits.ready;
     return habits.rows().map((row) => ({ ...row, about: clip(row.about, 500) }));
   }
+  if (screen === 'guitar') {
+    await guitar.ready;
+    const words = guitar.parts();
+    return PARTS.guitar.map((part) => ({ id: part.id, name: `the part called ${part.name}`, about: clip(words[part.id], 500) }));
+  }
   if (screen === 'usage') {
     const spent = usageSummary(30);
     if (spent.length === 0) return [];
@@ -918,6 +932,10 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
 
   if (name === 'show_screen') return showScreen(args, turn);
   if (name === 'scroll_screen') return scrollScreen(args, turn);
+  if (name === 'get_guitar') {
+    await guitar.ready;
+    return { content: guitar.detail() };
+  }
   if (name === 'log_habit' || name === 'set_habit' || name === 'get_habits') {
     await habits.ready;
     try {
@@ -931,7 +949,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
         const removed = id ? habits.remove(id) : null;
         return removed ? { content: `${removed.name} is no longer tracked. Its ring is gone from the screen.` } : problem(`No habit has the id ${JSON.stringify(args.id)}. The current state lists the habits with their ids.`);
       }
-      const given = { name: args.name, icon: args.icon, target: args.days_a_week, source: args.counts, item: args.item_id };
+      const given = { name: args.name, icon: args.icon, target: args.days_a_week, source: args.counts, item: args.item_id, practice: args.guitar_practice ?? undefined };
       const habit = id ? habits.change(id, given) : habits.add(given);
       return { content: `${id ? 'Changed' : 'Now tracking'} [${habit.id}] ${habit.name}: ${habitWords(habits.now(habit.id))}. ${id ? '' : 'Its ring is on the screen beside the heart, and its calendar is on the Habits screen.'}`.trim() };
     } catch (error) {

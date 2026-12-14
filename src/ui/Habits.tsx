@@ -209,6 +209,12 @@ function Edit({ now, send }: { now: HabitNow; send: (work: Promise<string | null
             </select>
           </label>
         )}
+        {habit.source === 'own' && (
+          <label className="tick">
+            <input type="checkbox" checked={habit.practice === 'guitar'} onChange={(event) => void change({ practice: event.target.checked })} />
+            <span>Counts practice on the Guitar screen</span>
+          </label>
+        )}
       </div>
       <div className="icons" role="radiogroup" aria-label="Picture">
         {HABIT_ICONS.map((icon) => (

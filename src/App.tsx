@@ -12,6 +12,7 @@ import { Applications } from './ui/Applications';
 import { Board } from './ui/Board';
 import { Composer } from './ui/Composer';
 import { Findings } from './ui/Findings';
+import { Guitar } from './ui/Guitar';
 import { Habits } from './ui/Habits';
 import { Health } from './ui/Health';
 import { History } from './ui/History';
@@ -47,6 +48,7 @@ export function App() {
       <Releases />
       <Health />
       <Habits />
+      <Guitar />
       <Usage />
       <VoiceSettings />
       <Activity />

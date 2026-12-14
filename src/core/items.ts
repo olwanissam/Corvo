@@ -37,7 +37,7 @@ export interface Item {
 
 /** Who made a change: the assistant answering on the screen or on Telegram, the user on the screen, the morning job search, or the nightly review. */
 export type Actor = 'assistant' | 'telegram' | 'screen' | 'search' | 'review';
-export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit';
+export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit' | 'guitar';
 
 /** One change to what the assistant keeps, as recorded in the activity log. */
 export interface Activity {
@@ -161,6 +161,8 @@ export interface Habit {
   target: number;
   /** A reminder or task whose tick counts as a day done. Only for a habit with days of its own. */
   item?: string;
+  /** Practice on the Guitar screen counts as a day done. Only for a habit with days of its own. */
+  practice?: 'guitar';
   /** The day (YYYY-MM-DD) it was first kept track of. */
   since: string;
 }
@@ -170,6 +172,46 @@ export interface Habits {
   habits: Habit[];
   /** For each habit with days of its own, the days it was done on, in order. */
   done: Record<string, string[]>;
+}
+
+/** What a stretch of guitar practice was: a minute of changes between two chords, playing along with the click, a chord checked string by string, or playing freely. */
+export const GUITAR_KINDS = ['changes', 'play', 'check', 'freestyle'] as const;
+export type GuitarKind = (typeof GUITAR_KINDS)[number];
+
+/** One stretch of practice on the Guitar screen, with what was measured in it. */
+export interface GuitarSession {
+  id: string;
+  /** ISO timestamp of when it ended. */
+  at: string;
+  day: string;
+  kind: GuitarKind;
+  /** How long was played. */
+  seconds: number;
+  /** The ids of the chords practised. */
+  chords: string[];
+  /** changes: how many changes were made in the minute. */
+  changes?: number;
+  /** play: the tempo of the click. */
+  bpm?: number;
+  /** play: how many of the chords called were the chord heard. */
+  bars?: { clean: number; of: number };
+  /**
+   * play: the strums against the click, in milliseconds. `mean` is negative
+   * when they came early; `spread` is how far from the click they were on
+   * average; `on` of `of` were on the beat. `measured` says the delay of the
+   * sound was measured from the click itself, not estimated.
+   */
+  timing?: { mean: number; spread: number; on: number; of: number; measured: boolean };
+  /** check: how many of the chord's strings rang clearly. */
+  strings?: { ring: number; of: number };
+}
+
+/** Everything behind the Guitar screen's progress. */
+export interface Guitar {
+  /** Minutes of practice a day to aim for. */
+  aim: number;
+  /** Oldest first. */
+  sessions: GuitarSession[];
 }
 
 /** One thing the user said and what the assistant answered, as kept in the transcript. */
@@ -334,7 +376,7 @@ export type ReplyEvent =
  * character with nothing in front of it, `today` the day's cards, `discuss`
  * discussion mode with its saved topics, and the rest the screens in the Menu.
  */
-export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'ideas', 'health', 'habits', 'usage', 'voice', 'news'] as const;
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'ideas', 'health', 'habits', 'guitar', 'usage', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;
@@ -342,7 +384,7 @@ export type TourPace = (typeof TOUR_PACES)[number];
 export const SCROLL_DIRECTIONS = ['up', 'down', 'top', 'bottom'] as const;
 export type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 /** The screens the assistant can take the user through one thing at a time: the rows of a list, or the named parts of a screen (see `sections.ts`). */
-export const TOURED = ['ideas', 'memory', 'jobs', 'activity', 'discuss', 'today', 'health', 'habits', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
+export const TOURED = ['ideas', 'memory', 'jobs', 'activity', 'discuss', 'today', 'health', 'habits', 'guitar', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
 
 /** What the assistant asks of the page, sent with the reply it belongs to. */
 export interface ScreenControl {

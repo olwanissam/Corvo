@@ -148,7 +148,12 @@ function checked(raw: Record<string, unknown>, current?: Habit): Omit<Habit, 'id
       item = found.id;
     }
   }
-  return { name, icon, source, target, ...(item && { item }) };
+  let practice = current?.practice;
+  if (raw.practice !== undefined) {
+    if (raw.practice && source !== 'own') throw new HabitError('Only a habit with days of its own can count practice on the Guitar screen.');
+    practice = raw.practice ? 'guitar' : undefined;
+  }
+  return { name, icon, source, target, ...(item && { item }), ...(practice && { practice }) };
 }
 
 /* Taking a change back. */
@@ -203,6 +208,7 @@ export const habits = {
       habit.target !== before.target && `now ${aWeek(habit.target)}`,
       habit.icon !== before.icon && `icon ${habit.icon}`,
       habit.item !== before.item && (habit.item ? `counts when "${store.list().find((item) => item.id === habit.item)?.text ?? 'its reminder'}" is ticked` : 'no longer tied to a reminder'),
+      habit.practice !== before.practice && (habit.practice ? 'counts practice on the Guitar screen' : 'no longer counts practice on the Guitar screen'),
     ].filter(Boolean);
     save({ ...state, habits: state.habits.map((other) => (other.id === id ? habit : other)) });
     /* A newly tied reminder that is already ticked today counts from now. */
@@ -245,6 +251,26 @@ export const habits = {
     return stands(habit);
   },
 
+  /**
+   * Practice on the Guitar screen came to enough on `day` to count: mark it
+   * for the habits that count it. The very first time, when no habit has
+   * been told to, the one habit that wears the guitar is taken to be meant.
+   */
+  practised(day: string, first: boolean) {
+    let counting = state.habits.filter((habit) => habit.practice === 'guitar');
+    const worn = state.habits.filter((habit) => habit.source === 'own' && habit.icon === 'guitar');
+    if (counting.length === 0 && first && worn.length === 1) {
+      const before = worn[0];
+      const habit: Habit = { ...before, practice: 'guitar' };
+      save({ ...state, habits: state.habits.map((other) => (other.id === habit.id ? habit : other)) });
+      activity.note({ area: 'habit', text: `${habit.name} now counts practice on the Guitar screen`, undo: { how: 'habit-changed', before } });
+      counting = [habit];
+    }
+    let next = state;
+    for (const habit of counting) if (!(next.done[habit.id] ?? []).includes(day)) next = withDay(next, habit.id, day, true);
+    if (next !== state) save(next);
+  },
+
   /** How things stand in a line, for the assistant to keep in mind. */
   describe(): string {
     if (state.habits.length === 0) return 'Habits: none tracked (set_habit starts tracking one).';
@@ -267,7 +293,8 @@ export const habits = {
         name: `the habit ${habit.name}`,
         about:
           `${habit.name} [${habit.id}], aimed for ${aWeek(now.target)}: ${habitWords(now)}. The four weeks before this one, oldest first: ${before.join(', ')} days. Tracked since ${now.since}. ` +
-          (habit.source === 'own' ? (tied ? `Ticking the ${tied.kind} "${tied.text}" counts as doing it.` : 'Marked day by day.') : `Counted from ${fromLog(habit)} in the health log.`),
+          (habit.source === 'own' ? (tied ? `Ticking the ${tied.kind} "${tied.text}" counts as doing it.` : 'Marked day by day.') : `Counted from ${fromLog(habit)} in the health log.`) +
+          (habit.practice ? ' A day with five minutes of practice on the Guitar screen counts too.' : ''),
       };
     });
   },

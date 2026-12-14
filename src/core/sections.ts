@@ -38,6 +38,15 @@ export const PARTS = {
     { id: 'health-muscles', name: 'Muscles trained lately' },
     { id: 'health-entries', name: 'Latest entries' },
   ],
+  guitar: [
+    { id: 'guitar-today', name: 'Practice today' },
+    { id: 'guitar-tuner', name: 'Tuner' },
+    { id: 'guitar-check', name: 'Chord check' },
+    { id: 'guitar-changes', name: 'One-minute changes' },
+    { id: 'guitar-freestyle', name: 'Freestyle' },
+    { id: 'guitar-play', name: 'Play along' },
+    { id: 'guitar-progress', name: 'Progress' },
+  ],
   usage: [{ id: 'usage-totals', name: 'Totals' }],
 } as const satisfies Record<string, readonly Part[]>;
 

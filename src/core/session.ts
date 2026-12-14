@@ -39,6 +39,8 @@ export interface SessionState {
   usage: boolean;
   health: boolean;
   habits: boolean;
+  /** The Guitar screen is open. */
+  guitar: boolean;
   /** The voice settings are open. */
   voice: boolean;
   /** The log of every change is open. */
@@ -70,6 +72,7 @@ let state: SessionState = {
   usage: false,
   health: false,
   habits: false,
+  guitar: false,
   voice: false,
   activity: false,
 };
@@ -159,6 +162,10 @@ export const session = {
     set({ health: open });
   },
 
+  showGuitar(open: boolean) {
+    set({ guitar: open });
+  },
+
   showHabits(open: boolean) {
     set({ habits: open });
   },
@@ -177,7 +184,7 @@ export const session = {
 
   /** Close every screen that covers the character, as when it is called by name. */
   closeScreens() {
-    set({ history: false, memory: false, jobs: false, fresh: null, ideas: false, health: false, habits: false, news: false, usage: false, voice: false, activity: false });
+    set({ history: false, memory: false, jobs: false, fresh: null, ideas: false, health: false, habits: false, guitar: false, news: false, usage: false, voice: false, activity: false });
   },
 
   /** The user has the release notes in front of them. */

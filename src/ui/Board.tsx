@@ -71,6 +71,7 @@ export function Board() {
     { name: 'Ideas', hint: 'Abilities worth building next', badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
     { name: 'Health', hint: 'Vitality, training, cardio, weight and medications', badge: '', open: () => session.showHealth(true) },
     { name: 'Habits', hint: 'How strong each habit is, and the days it was done', badge: '', open: () => session.showHabits(true) },
+    { name: 'Guitar', hint: 'A tuner, a chord check and practice drills that listen as you play', badge: '', open: () => session.showGuitar(true) },
     { name: 'Usage', hint: 'What the model has cost', badge: '', open: () => session.showUsage(true) },
     { name: 'Voice', hint: 'Hands free or hold to talk, pauses and speaking over him', badge: '', open: () => session.showVoice(true) },
     { name: "What's new", hint: 'Release notes', badge: unseen > 0 ? String(unseen) : '', open: () => session.showNews(true) },
@@ -102,7 +103,7 @@ export function Board() {
             {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
           </button>
           <div className="more" ref={more}>
-            <button aria-haspopup="menu" aria-expanded={menu} title="History, activity, memory, jobs, ideas, health, habits, usage, voice and release notes" onClick={() => setMenu(!menu)}>
+            <button aria-haspopup="menu" aria-expanded={menu} title="History, activity, memory, jobs, ideas, health, habits, guitar, usage, voice and release notes" onClick={() => setMenu(!menu)}>
               Menu
               {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
             </button>

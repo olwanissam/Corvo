@@ -42,7 +42,7 @@ void refresh();
 serverEvents.addEventListener('habits', () => void refresh());
 serverEvents.addEventListener('open', () => void refresh());
 
-export type HabitPatch = Partial<Pick<Habit, 'name' | 'icon' | 'target'>> & { item?: string | null };
+export type HabitPatch = Partial<Pick<Habit, 'name' | 'icon' | 'target'>> & { item?: string | null; practice?: boolean };
 
 export const habits = {
   /** Null until they have been loaded for the first time. */

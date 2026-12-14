@@ -15,6 +15,7 @@ import { store } from './store.ts';
 import { TOOLS, runTool, workingOn } from './tools.ts';
 import { activity } from './activity.ts';
 import { topics } from './topics.ts';
+import { guitar } from './guitar.ts';
 import { habits } from './habits.ts';
 import { health } from './health.ts';
 import { record, type Exchange } from './transcript.ts';
@@ -242,6 +243,7 @@ export async function think(
     jobSearch: jobSearch.describe(),
     health: health.describe(),
     habits: habits.describe(),
+    guitar: guitar.describe(),
   };
   const changed = Object.entries(parts).filter(([name, text]) => shown[name] !== text);
   const whole = changed.length === Object.keys(parts).length;

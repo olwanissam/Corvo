@@ -3732,3 +3732,640 @@ body {
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------------ Guitar */
+
+.guitar {
+  --rings: #5fd6a0;
+  --muffled: #f2c14e;
+  --wrong: #ff8f80;
+}
+
+.guitar .head,
+.guitar .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.8rem;
+}
+
+.guitar .head h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: inherit;
+}
+
+.guitar .head {
+  margin-bottom: 0.7rem;
+}
+
+.guitar .go {
+  padding: 0.4rem 1rem;
+  border: 1px solid rgb(116 236 255 / 0.5);
+  border-radius: 999px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.guitar .go[aria-pressed='true'] {
+  background: var(--accent);
+  color: #06202a;
+}
+
+.guitar .go:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.guitar select,
+.guitar .chords button {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.05);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.guitar select:disabled,
+.guitar .chords button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.guitar .go:focus-visible,
+.guitar select:focus-visible,
+.guitar button:focus-visible,
+.guitar input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.guitar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.guitar .chords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.guitar .chords button {
+  min-width: 2.6rem;
+  font-weight: 700;
+}
+
+.guitar .chords button[aria-checked='true'],
+.guitar .chords button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: rgb(116 236 255 / 0.16);
+  color: var(--accent);
+}
+
+.guitar .today .row strong {
+  font-size: 1.05rem;
+}
+
+.guitar .today .meter {
+  flex: 1;
+  min-width: 8rem;
+}
+
+.guitar .level {
+  width: 3.5rem;
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+
+.guitar .level i {
+  display: block;
+  height: 100%;
+  background: var(--rings);
+}
+
+.guitar p.kept {
+  max-width: none;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.8rem;
+  background: rgb(95 214 160 / 0.12);
+  color: var(--rings);
+}
+
+.guitar p.trouble {
+  margin: 0;
+  color: var(--wrong);
+}
+
+/* The tuner and freestyle: one large name with a line under it. */
+.guitar .reading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  min-height: 4.2rem;
+  opacity: 0.55;
+}
+
+.guitar .reading[data-fresh] {
+  opacity: 1;
+}
+
+.guitar .reading .note {
+  min-width: 4.4rem;
+  font-size: 3.4rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.guitar .reading[data-tuned] .note,
+.guitar .reading[data-tuned] .cents {
+  color: var(--rings);
+}
+
+.guitar .reading .cents {
+  color: var(--ink-2);
+}
+
+.guitar .needle,
+.guitar .strip {
+  position: relative;
+  height: 1.9rem;
+  margin-top: 0.5rem;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.05);
+}
+
+.guitar .needle .middle,
+.guitar .strip .middle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: rgb(255 255 255 / 0.4);
+}
+
+.guitar .strip .zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgb(95 214 160 / 0.14);
+}
+
+.guitar .needle .hand,
+.guitar .strip .hand {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: left 0.08s linear;
+}
+
+.guitar .strip .hand {
+  background: var(--rings);
+  transition: none;
+  animation: strum-seen 1.6s ease-out forwards;
+}
+
+.guitar .strip .hand[data-off] {
+  background: var(--muffled);
+}
+
+@keyframes strum-seen {
+  from {
+    transform: scaleX(2.2);
+  }
+  15% {
+    transform: none;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+.guitar .needle span,
+.guitar .strip span {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.6rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.guitar .needle span:last-child,
+.guitar .strip span:last-child {
+  right: 0.6rem;
+  left: auto;
+}
+
+.guitar .strings {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.35rem;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guitar .strings li {
+  display: grid;
+  justify-items: center;
+  padding: 0.3rem 0;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 0.6rem;
+  color: var(--ink-2);
+}
+
+.guitar .strings li[data-on] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.guitar .strings small {
+  font-size: 0.7rem;
+}
+
+/* The chord check. */
+.guitar .shape {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  margin-top: 0.8rem;
+}
+
+.guitar .diagram .nut {
+  stroke: var(--paper);
+  stroke-width: 3;
+}
+
+.guitar .diagram .fret,
+.guitar .diagram .string {
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 1.2;
+}
+
+.guitar .diagram .mark {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1.5;
+}
+
+.guitar .diagram .finger {
+  fill: var(--paper);
+}
+
+.guitar .diagram text {
+  fill: #0a1322;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.guitar .diagram [data-state='next'] .string {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+
+.guitar .diagram [data-state='rings'] .string,
+.guitar .diagram [data-state='rings'] .mark {
+  stroke: var(--rings);
+  stroke-width: 2.4;
+}
+
+.guitar .diagram [data-state='rings'] .finger {
+  fill: var(--rings);
+}
+
+.guitar .diagram [data-state='muffled'] .string,
+.guitar .diagram [data-state='muffled'] .mark {
+  stroke: var(--muffled);
+  stroke-width: 2.4;
+  stroke-dasharray: 3 3;
+}
+
+.guitar .diagram [data-state='muffled'] .finger {
+  fill: var(--muffled);
+}
+
+.guitar .diagram [data-state='wrong'] .string,
+.guitar .diagram [data-state='wrong'] .mark {
+  stroke: var(--wrong);
+  stroke-width: 2.4;
+}
+
+.guitar .diagram [data-state='wrong'] .finger {
+  fill: var(--wrong);
+}
+
+.guitar .shape ol {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.guitar .shape li {
+  display: grid;
+  grid-template-columns: 9.2rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: baseline;
+  color: var(--ink-2);
+}
+
+.guitar .shape li button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guitar .shape li button:disabled {
+  cursor: default;
+}
+
+.guitar .shape li[data-state='next'] span {
+  color: var(--accent);
+}
+
+.guitar .shape li[data-state='rings'] span {
+  color: var(--rings);
+}
+
+.guitar .shape li[data-state='muffled'] span {
+  color: var(--muffled);
+}
+
+.guitar .shape li[data-state='wrong'] span {
+  color: var(--wrong);
+}
+
+/* One-minute changes. */
+.guitar .best {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.guitar .count {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  margin-top: 0.8rem;
+}
+
+.guitar .count b {
+  min-width: 3.2rem;
+  font-size: 3.4rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.guitar .count:not([data-phase]) b {
+  opacity: 0.4;
+}
+
+.guitar .count[data-phase='ready'] b {
+  color: var(--accent);
+}
+
+.guitar .count[data-phase='done'] b {
+  color: var(--rings);
+}
+
+.guitar .count span {
+  color: var(--ink-2);
+}
+
+/* Play along. */
+.guitar .play .row {
+  margin-bottom: 0.4rem;
+}
+
+.guitar .bar {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  margin-top: 0.8rem;
+}
+
+.guitar .bar .now {
+  min-width: 5rem;
+  font-size: 3.4rem;
+  line-height: 1;
+}
+
+.guitar .beats {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.guitar .beats i {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.guitar .beats i[data-on] {
+  background: var(--accent);
+}
+
+.guitar .bar .next {
+  color: var(--ink-2);
+  font-size: 1.1rem;
+}
+
+.guitar .bar .next b {
+  color: var(--paper);
+  font-size: 1.5rem;
+}
+
+.guitar .timing p,
+.guitar p.tally {
+  max-width: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.guitar .bars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-height: 2.9rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guitar .bars li {
+  display: grid;
+  justify-items: center;
+  min-width: 2.6rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--muffled);
+  border-radius: 0.6rem;
+  font-weight: 700;
+}
+
+.guitar .bars li[data-ok='true'] {
+  border-color: rgb(95 214 160 / 0.6);
+}
+
+.guitar .bars li span {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muffled);
+}
+
+.guitar .bars li[data-ok='true'] span {
+  color: var(--rings);
+}
+
+/* Progress. */
+.guitar .days {
+  display: block;
+  width: min(100%, 30rem);
+  margin: 0.4rem 0 0.9rem;
+  overflow: visible;
+}
+
+.guitar .days .base {
+  stroke: var(--axis);
+}
+
+.guitar .days .aim {
+  stroke: var(--ink-2);
+  stroke-dasharray: 3 3;
+}
+
+.guitar .days .hit {
+  fill: transparent;
+}
+
+.guitar .days .day {
+  fill: rgb(116 236 255 / 0.55);
+}
+
+.guitar .days .day[data-today] {
+  fill: var(--accent);
+}
+
+.guitar .days text {
+  fill: var(--ink-2);
+  font-size: 8px;
+}
+
+.guitar table {
+  width: min(100%, 30rem);
+  margin: 0.3rem 0 0.9rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.guitar th,
+.guitar td {
+  padding: 0.3rem 0.6rem 0.3rem 0;
+  border-bottom: 1px solid var(--grid);
+  text-align: right;
+  font-weight: 400;
+}
+
+.guitar thead th {
+  color: var(--ink-2);
+  font-size: 0.8rem;
+}
+
+.guitar th:first-child {
+  text-align: left;
+}
+
+.guitar tbody th {
+  font-weight: 700;
+}
+
+.guitar .sessions {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guitar .sessions li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+
+.guitar .sessions button {
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.habit .fields label.tick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-aspect-ratio: 3/2), (max-width: 46rem) {
+  .guitar .shape {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guitar .diagram {
+    width: 8.5rem;
+  }
+
+  .guitar .shape li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .guitar .sessions li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .guitar .sessions small {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guitar .strip .hand {
+    animation: none;
+  }
+
+  .guitar .needle .hand {
+    transition: none;
+  }
+}
