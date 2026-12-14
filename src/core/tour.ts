@@ -3,9 +3,10 @@ import { assistant } from './assistant';
 import type { ScrollDirection, TourPace } from './items';
 
 /**
- * A guided tour of a list on screen, and scrolling at the assistant's hand.
+ * A guided tour of a screen, and scrolling at the assistant's hand.
  *
- * The assistant asks for a tour of some rows (see `show_screen`) and then
+ * The assistant asks for a tour of some rows of a list, or of the named
+ * parts of a screen (see `show_screen` and `sections.ts`), and then
  * speaks of each in turn, opening what it says about a row with that row's
  * marker. The voice reports each marker as its sentence's turn comes
  * (`assistant.onPoint`), and the tour scrolls to that row and lights it in
@@ -44,7 +45,8 @@ const DWELL_MS = 2200;
 const LINGER_MS = 2500;
 /** A page of scrolling is a little less than what is in view, so the eye keeps its place. */
 const PAGE = 0.85;
-const FIND_TRIES = 40;
+/* Some screens ask the server for what they show before they can draw it. */
+const FIND_TRIES = 100;
 const FIND_EVERY_MS = 50;
 
 let state: TourState | null = null;
@@ -70,7 +72,17 @@ function set(next: TourState | null) {
   listeners.forEach((listener) => listener());
 }
 
-const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
+/**
+ * The thing on the page with this id: a row of a list, or a named part of a
+ * screen. The screen in front is looked in first, since it covers whatever is
+ * behind it.
+ */
+export function find(id: string) {
+  const selector = `[data-id="${CSS.escape(id)}"]`;
+  const front = [...document.querySelectorAll<HTMLElement>('.history:not([data-leaving])')].at(-1);
+  return front?.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>(selector);
+}
+const rowOf = find;
 const scrolls = (element: HTMLElement) => element.scrollHeight > element.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(element).overflowY);
 
 /** Scroll a box to a place over a set time, easing in and out. The browser's own smooth scrolling has one speed; this has whichever is asked for. */
@@ -106,7 +118,8 @@ function go(index: number) {
   /* The screen was closed under the tour: there is nothing left to show. */
   if (!row && !state.ids.some(rowOf)) return void tour.act('stop');
   if (at !== state.index) set({ ...state, index: at });
-  if (!row) return;
+  /* Not on the page: a card switched off, or a list filtered. What was lit is let go, and the telling carries on. */
+  if (!row) return unlight();
   /* A row inside something folded away is unfolded; the row itself is left as the user had it. */
   for (let node = row.parentElement; node; node = node.parentElement) {
     if (node instanceof HTMLDetailsElement) node.open = true;

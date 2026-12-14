@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import { RELEASES, type ChangeKind } from '../core/releases';
+import { releaseId } from '../core/sections';
 import { session } from '../core/session';
 import { usePresence } from './motion';
 
@@ -39,12 +40,12 @@ export function Releases() {
 
         <div className="history-body">
           {RELEASES.map((release, index) => (
-            <section key={`${release.date} ${release.title}`} data-fresh={index < fresh}>
+            <section key={`${release.date} ${release.title}`} data-fresh={index < fresh} data-id={releaseId(release)} aria-labelledby={`${releaseId(release)}-name`}>
               <h3>
                 {day(release.date)}
                 {index < fresh && <span>new</span>}
               </h3>
-              <h4>{release.title}</h4>
+              <h4 id={`${releaseId(release)}-name`}>{release.title}</h4>
               <ul>
                 {release.changes.map((change) => (
                   <li key={change.text}>

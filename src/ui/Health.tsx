@@ -198,7 +198,7 @@ function Profile({ data, today }: { data: HealthData; today: string }) {
   };
   const change = weight?.change;
   return (
-    <section className="profile" aria-label="Profile">
+    <section className="profile" aria-label="Profile" data-id="health-profile" data-region="">
       <h3>Profile</h3>
       <div className="weight">
         <div>
@@ -301,7 +301,7 @@ export function Health() {
             <p className="hint">Looking it up…</p>
           ) : (
             <>
-              <section className="vitality" aria-label="Vitality">
+              <section className="vitality" aria-label="Vitality" data-id="health-vitality" data-region="">
                 <div className="score">
                   <span className="label">Vitality</span>
                   <strong>
@@ -326,7 +326,7 @@ export function Health() {
               <div className="pair">
                 <Profile data={data} today={today} />
 
-                <section className="medications" aria-label="Medications">
+                <section className="medications" aria-label="Medications" data-id="health-medications" data-region="">
                   <h3>Medications, last {ADHERENCE_DAYS} days</h3>
                   {taken.length === 0 && <p className="quiet">None on the board. Add your daily medications to the Medication card and they are counted here.</p>}
                   <ul>
@@ -347,8 +347,10 @@ export function Health() {
               </div>
 
               <div className="pair">
-                <section className="training" aria-label="Training">
-                  <h3>Training this week</h3>
+                <section className="training" aria-label="Training and cardio">
+                  {/* Two parts in one panel, each with a name of its own. */}
+                  <div role="group" aria-labelledby="health-training-name" data-id="health-training" data-region="">
+                  <h3 id="health-training-name">Training this week</h3>
                   <div className="progress">
                     <Meter share={week.done / week.target} label={`${week.done} of ${week.target} days`} />
                     <b>
@@ -363,7 +365,9 @@ export function Health() {
                       </li>
                     ))}
                   </ol>
-                  <h3>Cardio</h3>
+                  </div>
+                  <div role="group" aria-labelledby="health-cardio-name" data-id="health-cardio" data-region="">
+                  <h3 id="health-cardio-name">Cardio</h3>
                   {active.length === 0 ? (
                     <p className="quiet">No cardio logged yet. The first day of it becomes the baseline the rest are measured against.</p>
                   ) : (
@@ -391,15 +395,16 @@ export function Health() {
                       </p>
                     </>
                   )}
+                  </div>
                 </section>
 
-                <section className="muscles" aria-label="Muscles trained lately">
+                <section className="muscles" aria-label="Muscles trained lately" data-id="health-muscles" data-region="">
                   <h3>Trained lately</h3>
                   <BodyMap glow={muscleGlow(data, today)} />
                 </section>
               </div>
 
-              <section className="log" aria-label="Latest entries">
+              <section className="log" aria-label="Latest entries" data-id="health-entries" data-region="">
                 <h3>Latest entries</h3>
                 {recent.length === 0 ? (
                   <p className="quiet">

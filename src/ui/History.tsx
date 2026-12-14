@@ -1,33 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import type { PastExchange } from '../core/items';
+import { intoTalks, talkId } from '../core/sections';
 import { session } from '../core/session';
 import { usePresence } from './motion';
-
-/** A pause this long between two exchanges starts a new session. */
-const SESSION_GAP_MS = 30 * 60_000;
-
-interface Session {
-  id: string;
-  /** Oldest first. */
-  exchanges: PastExchange[];
-}
-
-/** Split exchanges (newest first) into sessions, newest session first. */
-function intoSessions(exchanges: PastExchange[]): Session[] {
-  const sessions: Session[] = [];
-  for (const exchange of exchanges) {
-    const current = sessions.at(-1);
-    const earliest = current?.exchanges[0];
-    if (current && earliest && Date.parse(earliest.at) - Date.parse(exchange.at) <= SESSION_GAP_MS) {
-      current.exchanges.unshift(exchange);
-    } else {
-      sessions.push({ id: exchange.at, exchanges: [exchange] });
-    }
-  }
-  /* A session is named after its first exchange, which is only known once it is complete. */
-  return sessions.map((entry) => ({ ...entry, id: entry.exchanges[0].at }));
-}
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
@@ -132,7 +108,7 @@ export function History() {
 
   const sessions = useMemo(() => {
     const wanted = words.trim().toLowerCase();
-    return intoSessions(wanted ? exchanges.filter((exchange) => matches(exchange, wanted)) : exchanges);
+    return intoTalks(wanted ? exchanges.filter((exchange) => matches(exchange, wanted)) : exchanges);
   }, [exchanges, words]);
 
   if (!shown) return null;
@@ -170,7 +146,7 @@ export function History() {
             return (
               <div key={entry.id}>
                 {newDay && <h3>{dayName(first.at)}</h3>}
-                <details open={searching || index === 0}>
+                <details open={searching || index === 0} data-id={talkId(entry.id)}>
                   <summary>
                     <strong>{first.heard}</strong>
                     <span>

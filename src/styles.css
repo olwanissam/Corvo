@@ -2393,14 +2393,40 @@ body {
   }
 }
 
+/* Whatever is lit gets rounded corners, unless it has corners of its own. */
+:where([data-spot]) {
+  border-radius: 0.5rem;
+}
+
+/* The two parts that share the training panel get a little room, so the ring does not sit on their lettering. */
+.training > [data-region] {
+  margin: -0.45rem;
+  padding: 0.45rem;
+  border-radius: 0.7rem;
+}
+
+.training > [data-region] + [data-region] {
+  margin-top: 0.75rem;
+}
+
+.usage .totals[data-region] {
+  border-radius: 0.7rem;
+}
+
 /* What a tour is on: lit for as long as the assistant speaks of it. */
 [data-spot='tour'] {
-  border-radius: 0.5rem;
-  background-color: rgb(116 236 255 / 0.14);
   box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
   transition:
     background-color 0.25s ease,
     box-shadow 0.25s ease;
+}
+
+/*
+ * A row of a list is tinted as well. A named part of a screen is lit by the
+ * ring alone: it is a panel with a surface of its own, which a tint would replace.
+ */
+[data-spot='tour']:not([data-region]) {
+  background-color: rgb(116 236 255 / 0.14);
 }
 
 /* The tour's controls, over whichever screen is being toured. */
@@ -2496,8 +2522,22 @@ body {
 
 /* What the assistant is pointing out: lit for a few seconds, then let go. */
 [data-spot='true'] {
-  border-radius: 0.5rem;
   animation: spot 4.5s ease-out both;
+}
+
+[data-region][data-spot='true'] {
+  animation-name: spot-part;
+}
+
+@keyframes spot-part {
+  0%,
+  70% {
+    box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
+  }
+
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
 }
 
 @keyframes spot {
@@ -2516,8 +2556,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   [data-spot='true'] {
     animation: none;
-    background-color: rgb(116 236 255 / 0.14);
     box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
+  }
+
+  [data-spot='true']:not([data-region]) {
+    background-color: rgb(116 236 255 / 0.14);
   }
 }
 

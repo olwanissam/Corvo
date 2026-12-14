@@ -17,6 +17,17 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-13',
+    title: 'He can take you through any screen',
+    changes: [
+      { kind: 'new', text: 'Tours now work on every screen with something to go through: Health, What\'s new, Usage, History and the day\'s cards, as well as Ideas, Memory, Jobs, Activity and the saved topics. Ask "take me through my health" or "what\'s new, one by one" and he lights each part as he speaks of it. Slower, faster, pause, go back, next and stop work as before.' },
+      { kind: 'new', text: 'Every screen is made of named parts he can go straight to: "show me the cardio charts", "go to my medications", "highlight the reminders". He can also point at one release note, one day of costs, one past conversation or one entry of the activity log.' },
+      { kind: 'improved', text: 'Those same names make each part of a screen a landmark, so a screen reader can list them and jump from one to the next.' },
+      { kind: 'improved', text: 'After he opens a screen, scrolls or finishes a tour, the microphone stays open through about 45 seconds of silence instead of closing after a few, so you can read before you answer. Tap the microphone to close it sooner.' },
+      { kind: 'fixed', text: 'When he had done what you asked but found no words for it, he said "I don\'t have anything to say to that." He now says "Done."' },
+    ],
+  },
+  {
+    date: '2026-12-13',
     title: 'A Health screen',
     changes: [
       { kind: 'new', text: 'A Health screen, opened from the heart in the toolbar, from the Menu, or by asking ("open my health"). At the top is one vitality score out of 100 with the four things it is made of: training, medication, cardio and weight, each with the reason for its figure. The heart in the toolbar carries the score.' },

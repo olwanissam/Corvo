@@ -311,8 +311,8 @@ export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;
 export type TourPace = (typeof TOUR_PACES)[number];
 export const SCROLL_DIRECTIONS = ['up', 'down', 'top', 'bottom'] as const;
 export type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
-/** The screens whose rows the assistant can take the user through one by one. */
-export const TOURED = ['ideas', 'memory', 'jobs', 'activity', 'discuss'] as const satisfies readonly Screen[];
+/** The screens the assistant can take the user through one thing at a time: the rows of a list, or the named parts of a screen (see `sections.ts`). */
+export const TOURED = ['ideas', 'memory', 'jobs', 'activity', 'discuss', 'today', 'health', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
 
 /** What the assistant asks of the page, sent with the reply it belongs to. */
 export interface ScreenControl {

@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import { dayKey } from '../core/items';
+import { PARTS, usageDayId } from '../core/sections';
 import { session } from '../core/session';
 import { usePresence } from './motion';
 
@@ -79,7 +80,7 @@ export function Usage() {
             <p className="hint">Nothing recorded yet. Every request to the model is logged from now on, and shows up here.</p>
           ) : (
             <>
-              <dl className="totals">
+              <dl className="totals" role="group" aria-label={PARTS.usage[0].name} data-id={PARTS.usage[0].id} data-region="">
                 <div>
                   <dt>Today</dt>
                   <dd>{money(sum(today))}</dd>
@@ -97,7 +98,7 @@ export function Usage() {
               {days.map((day) => {
                 const mine = rows.filter((row) => row.day === day);
                 return (
-                  <section key={day}>
+                  <section key={day} data-id={usageDayId(day)} aria-label={`${dayName(day, today)}: what it cost`}>
                     <h3>
                       {dayName(day, today)}
                       <span>{money(mine.reduce((total, row) => total + row.cost, 0))}</span>

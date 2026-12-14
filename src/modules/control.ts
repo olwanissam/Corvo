@@ -4,7 +4,7 @@ import { controls } from '../core/control';
 import type { Screen, ScreenControl } from '../core/items';
 import type { AssistantModule } from '../core/modules';
 import { session } from '../core/session';
-import { tour } from '../core/tour';
+import { find, tour } from '../core/tour';
 import { conversation } from '../voice/conversation';
 import { canListen } from '../voice/listener';
 import { voiceSettings } from '../voice/settings';
@@ -14,8 +14,10 @@ import { wake } from '../voice/wake';
 /** How long the highlight stays on what was pointed out. */
 const SPOT_MS = 4500;
 /** How long to wait for a screen to draw the thing to highlight. */
-const FIND_TRIES = 40;
+const FIND_TRIES = 100;
 const FIND_EVERY_MS = 50;
+/** After a reply that put something on the screen, how long the microphone stays open through silence: the user is reading. */
+const READING_MS = 45_000;
 
 const NAMES: Record<Screen, string> = {
   home: 'the main screen',
@@ -46,11 +48,10 @@ function clearSpot() {
 /** Bring one thing into view, light it up for a few seconds and turn the character's eyes to it. */
 async function spotlight(id: string) {
   clearSpot();
-  const selector = `[data-id="${CSS.escape(id)}"]`;
   let element: HTMLElement | null = null;
   for (let i = 0; i < FIND_TRIES && !element; i++) {
     await sleep(FIND_EVERY_MS);
-    element = document.querySelector<HTMLElement>(selector);
+    element = find(id);
   }
   /* Not on screen: its card is switched off, or a filter hides it. The screen is open all the same. */
   if (!element) return;
@@ -121,6 +122,8 @@ export const control: AssistantModule = {
     let listenAfter = false;
     /* Between a message going and its reply ending. */
     let replying = false;
+    /* The reply put something in front of the user: a screen, a part of one, or more of a list. */
+    let moved = false;
     const touched = () => (touchedAt = performance.now());
     const signs = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
     signs.forEach((sign) => window.addEventListener(sign, touched, { capture: true, passive: true }));
@@ -136,6 +139,8 @@ export const control: AssistantModule = {
         sentAt = performance.now();
         replying = true;
         listenAfter = false;
+        moved = false;
+        conversation.reading(0);
         controls.dismiss();
       },
 
@@ -147,6 +152,7 @@ export const control: AssistantModule = {
           conversation.end();
         } else if (change.microphone) listenAfter = true;
         if (change.scroll) tour.scroll(change.scroll);
+        if (change.scroll || (change.open && change.open !== 'home')) moved = true;
         if (!change.open) return;
         if (!change.asked && touchedAt > sentAt) controls.offer({ what: NAMES[change.open], change });
         else show(change, replying);
@@ -155,6 +161,8 @@ export const control: AssistantModule = {
       done(answered) {
         replying = false;
         tour.replyDone();
+        /* They were given something to look at, and looking takes longer than the pause a conversation allows. */
+        if (moved && answered) conversation.reading(READING_MS);
         if (!listenAfter) return;
         listenAfter = false;
         /* After a spoken turn the conversation may already be listening again; this is for when it is not. */

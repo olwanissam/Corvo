@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MUSCLES, dayKey, isDay, type Health, type HealthEntry, type HealthProfile, type Muscle } from '../src/core/items.ts';
-import { RUN_KMH, adherence, bmiWord, cardioDayWords, cardioDays, dayAfter, entryWords, gymWeek, vitality, vitalityWord, weightNow } from '../src/core/vitality.ts';
+import { GLOW_DAYS, RUN_KMH, adherence, bmiWord, cardioDayWords, cardioDays, dayAfter, entryWords, gymWeek, muscleGlow, vitality, vitalityWord, weightNow } from '../src/core/vitality.ts';
+import type { PARTS } from '../src/core/sections.ts';
 import { activity } from './activity.ts';
 import { store } from './store.ts';
 
@@ -199,8 +200,8 @@ export const health = {
       .concat('. get_health has the rest.');
   },
 
-  /** Everything the Health screen shows, as text. */
-  detail(): string {
+  /** What each part of the Health screen shows, in words, under that part's id. */
+  parts(): Record<(typeof PARTS.health)[number]['id'], string> {
     const today = dayKey();
     const { profile } = state;
     const week = gymWeek(state);
@@ -208,20 +209,32 @@ export const health = {
     const score = vitality(state, medications());
     const active = cardioDays(state);
     const recent = [...state.entries].reverse().slice(0, 12);
-    return [
-      `Today is ${today}.`,
-      `Profile: height ${profile.heightCm ? `${profile.heightCm} cm` : 'not given'}; goal weight ${profile.goalKg ? `${profile.goalKg} kg` : 'none set'}; conditions: ${profile.conditions.join(', ') || 'none given'}; targets: training ${profile.gymTarget} days a week, cardio ${profile.cardioTarget}.`,
-      weight
-        ? `Weight: ${weight.kg} kg on ${weight.day}${weight.bmi ? `, BMI ${weight.bmi} (${bmiWord(weight.bmi)})` : ''}${weight.change ? `, ${weight.change.kg > 0 ? 'up' : weight.change.kg < 0 ? 'down' : 'unchanged'}${weight.change.kg ? ` ${Math.abs(weight.change.kg)} kg` : ''} over ${weight.change.days} days` : ''}.`
-        : 'Weight: none logged.',
-      `Training this week (from Monday): ${week.done} of ${week.target} days.`,
-      active.length
+    const glow = Object.entries(muscleGlow(state, today)).sort((a, b) => b[1] - a[1]);
+    const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].filter((_, index) => week.days[index]);
+    return {
+      'health-vitality': `Vitality: ${score.score === null ? 'not enough logged to say' : `${score.score} of 100 (${vitalityWord(score.score).toLowerCase()})`}. ${score.parts.map((part) => `${part.label} ${part.score ?? 'n/a'}: ${part.why}`).join(' ')}`,
+      'health-profile': [
+        `Profile: height ${profile.heightCm ? `${profile.heightCm} cm` : 'not given'}; goal weight ${profile.goalKg ? `${profile.goalKg} kg` : 'none set'}; conditions: ${profile.conditions.join(', ') || 'none given'}; targets: training ${profile.gymTarget} days a week, cardio ${profile.cardioTarget}.`,
+        weight
+          ? `Weight: ${weight.kg} kg on ${weight.day}${weight.bmi ? `, BMI ${weight.bmi} (${bmiWord(weight.bmi)})` : ''}${weight.change ? `, ${weight.change.kg > 0 ? 'up' : weight.change.kg < 0 ? 'down' : 'unchanged'}${weight.change.kg ? ` ${Math.abs(weight.change.kg)} kg` : ''} over ${weight.change.days} days` : ''}.`
+          : 'Weight: none logged.',
+      ].join('\n'),
+      'health-medications': `Medications over the last two weeks: ${adherence(state, medications()).map((entry) => `${entry.name} ${entry.taken} of ${entry.of} days`).join('; ') || 'none on the board'}.`,
+      'health-training': `Training this week (from Monday): ${week.done} of ${week.target} days${weekdays.length ? `, on ${weekdays.join(', ')}` : ''}.`,
+      'health-cardio': active.length
         ? `Cardio, each day added up (a run is ${RUN_KMH} km/h or faster; anything slower, or with no speed, is a walk): ${active.length} ${active.length === 1 ? 'day' : 'days'} logged; the first, ${active[0].day}: ${cardioDayWords(active[0])}${active.length > 1 ? `; the latest, ${active.at(-1)!.day}: ${cardioDayWords(active.at(-1)!)}` : ''}.`
         : 'Cardio: none logged.',
-      `Medications over the last two weeks: ${adherence(state, medications()).map((entry) => `${entry.name} ${entry.taken} of ${entry.of} days`).join('; ') || 'none on the board'}.`,
-      `Vitality: ${score.score === null ? 'not enough logged to say' : `${score.score} of 100 (${vitalityWord(score.score).toLowerCase()})`}. ${score.parts.map((part) => `${part.label} ${part.score ?? 'n/a'}: ${part.why}`).join(' ')}`,
-      recent.length ? `Latest entries, newest first:\n${recent.map((entry) => `- [${entry.id}] ${entry.day}: ${entryWords(entry)}`).join('\n')}` : 'Nothing logged yet.',
-    ].join('\n');
+      'health-muscles': glow.length
+        ? `Muscles lit on the body map, the most lately trained first (they fade over ${GLOW_DAYS} days): ${glow.map(([muscle, share]) => `${muscle}${share === 1 ? ' (today)' : ''}`).join(', ')}.`
+        : `Body map: nothing trained in the last ${GLOW_DAYS} days, so nothing is lit.`,
+      'health-entries': recent.length ? `Latest entries, newest first:\n${recent.map((entry) => `- [${entry.id}] ${entry.day}: ${entryWords(entry)}`).join('\n')}` : 'Nothing logged yet.',
+    };
+  },
+
+  /** Everything the Health screen shows, as text. */
+  detail(): string {
+    const parts = health.parts();
+    return [`Today is ${dayKey()}.`, parts['health-profile'], parts['health-training'], parts['health-cardio'], parts['health-medications'], parts['health-vitality'], parts['health-muscles'], parts['health-entries']].join('\n');
   },
 
   onChange(listener: () => void) {

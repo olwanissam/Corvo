@@ -92,6 +92,9 @@ function attend(ear: Ear, quiet: boolean, hold = false) {
   });
 }
 
+/** Until when a silence leaves the conversation open, because the user is reading what was just shown. */
+let readingUntil = 0;
+
 /** Take down what the user says next. Every message starts from nothing: what was said before has gone, and is not said again. */
 function hear(hold = false) {
   turn++;
@@ -155,6 +158,7 @@ function bargeIn() {
 /** Stop listening in every way. The microphone is closed too, unless the conversation is carrying straight on. */
 function quit(keepMicrophone = false) {
   turn++;
+  readingUntil = 0;
   taking?.handle?.cancel();
   taking = null;
   disarm();
@@ -258,6 +262,8 @@ function ended(ear: Ear, heard: Heard) {
   }
   /* Nothing was said after all: a cough, or a noise. The reply it cut off had not been heard, so it is asked for again. */
   if (ear.unheard && lastSaid) return void answer(lastSaid, true);
+  /* The last reply put a screen in front of them. They are reading it, not finished, so the listening goes on a while longer. */
+  if ('problem' in heard && heard.problem === 'silence' && Date.now() < readingUntil && voiceSettings.get().talk === 'tap') return void hear();
   conversation.end();
   if (heard.problem === 'blocked') void assistant.say("I can't hear you. Microphone access is blocked for this page.");
   else if (heard.problem === 'error') void assistant.say("I couldn't reach the speech recognition service.");
@@ -284,7 +290,16 @@ export const conversation = {
 
   /** Stop listening now and send what was heard. */
   stop() {
+    readingUntil = 0;
     taking?.handle?.stop();
+  },
+
+  /**
+   * The user has been given something to read. For this long, a silence does
+   * not end a hands-free conversation as it otherwise would. Zero takes it back.
+   */
+  reading(ms: number) {
+    readingUntil = ms > 0 ? Date.now() + ms : 0;
   },
 
   /** Hold to talk: the button went down. */

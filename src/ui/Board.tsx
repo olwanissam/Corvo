@@ -34,7 +34,8 @@ export function Board() {
   const healthNow = useSyncExternalStore(health.subscribe, health.get);
   const allItems = useSyncExternalStore(knowledge.subscribe, knowledge.getItems);
   const vitalityNow = healthNow ? vitality(healthNow, listOf('medication', allItems)).score : null;
-  const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id });
+  /* Each card is a named part of the screen, which the assistant can point at or take the user through. */
+  const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id, 'data-id': `today-${id}`, 'data-region': '' });
   const [menu, setMenu] = useState(false);
   const more = useRef<HTMLDivElement>(null);
   /* The menu and the cards stay a moment while they go, so they can be seen going. */

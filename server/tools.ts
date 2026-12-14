@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { APPLICATION_STATUSES, KINDS, SCREENS, dayKey, isClock, isDay, type Application, type ApplicationStatus, type Finding, type Kind, type Origin, type PageState, type Screen, type ScreenControl } from '../src/core/items.ts';
+import { APPLICATION_STATUSES, KINDS, SCREENS, dayKey, isClock, isDay, isDone, type Application, type ApplicationStatus, type Finding, type Kind, type Origin, type PageState, type Screen, type ScreenControl } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
 import { jobSearch, searchJobs } from './jobsearch.ts';
 import { lastFile, passages, stretch } from './files.ts';
@@ -17,6 +17,9 @@ import { wakePhrase } from './wake.ts';
 import { HealthError, health } from './health.ts';
 import { MUSCLES } from '../src/core/items.ts';
 import { entryWords, gymWeek, vitality } from '../src/core/vitality.ts';
+import { PARTS, intoTalks, releaseId, talkId, usageDayId } from '../src/core/sections.ts';
+import { RELEASES } from '../src/core/releases.ts';
+import { usageSummary } from './usage.ts';
 
 /**
  * What the model can do: change the things it keeps track of, and read and
@@ -491,11 +494,14 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, ideas, usage (what the model has cost), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, ideas, health (vitality, training, cardio, weight and medications), usage (what the model has cost), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
-          description: 'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic (discuss), a memory (memory), an idea (ideas) or a job application (jobs). Leave out to just open the screen.',
+          description:
+            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic (discuss), a memory (memory), an idea (ideas), a job application (jobs) or an entry of the log (activity). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). ' +
+            `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
+            'A release note (news) and a past conversation (history) have ids too; a tour lists them, and so does the error for an id that is not there. Leave out to just open the screen.',
         },
         tour: {
           anyOf: [
@@ -503,7 +509,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
             { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 },
           ],
           description:
-            'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list ("go through my ideas", "walk me through the activity log"): "all", or the ids in the order to visit them. Works on ideas, memory, jobs, activity and discuss. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
+            'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list or a screen ("go through my ideas", "walk me through the activity log", "take me through my health", "what is new, one by one", "scroll through it and point things out"): "all", or the ids in the order to visit them. Works on ideas, memory, jobs, activity, discuss, today, health, usage, news and history; on today, health and usage the things are the named parts of the screen. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
         },
         pace: { type: 'string', enum: [...TOUR_PACES], description: 'For a tour, only when the user asks for a pace ("slowly", "quickly"). Otherwise leave it out and the pace they last chose is kept.' },
         asked: { type: 'boolean', description: 'True when the user asked in this message to see it. False when showing it is your own idea: then, if they are busy on another screen, they are offered it instead of being taken there.' },
@@ -515,7 +521,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'scroll_screen',
     description:
-      'Scroll whichever screen is open on the user\'s screen, when they ask ("scroll down", "go back up", "to the bottom"): up or down by a page, or to the top or bottom. It works only while the user is talking to you on the screen. Say what you have to say first and call this in the same turn: your reply ends there.',
+      'Scroll whichever screen is open on the user\'s screen, when they ask ("scroll down", "go back up", "to the bottom"): up or down by a page, or to the top or bottom. It works only while the user is talking to you on the screen. Say what you have to say first and call this in the same turn: your reply ends there. To go to a named part of a screen, or to take them through a screen part by part, use show_screen with id or tour instead.',
     input_schema: {
       type: 'object',
       properties: { direction: { type: 'string', enum: [...SCROLL_DIRECTIONS] } },
@@ -627,7 +633,7 @@ const SCREEN_NAMES: Record<Screen, string> = {
 };
 
 /** Open a screen on the page, checking first that what is to be highlighted is really there. */
-function showScreen(args: Record<string, unknown>, turn: Turn): Outcome {
+async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
   if (!turn.control) return problem(NO_SCREEN);
   if (!(SCREENS as readonly unknown[]).includes(args.screen)) return problem(`screen must be one of: ${SCREENS.join(', ')}.`);
   let screen = args.screen as Screen;
@@ -635,11 +641,7 @@ function showScreen(args: Record<string, unknown>, turn: Turn): Outcome {
   if (args.tour !== undefined && args.tour !== null) return id ? problem('Give either id, to point at one thing, or tour, to go through several; not both.') : startTour(screen, args, turn);
   let shown = '';
   if (id) {
-    if (screen === 'today') {
-      const item = store.list().find((entry) => entry.id === id);
-      if (!item) return unknownId(id);
-      shown = `the ${item.kind} ${JSON.stringify(clip(item.text, 80))}`;
-    } else if (screen === 'discuss') {
+    if (screen === 'discuss') {
       const topic = topics.list().find((entry) => entry.id === id);
       if (!topic) return problem(`No saved topic has the id ${JSON.stringify(id)}. The ids in use are: ${topics.list().map((entry) => entry.id).join(', ') || 'none'}.`);
       shown = `the saved topic ${JSON.stringify(clip(topic.title, 80))}`;
@@ -653,8 +655,15 @@ function showScreen(args: Record<string, unknown>, turn: Turn): Outcome {
       const application = applications.list().find((entry) => entry.id === id);
       if (!application) return problem(`No application has the id ${JSON.stringify(id)}. The ids in use are: ${applications.list().map((entry) => entry.id).join(', ') || 'none'}.`);
       shown = `${application.role} at ${application.company}`;
+    } else if ((TOURED as readonly Screen[]).includes(screen)) {
+      /* The rest are found among what the screen is made of: its named parts, and the things on it. */
+      const there = await rows(screen as Toured);
+      const row = there.find((entry) => entry.id === id);
+      if (!row && screen === 'today') return unknownId(id);
+      if (!row) return problem(`Nothing on ${screen} has the id ${JSON.stringify(id)}. What can be pointed at there: ${there.slice(0, 30).map((entry) => `${entry.id} (${entry.name})`).join(', ') || 'nothing yet'}.`);
+      shown = row.name;
     } else {
-      return problem(`Nothing can be highlighted on ${screen}. Give an id only with today, discuss, memory, ideas or jobs.`);
+      return problem(`Nothing can be highlighted on ${screen}.`);
     }
   }
   const asked = args.asked === true;
@@ -688,39 +697,113 @@ function logHealth(args: Record<string, unknown>): Outcome {
 
 /** The most things one tour takes in. */
 const MOST_TOURED = 20;
+/** Where each thing takes a while to say, a tour of "all" is of the latest few. */
+const FEWER: Partial<Record<Toured, number>> = { news: 6, history: 6, usage: 8 };
+type Toured = (typeof TOURED)[number];
 
-/** What can be toured on a screen, in the order the screen lists it, each with a few words for the model to speak from. */
-function rows(screen: (typeof TOURED)[number]): { id: string; about: string }[] {
-  if (screen === 'ideas') return memory.list().filter((entry) => entry.kind === 'feature').reverse().map((entry) => ({ id: entry.id, about: clip(entry.text, 200) }));
+interface Row {
+  id: string;
+  /** What it is called when the model is told it was highlighted, or offered it as something to point at. */
+  name: string;
+  /** A few words for the model to speak from. */
+  about: string;
+  /** On the screen and able to be pointed at, but not part of a tour of everything. */
+  aside?: true;
+}
+
+const money = (cost: number) => (cost > 0 && cost < 0.005 ? 'under $0.01' : `$${cost.toFixed(2)}`);
+const minute = (iso: string) => `${iso.slice(0, 16).replace('T', ' ')} UTC`;
+
+/** What can be toured or pointed at on a screen, in the order the screen lists it. */
+async function rows(screen: Toured): Promise<Row[]> {
+  if (screen === 'ideas') return memory.list().filter((entry) => entry.kind === 'feature').reverse().map((entry) => ({ id: entry.id, name: `the idea ${JSON.stringify(clip(entry.text, 80))}`, about: clip(entry.text, 200) }));
   if (screen === 'memory') {
-    return MEMORY_KINDS.filter((kind) => kind !== 'feature').flatMap((kind) => memory.list().filter((entry) => entry.kind === kind).map((entry) => ({ id: entry.id, about: `${kind}: ${clip(entry.text, 200)}` })));
+    return MEMORY_KINDS.filter((kind) => kind !== 'feature').flatMap((kind) =>
+      memory.list().filter((entry) => entry.kind === kind).map((entry) => ({ id: entry.id, name: `the memory ${JSON.stringify(clip(entry.text, 80))}`, about: `${kind}: ${clip(entry.text, 200)}` })),
+    );
   }
   if (screen === 'jobs') {
     const all = applications.list();
-    return [...all.filter(isFind), ...all.filter((entry) => !isFind(entry))].map((entry) => ({ id: entry.id, about: `${entry.role} at ${entry.company}, ${isFind(entry) ? 'found by the job search, not applied to' : entry.status}` }));
+    return [...all.filter(isFind), ...all.filter((entry) => !isFind(entry))].map((entry) => ({ id: entry.id, name: `${entry.role} at ${entry.company}`, about: `${entry.role} at ${entry.company}, ${isFind(entry) ? 'found by the job search, not applied to' : entry.status}` }));
   }
-  if (screen === 'activity') return activity.list(undefined, MOST_TOURED).map((entry) => ({ id: entry.id, about: `${entry.at.slice(0, 16).replace('T', ' ')} UTC, by ${entry.by}: ${clip(entry.text, 160)}${entry.undoneAt ? ' (taken back since)' : ''}` }));
-  return [...topics.list()]
-    .sort((a, b) => Number(Boolean(a.doneOn)) - Number(Boolean(b.doneOn)) || b.savedAt.localeCompare(a.savedAt))
-    .map((topic) => ({ id: topic.id, about: `${clip(topic.title, 120)}${topic.doneOn ? ' (done)' : ''}` }));
+  if (screen === 'activity') {
+    return activity.list(undefined, MOST_TOURED).map((entry) => ({ id: entry.id, name: `the entry ${JSON.stringify(clip(entry.text, 80))}`, about: `${minute(entry.at)}, by ${entry.by}: ${clip(entry.text, 160)}${entry.undoneAt ? ' (taken back since)' : ''}` }));
+  }
+  if (screen === 'discuss') {
+    return [...topics.list()]
+      .sort((a, b) => Number(Boolean(a.doneOn)) - Number(Boolean(b.doneOn)) || b.savedAt.localeCompare(a.savedAt))
+      .map((topic) => ({ id: topic.id, name: `the saved topic ${JSON.stringify(clip(topic.title, 80))}`, about: `${clip(topic.title, 120)}${topic.doneOn ? ' (done)' : ''}` }));
+  }
+  if (screen === 'today') {
+    const items = store.list();
+    const count = (kind: Kind, one: string, many: string, done: string) => {
+      const mine = items.filter((item) => item.kind === kind);
+      return mine.length === 0 ? `no ${many} yet` : `${mine.length} ${mine.length === 1 ? one : many}, ${mine.filter(isDone).length} ${done} today`;
+    };
+    const about: Record<(typeof PARTS.today)[number]['id'], string> = {
+      'today-date': 'The date, the time and the weather where they are.',
+      'today-calendar': "Today's events from their calendar, then tomorrow's.",
+      'today-medication': `The medications to take each day: ${count('medication', 'medication', 'medications', 'taken')}.`,
+      'today-task': `Their tasks: ${count('task', 'task', 'tasks', 'done')}.`,
+      'today-reminder': `Their reminders: ${count('reminder', 'reminder', 'reminders', 'done')}.`,
+    };
+    return [
+      /* The calendar card is there only once a calendar is connected. */
+      ...PARTS.today.filter((part) => part.id !== 'today-calendar' || calendarConnected()).map((part) => ({ id: part.id, name: `the ${part.name} card`, about: `${part.name} card. ${about[part.id]} You know what is on it from what you were told of their day.` })),
+      ...items.map((item) => ({ id: item.id, name: `the ${item.kind} ${JSON.stringify(clip(item.text, 80))}`, about: `${item.kind}: ${clip(item.text, 120)}${isDone(item) ? ' (done today)' : ''}`, aside: true as const })),
+    ];
+  }
+  if (screen === 'health') {
+    await health.ready;
+    const words = health.parts();
+    return PARTS.health.map((part) => ({ id: part.id, name: `the part called ${part.name}`, about: clip(words[part.id], 500) }));
+  }
+  if (screen === 'usage') {
+    const spent = usageSummary(30);
+    if (spent.length === 0) return [];
+    const days = [...new Set(spent.map((row) => row.day))];
+    const sum = (count: number) => spent.filter((row) => days.slice(0, count).includes(row.day)).reduce((total, row) => total + row.cost, 0);
+    return [
+      { id: PARTS.usage[0].id, name: 'the totals', about: `Totals. ${money(sum(1))} on ${days[0]}, the latest day with any; ${money(spent.reduce((total, row) => total + row.cost, 0))} over the last 30 days, on ${days.length} of them.` },
+      ...days.map((day) => {
+        const mine = spent.filter((row) => row.day === day);
+        return { id: usageDayId(day), name: `the costs of ${day}`, about: `${day}: ${money(mine.reduce((total, row) => total + row.cost, 0))} in all. ${mine.map((row) => `${row.purpose}: ${row.requests} ${row.requests === 1 ? 'request' : 'requests'}, ${money(row.cost)}, ${Math.round(row.cached * 100)}% of what was sent read from the cache`).join('; ')}.` };
+      }),
+    ];
+  }
+  if (screen === 'news') {
+    return RELEASES.map((release) => ({ id: releaseId(release), name: `the release note ${JSON.stringify(release.title)}`, about: `${release.date}, ${release.title}: ${clip(release.changes.map((change) => change.text).join(' '), 320)}` }));
+  }
+  /* History: the conversations the screen lists, which are the latest exchanges grouped by the pauses between them. */
+  return intoTalks(await history()).map((talk) => {
+    const first = talk.exchanges[0];
+    const last = talk.exchanges.at(-1)!;
+    return {
+      id: talkId(talk.id),
+      name: `the conversation that began at ${minute(first.at)}`,
+      about: `Began ${minute(first.at)}, ${talk.exchanges.length} ${talk.exchanges.length === 1 ? 'exchange' : 'exchanges'}${talk.exchanges.some((exchange) => exchange.channel === 'telegram') ? ', on Telegram' : ''}. It opened with them saying: ${JSON.stringify(clip(first.heard, 140))}${last.said ? `; your last answer in it: ${JSON.stringify(clip(last.said, 140))}` : ''}`,
+    };
+  });
 }
 
 /** Open a screen and begin taking the user through some of what is on it. The model then speaks of each in turn. */
-function startTour(screen: Screen, args: Record<string, unknown>, turn: Turn): Outcome {
+async function startTour(screen: Screen, args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
   if (!turn.control) return problem(NO_SCREEN);
-  if (!(TOURED as readonly Screen[]).includes(screen)) return problem(`A tour works on: ${TOURED.join(', ')}. On ${screen}, give an id to point at one thing instead.`);
-  const there = rows(screen as (typeof TOURED)[number]);
-  if (there.length === 0) return problem(`There is nothing on ${screen} to go through yet. Say so.`);
-  let chosen = there;
-  if (args.tour !== 'all') {
+  if (!(TOURED as readonly Screen[]).includes(screen)) return problem(`A tour works on: ${TOURED.join(', ')}. ${screen} has nothing to go through.`);
+  const there = await rows(screen as Toured);
+  let chosen = there.filter((row) => !row.aside);
+  if (chosen.length === 0) return problem(`There is nothing on ${screen} to go through yet. Say so.`);
+  let most = MOST_TOURED;
+  if (args.tour === 'all') most = FEWER[screen as Toured] ?? MOST_TOURED;
+  else {
     const wanted = Array.isArray(args.tour) ? args.tour.map(text).filter(Boolean) : [];
     if (wanted.length === 0) return problem('tour must be "all" or a list of ids.');
     const unknown = wanted.filter((id) => !there.some((row) => row.id === id));
-    if (unknown.length > 0) return problem(`Not on ${screen}: ${unknown.join(', ')}. The ids there are: ${there.map((row) => row.id).join(', ')}.`);
+    if (unknown.length > 0) return problem(`Not on ${screen}: ${unknown.join(', ')}. The ids there are: ${there.slice(0, 40).map((row) => row.id).join(', ')}.`);
     chosen = wanted.map((id) => there.find((row) => row.id === id)!);
   }
-  const left = Math.max(0, chosen.length - MOST_TOURED);
-  chosen = chosen.slice(0, MOST_TOURED);
+  const left = Math.max(0, chosen.length - most);
+  chosen = chosen.slice(0, most);
   const pace = (TOUR_PACES as readonly unknown[]).includes(args.pace) ? (args.pace as TourPace) : undefined;
   turn.control({ open: screen, tour: chosen.map((row) => row.id), ...(pace && { pace }), asked: args.asked === true });
   return {

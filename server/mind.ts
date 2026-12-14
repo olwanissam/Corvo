@@ -285,6 +285,8 @@ export async function think(
   try {
     client ??= new Anthropic();
     let wrote = false;
+    /* Whether any of it was words, and not just space. */
+    let worded = false;
     /* Whether the assistant changed its own memory during this turn. */
     let ownMemory = false;
 
@@ -311,7 +313,7 @@ export async function think(
       /* Whether this request has put words in the reply, as opposed to an earlier one. */
       let spoke = false;
       stream.on('text', (delta) => {
-        if (delta.trim()) spoke = true;
+        if (delta.trim()) spoke = worded = true;
         /* Text written after a tool call continues the same spoken reply. */
         if (first && wrote) say(' ');
         first = false;
@@ -350,7 +352,8 @@ export async function think(
       }
       const calls = message.content.filter((block) => block.type === 'tool_use');
       if (message.stop_reason !== 'tool_use' || calls.length === 0) {
-        if (!wrote) say("I don't have anything to say to that.");
+        /* Having done what was asked and found no words for it, it says so plainly; only with nothing done is there nothing to say. */
+        if (!worded) say(exchange.did.some((deed) => !deed.failed) ? 'Done.' : "I don't have anything to say to that.");
         break;
       }
 
