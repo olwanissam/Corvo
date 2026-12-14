@@ -4239,6 +4239,15 @@ body {
   color: var(--wrong);
 }
 
+/* Picked and not ringing yet: it is asked for again, in the colour of what was heard. */
+.guitar .shape li[data-trying='muffled'] span {
+  color: var(--muffled);
+}
+
+.guitar .shape li[data-trying='wrong'] span {
+  color: var(--wrong);
+}
+
 /* One-minute changes. */
 .guitar .best {
   color: var(--ink-2);

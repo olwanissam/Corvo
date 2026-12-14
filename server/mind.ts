@@ -127,7 +127,15 @@ export interface ThinkOptions {
   screen?: boolean;
   /** What that page said about itself. */
   page?: PageState;
+  /** Fires when the page stops reading this reply, so nothing more can be asked of it. */
+  gone?: AbortSignal;
 }
+
+/** How the page answers a press that it will only make once the reply has been spoken to the end. A reply that is cut off never gets there. */
+const WAITS = /will start listening the moment you stop speaking/;
+/** What the last finished reply left for the page to press once it had been spoken, if anything. */
+let toStart: string | null = null;
+const unstarted = (what: string) => ` What was to start once you had stopped speaking (${what}) was not started, because the reply was cut off before its end: press it again if it is still wanted.`;
 
 /** Tools that only look something up. Cut off, they have changed nothing, and may simply be called again. */
 const READS = new Set(['web_search', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications']);
@@ -151,17 +159,21 @@ function interruption(cut: Exchange | null, options: ThinkOptions): string | nul
   const heardNone = options.spokenOver === '';
   if (!cut) {
     if (options.spokenOver === undefined) return null;
-    if (options.again) return '[A sound on the user\'s side cut your last reply off before they heard any of it. This is their message again: give them the answer, without doing again anything you already did for it.]';
+    /* The reply was whole on this side, but the page stopped speaking it, and with that dropped what was to follow it. */
+    const dropped = toStart ? unstarted(toStart) : '';
+    if (options.again) return `[A sound on the user's side cut your last reply off before they heard any of it. This is their message again: give them the answer, without doing again anything you already did for it.${dropped}]`;
     return heardNone
-      ? '[The user spoke again before hearing any of your last reply. Take this message together with it.]'
-      : `[The user spoke over your last reply and stopped it. The last of it they heard was: ${JSON.stringify(options.spokenOver)}]`;
+      ? `[The user spoke again before hearing any of your last reply. Take this message together with it.${dropped}]`
+      : `[The user spoke over your last reply and stopped it. The last of it they heard was: ${JSON.stringify(options.spokenOver)}${dropped && `.${dropped}`}]`;
   }
-  const done = cut.did.filter((step) => !step.failed && !READS.has(step.tool)).slice(0, 6).map((step) => `${step.tool} ${short(step.input, 120)}, which returned ${JSON.stringify(short(step.result, 140))}`);
+  const waited = cut.did.filter((step) => !step.failed && WAITS.test(step.result));
+  const done = cut.did.filter((step) => !step.failed && !READS.has(step.tool) && !WAITS.test(step.result)).slice(0, 6).map((step) => `${step.tool} ${short(step.input, 120)}, which returned ${JSON.stringify(short(step.result, 140))}`);
   return (
     '[' +
     (options.again ? 'This is the same message again.' : `Just before this the user said: ${JSON.stringify(short(cut.heard, 500))}.`) +
     ` Your reply to ${options.again ? 'it' : 'that'} was cut off ${options.spokenOver ? `after they had heard ${JSON.stringify(options.spokenOver)}` : 'before they heard any of it'}, and it is not in this conversation.` +
     (done.length > 0 ? ` For it you had already done the following, which stands: ${done.join('; ')}. Do not do any of that again.` : '') +
+    (waited.length > 0 ? unstarted(waited.map((step) => short(step.input, 80)).join('; ')) : '') +
     (options.again ? ' Give them the answer.' : ' Answer whatever of it is still open together with this message.') +
     ']'
   );
@@ -221,6 +233,12 @@ export async function think(
   };
   const turn: Running = (running = { abort: new AbortController(), checkpoint: conversation.length, joined: null, finished, shown: { ...shown }, exchange });
   const { signal } = turn.abort;
+  /* Only the turn that is running may add to the conversation: one that a newer message has cut is over, whatever it was still waiting for. */
+  const stillMine = () => {
+    if (running !== turn || signal.aborted) throw new Anthropic.APIUserAbortError();
+  };
+  /* The page can be asked to press something for as long as this turn stands and the page is reading its reply. */
+  const heard = options.gone ? AbortSignal.any([signal, options.gone]) : signal;
 
   /* Every page found during this turn, for a topic saved from it. */
   const pages: Finding[] = [];
@@ -233,6 +251,7 @@ export async function think(
 
   const starting = conversation.length === 0;
   const interrupted = interruption(cut, options);
+  toStart = null;
   const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), starting ? recap() : '']);
   /* Each part of the state, and which of them this conversation has not seen as they are now. */
   const parts: Record<string, string> = {
@@ -347,6 +366,7 @@ export async function think(
 
       const message = await stream.finalMessage();
       spent(discussing ? 'discussion' : 'chat', message);
+      stillMine();
       conversation.push({ role: 'assistant', content: message.content });
       /* A long search can pause the turn; asking again with the same conversation resumes it. */
       if (message.stop_reason === 'pause_turn') continue;
@@ -377,7 +397,7 @@ export async function think(
               ...(options.screen &&
                 options.onEvent && {
                   control: (change) => options.onEvent?.({ type: 'control', ...change }),
-                  ask: (change) => hands.ask((token) => options.onEvent?.({ type: 'control', ...change, token })),
+                  ask: (change) => hands.ask((token) => options.onEvent?.({ type: 'control', ...change, token }), undefined, heard),
                   page: options.page,
                 }),
             }),
@@ -386,6 +406,13 @@ export async function think(
           return { type: 'tool_result' as const, tool_use_id: call.id, ...outcome };
         }),
       );
+      /*
+       * A newer message took this turn out of the conversation while its
+       * tools were still at work. What they return belongs to nothing there
+       * any more: put in, it is a result without its call, and the model
+       * refuses every message from then on.
+       */
+      stillMine();
       conversation.push({ role: 'user', content: results });
       /*
        * Said and done in one request: the words came with the call and the
@@ -398,11 +425,22 @@ export async function think(
     }
     /* What it changed in its own memory it already knows from doing it, so that needs no second telling. */
     if (running === turn && ownMemory) shown.memory = memory.describe();
+    if (running === turn) toStart = exchange.did.filter((step) => !step.failed && WAITS.test(step.result)).map((step) => short(step.input, 80)).join('; ') || null;
   } catch (error) {
     /* Forget the failed turn so the next one starts from a consistent conversation, and shows again what this one was shown. */
     if (running === turn) {
       takeBack(turn);
       shown = turn.shown;
+      /*
+       * Refused for what the conversation itself holds: asking again with the
+       * same conversation would be refused again, for ever. It is let go, and
+       * the next message starts a new one from the record of what was said.
+       */
+      if (error instanceof Anthropic.BadRequestError && /\bmessages\.\d+/.test(error.message)) {
+        console.error('[mind] the conversation was refused and is started afresh:', error.message);
+        conversation.length = 0;
+        shown = {};
+      }
     }
     exchange.problem = signal.aborted ? 'interrupted' : error instanceof Error ? error.message : String(error);
     throw error;

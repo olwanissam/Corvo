@@ -206,12 +206,27 @@ function CheckPart({ state }: { state: DeskState }) {
           {played.map((string) => {
             const verdict = check?.strings[string] as StringVerdict | null | undefined;
             const wanted = NOTE_NAMES[(STRINGS[string].note + chord.frets[string]) % 12];
+            /* The string being asked for, and how it came out if it has been picked already and did not ring. */
+            const asked = check?.next === string && listening ? check : null;
+            const trying = asked?.trying ?? null;
             return (
-              <li key={string} data-state={verdict?.state ?? (check?.next === string && listening ? 'next' : undefined)}>
+              <li key={string} data-state={verdict?.state ?? (asked ? 'next' : undefined)} data-trying={trying?.verdict.state}>
                 <button disabled={!check} title="Hear this string again" data-listens="" onClick={() => desk.again(string)}>
                   {STRING_WORDS[string]}
                 </button>
-                <span>{verdict ? verdictWords(verdict, wanted) : check?.next === string && listening ? (check.hearing ? 'listening…' : 'pick it now') : ''}</span>
+                <span>
+                  {verdict
+                    ? verdictWords(verdict, wanted)
+                    : !asked
+                      ? ''
+                      : asked.hearing
+                        ? 'listening…'
+                        : trying
+                          ? `${verdictWords(trying.verdict, wanted)}. ${asked.ready ? `Pick it again${trying.left === 1 ? ', one last time' : ''}` : 'Put it right…'}`
+                          : asked.ready
+                            ? 'pick it now'
+                            : 'next'}
+                </span>
               </li>
             );
           })}
@@ -220,7 +235,7 @@ function CheckPart({ state }: { state: DeskState }) {
       <p className="quiet">
         {check && check.next === null
           ? `${rang} of ${played.length} strings ring. Press a string's name to hear it again.`
-          : `Hold ${chord.name} and pick its strings one at a time, from the thickest, letting each ring. Each is marked as ringing, muffled or the wrong note.`}
+          : `Hold ${chord.name} and pick its strings one at a time, from the thickest, letting each ring. Each is marked as ringing, muffled or the wrong note. One that does not ring is asked for again, up to three times, so you can put it right.`}
       </p>
     </section>
   );

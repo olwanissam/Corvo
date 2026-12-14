@@ -43,6 +43,9 @@ function pageState(value: unknown): PageState | undefined {
 
 /** Think about what was said and stream the answer. Failures before the first byte come back as a JSON `{ error }`. */
 async function answer(res: ServerResponse, text: string, discuss: boolean, page: PageState | undefined, file?: ReadFile, spokenOver?: string, again?: boolean) {
+  /* The page stops reading a reply the user speaks over, and from then on cannot be asked to press anything for it. */
+  const gone = new AbortController();
+  res.on('close', () => gone.abort());
   try {
     const write = streamTo(res);
     await think(text, 'assistant', (delta) => write({ type: 'text', delta }), {
@@ -53,6 +56,7 @@ async function answer(res: ServerResponse, text: string, discuss: boolean, page:
       onEvent: write,
       screen: true,
       page,
+      gone: gone.signal,
     });
     res.end();
   } catch (error) {

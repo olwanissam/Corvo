@@ -78,6 +78,12 @@ const FAINT = 0.12;
 const SILENT = 0.0012;
 /** The note wanted is the note heard when it explains at least this share of what the likeliest note does. */
 const NEAR_ENOUGH = 0.8;
+/** Once a string has rung, plucks are not listened for this long: one pluck heard twice must not pass for the next string. */
+const REST_S = 0.5;
+/** A string that did not ring is asked for again, after this long to put the hand right, */
+const FIX_S = 0.9;
+/** and is left as it was heard once it has been picked this many times. */
+export const CHECK_TRIES = 3;
 
 export interface CheckView {
   chord: Chord;
@@ -87,6 +93,10 @@ export interface CheckView {
   strings: (StringVerdict | null | 'skip')[];
   /** A pluck is being listened to. */
   hearing: boolean;
+  /** A pluck now would be listened to: it is not just after the last one. */
+  ready: boolean;
+  /** The string to pick was picked and did not ring: how it was heard, and how many more picks it gets before the check moves on. */
+  trying: { verdict: StringVerdict; left: number } | null;
 }
 
 /**
@@ -96,6 +106,10 @@ export interface CheckView {
  * a third of a second after, less the spectrum just before. What is left is
  * the new string alone, and its note is the one whose overtones account for
  * the most of it.
+ *
+ * A string that rings is done with, and the next is asked for. One that is
+ * muffled or the wrong note stays the one to pick: there is a moment to put
+ * the finger right, and it is heard again, three times at most.
  */
 export class StringCheck implements Listener {
   wants: Wants = { pitch: false, chroma: false, spectrum: true };
@@ -108,6 +122,12 @@ export class StringCheck implements Listener {
   private latest: Float64Array | null = null;
   private firstAt: number | null = null;
   private lastAt = 0;
+  private now = 0;
+  /** No pluck is listened for before this. */
+  private restUntil = 0;
+  /** How often the string to pick has been picked, and how it was last heard when that was not ringing. */
+  private tries = 0;
+  private trying: StringVerdict | null = null;
 
   constructor(chord: Chord) {
     this.chord = chord;
@@ -115,23 +135,35 @@ export class StringCheck implements Listener {
   }
 
   onset(time: number) {
-    if (this.next === null || this.began !== null) return;
+    if (this.next === null || this.began !== null || time < this.restUntil) return;
     this.began = time;
     this.before = this.latest;
     this.firstAt ??= time;
   }
 
   frame(frame: Frame) {
+    this.now = frame.time;
     if (!frame.spectrum) return;
     if (this.began === null || this.next === null) {
       this.latest = frame.spectrum;
       return;
     }
     if (frame.time < this.began + PLUCK_HEARD_S) return;
-    this.heard[this.next] = this.judge(STRINGS[this.next].note + this.chord.frets[this.next], frame.spectrum, frame.perBin);
+    const verdict = this.judge(STRINGS[this.next].note + this.chord.frets[this.next], frame.spectrum, frame.perBin);
     this.began = null;
     this.latest = frame.spectrum;
     this.lastAt = frame.time;
+    this.tries++;
+    if (verdict.state !== 'rings' && this.tries < CHECK_TRIES) {
+      /* Not yet: the same string again, once there has been time to see why. */
+      this.trying = verdict;
+      this.restUntil = frame.time + FIX_S;
+      return;
+    }
+    this.heard[this.next] = verdict;
+    this.tries = 0;
+    this.trying = null;
+    this.restUntil = frame.time + REST_S;
     const left = this.chord.frets.findIndex((fret, string) => fret >= 0 && !this.heard[string]);
     this.next = left < 0 ? null : left;
   }
@@ -183,6 +215,8 @@ export class StringCheck implements Listener {
     this.latest = null;
     this.firstAt = null;
     this.lastAt = 0;
+    this.now = 0;
+    this.restUntil = 0;
   }
 
   /** Hear one string again. */
@@ -191,6 +225,9 @@ export class StringCheck implements Listener {
     this.heard[string] = null;
     this.next = string;
     this.began = null;
+    this.tries = 0;
+    this.trying = null;
+    this.restUntil = 0;
   }
 
   get done() {
@@ -198,7 +235,14 @@ export class StringCheck implements Listener {
   }
 
   view(): CheckView {
-    return { chord: this.chord, next: this.next, strings: this.chord.frets.map((fret, string) => (fret < 0 ? 'skip' : this.heard[string])), hearing: this.began !== null };
+    return {
+      chord: this.chord,
+      next: this.next,
+      strings: this.chord.frets.map((fret, string) => (fret < 0 ? 'skip' : this.heard[string])),
+      hearing: this.began !== null,
+      ready: this.next !== null && this.began === null && this.now >= this.restUntil,
+      trying: this.next !== null && this.trying ? { verdict: this.trying, left: CHECK_TRIES - this.tries } : null,
+    };
   }
 
   result(): Result {

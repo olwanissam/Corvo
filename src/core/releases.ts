@@ -17,6 +17,17 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-14',
+    title: 'A second go at a string, and a conversation that got stuck',
+    changes: [
+      { kind: 'improved', text: 'The chord check no longer moves on from a string that did not ring. A muffled or wrong string stays the one to pick: it shows what was heard, gives you a moment to put the finger right, and listens to it again, up to three times, before going on to the next.' },
+      { kind: 'fixed', text: 'A string caught twice in quick succession, by a strum across it or the pick coming back, was taken as that string and the next one. For half a second after a string has rung, nothing more is listened for.' },
+      { kind: 'fixed', text: 'Speaking over Corvo while he was pressing something on the screen could break the conversation: every message after it failed with "I can\'t reach my brain right now" until the app was restarted. A reply that is cut off now leaves nothing behind, and should a conversation ever be refused like that again, he starts a fresh one by himself.' },
+      { kind: 'fixed', text: 'After a reply was spoken over, the presses of the next one waited up to nine seconds each behind the ones that had been cut. They now go to the screen at once.' },
+      { kind: 'fixed', text: 'When you spoke over the sentence that was to start a guitar drill, the drill never started but Corvo believed it had. He is now told it did not, and starts it again if you still want it.' },
+    ],
+  },
+  {
+    date: '2026-12-14',
     title: 'Corvo can press things for you',
     changes: [
       { kind: 'new', text: 'Corvo can now work the controls on a screen, not only open it. "Start the tuner", "check my G chord", "set the tempo to 80 and stop calling the chords", "set my guitar aim to 20 minutes", "sort my tasks by name", "track chess as a habit": he presses the button, flips the switch, picks from the list or fills in the box, as your hand would. It works on every screen, and what he pressed lights up for a moment so you can see it.' },
