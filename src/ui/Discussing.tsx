@@ -1,5 +1,6 @@
 import { ASSISTANT_NAME } from '../config';
-import { STAGE_NAMES, phasesOf, relatedTo, standing, tasksDone, type Dated, type Thought } from '../core/consider';
+import { STAGE_NAMES, phasesOf, readingOf, relatedTo, standing, tasksDone, type Dated, type Thought } from '../core/consider';
+import type { Topic } from '../core/topics';
 import { session } from '../core/session';
 import { spotlight } from '../modules/control';
 
@@ -23,8 +24,9 @@ function DatedLines({ entries }: { entries: Dated[] }) {
  * stands, filling in as the assistant writes to it during the talk. To
  * change it by hand, the board has the page with its fields.
  */
-export function Discussing({ thought, all, leaving }: { thought: Thought; all: Thought[]; leaving: boolean }) {
+export function Discussing({ thought, all, saved, leaving }: { thought: Thought; all: Thought[]; saved: Topic[]; leaving: boolean }) {
   const related = relatedTo(thought, all);
+  const reading = readingOf(thought, saved);
   const openBoard = () => {
     session.showConsider(true);
     void spotlight(thought.id);
@@ -106,6 +108,24 @@ export function Discussing({ thought, all, leaving }: { thought: Thought; all: T
               <li key={entry.thought.id}>
                 {entry.thought.title}
                 {entry.how && <small> · {entry.how}</small>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {reading.length > 0 && (
+        <>
+          <h4>Reading</h4>
+          <ul className="reading">
+            {reading.map((topic) => (
+              <li key={topic.id}>
+                <button type="button" title="Show it under To dig into" onClick={() => void spotlight(topic.id)}>
+                  {topic.title}
+                </button>
+                <small>
+                  {' '}
+                  · {topic.results.length} pages · {topic.doneOn ? 'read' : 'not read yet'}
+                </small>
               </li>
             ))}
           </ul>

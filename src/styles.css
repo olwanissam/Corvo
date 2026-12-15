@@ -5061,6 +5061,23 @@ body {
   content: '● ';
 }
 
+.discussing .reading button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.findings .note.for {
+  font-style: italic;
+}
+
 .discussing .actions {
   padding: 0.8rem 0 0;
 }

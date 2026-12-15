@@ -48,7 +48,7 @@ startReminders();
  *   DELETE /api/topics/:id  remove one
  *   GET    /api/thoughts    the user's own ideas, on the To consider board
  *   POST   /api/thoughts    { title, note } note a new one, as a seed
- *   PATCH  /api/thoughts/:id  { title, stage, what, why, questions, decisions, notes, note, phases, related, unrelated, taskPhase, dropped } change one
+ *   PATCH  /api/thoughts/:id  { title, stage, what, why, questions, decisions, notes, note, phases, related, unrelated, reading, not_reading, taskPhase, dropped } change one
  *   DELETE /api/thoughts/:id  remove one
  *   POST   /api/thoughts/:id/tasks      { text, phase, date } add a task to its plan, which also puts it on the board
  *   DELETE /api/thoughts/:id/tasks/:task  take a task out of its plan, and off the board

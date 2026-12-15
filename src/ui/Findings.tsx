@@ -62,14 +62,14 @@ export function Findings() {
       {results.shown && shownSearch && (
         <FoundOnline search={shownSearch} leaving={results.leaving} />
       )}
-      {ideaPanel.shown && shownIdea && <Discussing thought={shownIdea} all={ideas} leaving={ideaPanel.leaving} />}
+      {ideaPanel.shown && shownIdea && <Discussing thought={shownIdea} all={ideas} saved={saved} leaving={ideaPanel.leaving} />}
       {topicsPanel.shown && (
         <section className="findings saved" aria-label="Saved to dig into" data-leaving={topicsPanel.leaving || undefined}>
           <h2>
             <span>To dig into</span>
           </h2>
           {rows.map(({ item: topic, entering, leaving }) => (
-            <SavedTopic key={topic.id} topic={topic} entering={entering} leaving={leaving} />
+            <SavedTopic key={topic.id} topic={topic} idea={ideas.find((thought) => thought.reading?.includes(topic.id))?.title} entering={entering} leaving={leaving} />
           ))}
         </section>
       )}
@@ -95,7 +95,7 @@ function FoundOnline({ search, leaving }: { search: Search; leaving: boolean }) 
 }
 
 /** One saved topic: a line that opens to show the note and the pages. */
-function SavedTopic({ topic, entering, leaving }: { topic: Topic; entering: boolean; leaving: boolean }) {
+function SavedTopic({ topic, idea, entering, leaving }: { topic: Topic; idea?: string; entering: boolean; leaving: boolean }) {
   const done = Boolean(topic.doneOn);
   return (
     <Fold as="details" entering={entering} leaving={leaving} data-id={topic.id} data-done={done}>
@@ -105,6 +105,7 @@ function SavedTopic({ topic, entering, leaving }: { topic: Topic; entering: bool
           {done ? 'Read' : 'Waiting'} · {topic.results.length} pages · {savedOn(topic.savedAt)}
         </span>
       </summary>
+      {idea && <p className="note for">For your idea “{idea}”, and listed on its page.</p>}
       {topic.note && <p className="note">{topic.note}</p>}
       <Pages pages={topic.results} />
       <div className="actions">

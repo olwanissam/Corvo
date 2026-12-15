@@ -19,6 +19,7 @@ import {
 import { activity, clip } from './activity.ts';
 import { store } from './store.ts';
 import { synced } from './synced.ts';
+import { topics } from './topics.ts';
 
 /**
  * The To consider board: the ideas of their own that the user keeps, from a
@@ -35,7 +36,7 @@ interface Row {
   id: string;
   title: string;
   stage: string;
-  page: Pick<Thought, 'what' | 'why' | 'questions' | 'decisions' | 'notes' | 'phases' | 'tasks' | 'links'> & { dropped?: string };
+  page: Pick<Thought, 'what' | 'why' | 'questions' | 'decisions' | 'notes' | 'phases' | 'tasks' | 'links' | 'reading'> & { dropped?: string };
   created_at: string;
   touched_at: string;
   raised_on: string | null;
@@ -57,6 +58,7 @@ const list = synced<Thought, Row>({
       phases: thought.phases,
       tasks: thought.tasks,
       links: thought.links,
+      ...(thought.reading?.length && { reading: thought.reading }),
       ...(thought.dropped && { dropped: thought.dropped }),
     },
     created_at: thought.savedAt,
@@ -75,6 +77,7 @@ const list = synced<Thought, Row>({
     phases: row.page?.phases ?? [],
     tasks: row.page?.tasks ?? [],
     links: row.page?.links ?? [],
+    ...(row.page?.reading?.length && { reading: row.page.reading }),
     ...(row.page?.dropped && { dropped: row.page.dropped }),
     savedAt: row.created_at,
     touchedAt: row.touched_at,
@@ -248,7 +251,8 @@ export const thoughts = {
    * Change an idea. Only what is given changes. `questions`, `decisions`,
    * `notes` and `phases` replace the whole list; `decided` and `note` add to
    * the decisions and the loose thoughts; `related` links it with other
-   * ideas and `unrelated` takes links away.
+   * ideas and `unrelated` takes links away; `reading` ties saved topics to
+   * it and `not_reading` unties them.
    */
   change(id: unknown, given: Record<string, unknown>): Thought {
     const before = need(id);
@@ -349,6 +353,27 @@ export const thoughts = {
     }
     if (links) next.links = links;
 
+    /* The saved topics that belong to it. One that has since been removed is let go of here. */
+    if (Array.isArray(given.reading) || Array.isArray(given.not_reading)) {
+      const saved = topics.list();
+      let reading = (next.reading ?? []).filter((topicId) => saved.some((topic) => topic.id === topicId));
+      for (const topicId of Array.isArray(given.reading) ? given.reading : []) {
+        const topic = saved.find((entry) => entry.id === topicId);
+        if (!topic) throw new ThoughtError(`No saved topic has the id ${JSON.stringify(topicId)}. Nothing was changed. The saved topics: ${saved.map((entry) => `${entry.id} (${clip(entry.title, 40)})`).join(', ') || 'none'}.`);
+        if (reading.includes(topic.id)) continue;
+        if (reading.length >= LIMITS.reading) throw new ThoughtError(`An idea can have ${LIMITS.reading} saved topics tied to it and this one already has. Nothing was changed.`);
+        reading.push(topic.id);
+        said.push(`tied the saved topic "${clip(topic.title, 60)}" to it`);
+      }
+      for (const topicId of Array.isArray(given.not_reading) ? given.not_reading : []) {
+        if (!reading.includes(topicId as string)) continue;
+        reading = reading.filter((entry) => entry !== topicId);
+        said.push(`untied the saved topic "${clip(saved.find((entry) => entry.id === topicId)?.title ?? String(topicId), 60)}" from it`);
+      }
+      if (reading.length > 0) next.reading = reading;
+      else delete next.reading;
+    }
+
     /* The stage last, since what was written above can move a seed on by itself. */
     const dropped = line(given.dropped, 'The reason', LIMITS.line);
     let stage = (THOUGHT_STAGES as readonly unknown[]).includes(given.stage) ? (given.stage as ThoughtStage) : undefined;
@@ -443,7 +468,7 @@ export const thoughts = {
   describe: (raise: Thought | null = null) => describeThoughts(all(), raise, dayKey()),
 
   /** One idea's whole page as text. */
-  page: (id: unknown) => describeThought(need(id), all()),
+  page: (id: unknown) => describeThought(need(id), all(), topics.list()),
 
   /** Every idea in a line each, the dropped ones included. */
   detail(): string {

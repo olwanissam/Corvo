@@ -77,6 +77,8 @@ export interface Thought {
   phases: string[];
   tasks: ThoughtTask[];
   links: ThoughtLink[];
+  /** The saved topics that belong to it, by their ids: what was looked up for it on the web and kept to dig into. */
+  reading?: string[];
   /** Why it was dropped. */
   dropped?: string;
   /** ISO timestamps: when it was noted, and when it was last added to, changed or talked about. */
@@ -100,6 +102,7 @@ export const LIMITS = {
   tasks: 40,
   links: 12,
   how: 120,
+  reading: 12,
 } as const;
 
 /** Left alone this long, an idea is worth bringing up. */
@@ -212,8 +215,14 @@ export function describeThoughts(all: Thought[], raise: Thought | null, today: s
   );
 }
 
-/** One idea's whole page as text, for the language model. */
-export function describeThought(thought: Thought, all: Thought[]) {
+/** The saved topics tied to an idea that are still there, in the order they were tied. */
+export function readingOf<Saved extends { id: string }>(thought: Thought, saved: Saved[]): Saved[] {
+  return (thought.reading ?? []).map((id) => saved.find((topic) => topic.id === id)).filter((topic): topic is Saved => Boolean(topic));
+}
+
+/** One idea's whole page as text, for the language model. `saved` is every topic kept to dig into, so that the ones tied to it can be named. */
+export function describeThought(thought: Thought, all: Thought[], saved: { id: string; title: string; doneOn?: string; results: unknown[] }[] = []) {
+  const reading = readingOf(thought, saved);
   const dated = (entries: Dated[]) => entries.map((entry) => `- ${entry.on}: ${entry.text}`).join('\n');
   const related = relatedTo(thought, all);
   const plan = phasesOf(thought)
@@ -229,6 +238,7 @@ export function describeThought(thought: Thought, all: Thought[]) {
     ...(thought.notes.length ? [`Thoughts added in passing, not yet worked into the page:\n${dated(thought.notes)}`] : []),
     ...(thought.tasks.length ? [`Plan, ${tasksDone(thought)} of ${thought.tasks.length} tasks done:\n${plan}`] : thought.phases.length ? [`Phases of the plan, no tasks yet: ${thought.phases.join(', ')}.`] : []),
     ...(related.length ? [`Related ideas:\n${related.map((entry) => `- [${entry.thought.id}] ${entry.thought.title}${entry.how ? `: ${entry.how}` : ''}`).join('\n')}`] : []),
+    ...(reading.length ? [`Reading tied to it, saved topics the user can open from its page and in the Discuss view:\n${reading.map((topic) => `- [${topic.id}] ${topic.title} (${topic.results.length} pages, ${topic.doneOn ? 'read' : 'not read yet'})`).join('\n')}`] : []),
   ].join('\n');
 }
 

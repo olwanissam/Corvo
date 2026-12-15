@@ -182,6 +182,8 @@ export const control: AssistantModule = {
       },
 
       apply(change) {
+        /* The talk turned out to be about one of the user's ideas: it is loaded as if they had picked it, and the conversation carries on. */
+        if (change.discussing && session.getState().mode === 'discuss') session.discuss(change.discussing);
         if (change.wake !== undefined && wake.available) voiceSettings.set({ wake: change.wake });
         if (change.voice !== undefined) speaker.setEnabled(change.voice);
         if (change.microphone === false) {

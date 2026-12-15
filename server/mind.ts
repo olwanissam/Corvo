@@ -231,6 +231,21 @@ export async function think(
   }
   /* Talked about today, so not left alone. */
   if (about) thoughts.touch(about.id);
+  /*
+   * The idea this discussion is about. One loaded from the board is there from
+   * the start. Otherwise the talk can turn out to be about one, when the model
+   * notes it or reads it (see `nowDiscussing` in tools.ts): the conversation
+   * then carries on as it is, the page is told to put that idea beside the
+   * character, and its next message names it as loaded.
+   */
+  const discussion: { about: string | null; adopt?: (id: string) => void } = { about: about?.id ?? null };
+  if (discussing && !about && options.screen && options.onEvent) {
+    discussion.adopt = (id) => {
+      conversationAbout = id;
+      thoughts.touch(id);
+      options.onEvent?.({ type: 'control', discussing: id });
+    };
+  }
   const effort = discussing ? 'medium' : 'low';
   let finish = () => {};
   const finished = new Promise<void>((resolve) => (finish = resolve));
@@ -292,7 +307,8 @@ export async function think(
   shown = { ...shown, ...parts, memory: remembered };
   const source =
     (origin !== 'telegram' ? '' : options.voice ? ', Telegram voice note' : ', Telegram message') +
-    (discussing ? ', discussion mode' : '');
+    (discussing ? ', discussion mode' : '') +
+    (about ? `, about the idea ${JSON.stringify(about.title.length > 60 ? `${about.title.slice(0, 59)}…` : about.title)}` : '');
   const opening: Anthropic.Beta.BetaContentBlockParam[] = [
     ...(earlier ? [{ type: 'text' as const, text: earlier }] : []),
     ...(showMemory ? [{ type: 'text' as const, text: `<memory>\n${remembered}\n</memory>` }] : []),
@@ -416,6 +432,7 @@ export async function think(
               heard: input,
               pages,
               wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
+              ...(discussing && { discussion }),
               ...(options.screen &&
                 options.onEvent && {
                   control: (change) => options.onEvent?.({ type: 'control', ...change }),

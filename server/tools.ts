@@ -23,10 +23,11 @@ import { habitWords } from '../src/core/strength.ts';
 import { entryWords, gymWeek, vitality } from '../src/core/vitality.ts';
 import { PARTS, habitPartId, intoTalks, releaseId, talkId, usageDayId } from '../src/core/sections.ts';
 import { RELEASES } from '../src/core/releases.ts';
-import { THOUGHT_STAGES } from '../src/core/consider.ts';
+import { THOUGHT_STAGES, readingOf } from '../src/core/consider.ts';
 import { ThoughtError, thoughts } from './thoughts.ts';
 import { ASSISTANT_NAME } from '../src/config.ts';
-import { usageSummary } from './usage.ts';
+import { priceOf, usageReport, usageSummary } from './usage.ts';
+import { cheaperModel, mainModel, modelChoice } from './models.ts';
 
 /**
  * What the model can do: change the things it keeps track of, and read and
@@ -191,10 +192,11 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'save_to_dig_into',
     description:
-      "Save what you just found on the web as a panel the user can open later, in the Discuss view of the screen, to read into properly. Call it after searching for something that deserves more than a glance: an opportunity such as a scholarship or a job, something to decide or buy, a subject they are exploring, anything they are building a task around. Don't call it for quick facts such as the weather, a score or an opening time. The pages from this turn's searches are attached automatically, so search first, then save. Saved topics stay in the current state until the user has read them, so you can remind them.",
+      "Save what you just found on the web as a panel the user can open later, in the Discuss view of the screen, to read into properly. Call it after searching for something that deserves more than a glance: an opportunity such as a scholarship or a job, something to decide or buy, a subject they are exploring, anything they are building a task around. Don't call it for quick facts such as the weather, a score or an opening time. The pages from this turn's searches are attached automatically, so search first, then save. Saved topics stay in the current state until the user has read them, so you can remind them. What you looked up for one of the user's ideas on the To consider board is tied to that idea and listed on its page: in a discussion about an idea that happens by itself, and otherwise give `idea`.",
     input_schema: {
       type: 'object',
       properties: {
+        idea: { type: 'string', description: 'The id of the idea on the To consider board this was looked up for, when it was for one. Left out in a discussion about an idea, that idea is taken.' },
         title: { type: 'string', description: "A short name for the panel, such as 'Stipendium Hungaricum scholarship 2027/28'." },
         note: {
           type: 'string',
@@ -537,9 +539,19 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
+    name: 'get_usage',
+    description:
+      "What you have cost the user, as text: the estimated dollars today, yesterday, over the last 7 days, this month and the last 30 days; what that went on (everyday conversation, discussion mode, job applications, the nightly review, the morning job search), with the requests, tokens and web searches of each; how it splits between writing to the cache, reading from it, other input and the replies; day by day; and which of the two models you are thinking with now, with the price of each. Call it when the user asks what you cost, how much they have spent or used, where the tokens or the money went, or which model you are running on, and before advising them on how to spend less. These are estimates from list prices: the actual bill and the credit left on their account are in the Anthropic Console, which you cannot see, so say that when they ask what is left. Say a few sums the way a person would, not the whole list, and open the Usage screen with show_screen when they want the table. Switching models is theirs to do on that screen.",
+    input_schema: {
+      type: 'object',
+      properties: { days: { type: 'integer', description: 'How many days back the breakdown goes, from 1 to 90. 30 when left out.' } },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'set_idea',
     description:
-      "Note or change one of the user's own ideas on their To consider board: something they might do one day, such as a business, a project, a trip or a thing to write. This is their board; an ability you would like built for you is a different thing and goes to remember with kind feature. Without id it notes a new idea as a seed: give a title of a few words and, as note, the line they said. With id it changes only what you give. note adds a passing thought to it, in their words. what and why are the two paragraphs of its page, what it is and why it matters: each replaces what was there, so give the whole of it, two or three plain sentences. questions replaces the whole list of what is still open, so include the ones that still stand and leave out the ones now answered. decided adds decisions, each a sentence that will still make sense months later; today's date is added for you. tasks turns it into a project: each becomes a task of the user's on the board, tied to this idea, and phase names the stage of the plan it belongs to (research, build, launch and the like) when there are more than a few; phases sets the order of those stages. related ties it to other ideas that bear on it, each with a few words on how; unrelated unties. stage moves it between seed, exploring, shaped and project yourself only when the user says so; writing its page moves a seed to exploring, and giving it tasks makes it a project, without you. dropped_because drops it on purpose and keeps the reason. remove deletes it for good, for one noted by mistake. The result is how it now stands.",
+      "Note or change one of the user's own ideas on their To consider board: something they might do one day, such as a business, a project, a trip or a thing to write. This is their board; an ability you would like built for you is a different thing and goes to remember with kind feature. Without id it notes a new idea as a seed: give a title of a few words and, as note, the line they said. With id it changes only what you give. note adds a passing thought to it, in their words. what and why are the two paragraphs of its page, what it is and why it matters: each replaces what was there, so give the whole of it, two or three plain sentences. questions replaces the whole list of what is still open, so include the ones that still stand and leave out the ones now answered. decided adds decisions, each a sentence that will still make sense months later; today's date is added for you. tasks turns it into a project: each becomes a task of the user's on the board, tied to this idea, and phase names the stage of the plan it belongs to (research, build, launch and the like) when there are more than a few; phases sets the order of those stages. related ties it to other ideas that bear on it, each with a few words on how; unrelated unties. reading ties saved topics to it by their ids, the panels of web findings you saved to dig into, so that they are listed on its page; not_reading unties. stage moves it between seed, exploring, shaped and project yourself only when the user says so; writing its page moves a seed to exploring, and giving it tasks makes it a project, without you. dropped_because drops it on purpose and keeps the reason. remove deletes it for good, for one noted by mistake. The result is how it now stands.",
     input_schema: {
       type: 'object',
       properties: {
@@ -565,6 +577,8 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           items: { type: 'object', properties: { id: { type: 'string' }, how: { type: 'string' } }, required: ['id'], additionalProperties: false },
         },
         unrelated: { type: 'array', items: { type: 'string' } },
+        reading: { type: 'array', items: { type: 'string' }, description: 'Ids of saved topics, from the current state, to tie to it.' },
+        not_reading: { type: 'array', items: { type: 'string' } },
         stage: { type: 'string', enum: THOUGHT_STAGES.filter((stage) => stage !== 'dropped') },
         dropped_because: { type: 'string' },
         remove: { type: 'boolean' },
@@ -575,7 +589,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'get_idea',
     description:
-      "Read from the user's To consider board. With an id, one idea's whole page: what it is, why it matters, the open questions, the decisions, the thoughts added in passing, its plan by phase and the ideas related to it. Call it before answering about an idea, adding to its page or planning it, unless that page is already in the current state because the idea is loaded for discussion. Without an id, every idea in a line each, the dropped ones included.",
+      "Read from the user's To consider board. With an id, one idea's whole page: what it is, why it matters, the open questions, the decisions, the thoughts added in passing, its plan by phase and the ideas related to it. Call it before answering about an idea, adding to its page or planning it, unless that page is already in the current state because it is the idea in discussion. In discussion mode with no idea in discussion yet, reading one makes it that idea, which is how you pick up an idea the user starts thinking through. Without an id, every idea in a line each, the dropped ones included.",
     input_schema: { type: 'object', properties: { id: { type: 'string' } }, additionalProperties: false },
   },
   {
@@ -685,6 +699,12 @@ export interface Turn {
   ask?: (change: ScreenControl) => Promise<HandAnswer>;
   /** What that page said about itself, when it did. */
   page?: PageState;
+  /**
+   * In discussion mode: the idea the discussion is about, if it is about one.
+   * `adopt` makes an idea that one when none is, on the page as well; it is
+   * absent when there is no page to show it on.
+   */
+  discussion?: { about: string | null; adopt?: (id: string) => void };
 }
 
 type Outcome = { content: string; is_error?: boolean };
@@ -764,6 +784,18 @@ const SCREEN_NAMES: Record<Screen, string> = {
 /** A habit can be named by its own id, as the current state lists it, as well as by the id of its place on the screen. */
 const onScreen = <Id extends string | undefined>(screen: Screen, id: Id) => (screen === 'habits' && id && !id.startsWith('habit-') ? habitPartId(id) : id);
 
+/** Which of the two models is thinking, and what each is charged at. */
+function modelsInWords() {
+  const use = modelChoice();
+  const dollars = (amount: number) => (Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`);
+  const rate = (model: string) => {
+    const price = priceOf(model);
+    return price ? `${dollars(price.input)} in and ${dollars(price.output)} out per million tokens` : 'at a price that is not listed here';
+  };
+  const [mine, other] = use === 'main' ? [mainModel(), cheaperModel()] : [cheaperModel(), mainModel()];
+  return `You are thinking with ${mine} (${rate(mine)}), the ${use} one of the two models. The other, the ${use === 'main' ? 'cheaper' : 'main'} one, is ${other} (${rate(other)}). The user picks between them on the Usage screen, and a change starts a new conversation.`;
+}
+
 /** Open a screen on the page, checking first that what is to be highlighted is really there. */
 async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
   if (!turn.control) return problem(NO_SCREEN);
@@ -782,6 +814,9 @@ async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Ou
       }
       if (thought) {
         turn.control({ open: 'discuss', id: thought.id, asked: args.asked === true });
+        /* In a discussion that had no idea yet, the talk so far carries on, now about this one. */
+        const carried = nowDiscussing(turn, thought.id);
+        if (carried) return { content: `The idea ${JSON.stringify(clip(thought.title, 80))} is loaded.${carried}` };
         return { content: `Discussion mode is on with the idea ${JSON.stringify(clip(thought.title, 80))} loaded: its page is beside you on the screen, and you are shown it with their next message, which starts the discussion.${args.asked === true ? '' : ' If the user was in the middle of something on another screen, they were shown a notice with a Show button instead.'}` };
       }
       shown = `the saved topic ${JSON.stringify(clip(topic!.title, 80))}`;
@@ -1040,10 +1075,31 @@ function setSound(args: Record<string, unknown>, turn: Turn): Outcome {
   return { content: said.join(' ') };
 }
 
+/**
+ * A discussion with no idea loaded turns out to be about one: the model has
+ * just noted it, or read or changed it. That idea becomes the one in
+ * discussion, on the page too, and the model is told so. Returns what to add
+ * to the tool's result, which is nothing when the discussion already has its
+ * idea or this is not a discussion.
+ */
+function nowDiscussing(turn: Turn, id: string): string {
+  const talk = turn.discussion;
+  const thought = thoughts.get(id);
+  if (!talk?.adopt || talk.about || !thought || thought.stage === 'dropped') return '';
+  talk.about = thought.id;
+  talk.adopt(thought.id);
+  return (
+    `\n\nThis discussion is now about this idea: its page has appeared beside you on the user's screen, and from their next message it comes with the state under "In discussion". ` +
+    'From here on keep that page yourself as the two of you talk, in the same turn as your reply and without being asked: what it is and why it matters as soon as they are clear, each open question as it comes up, each decision as it is made. ' +
+    'What you look up for it on the web and save to dig into is tied to it by itself.'
+  );
+}
+
 /** Read from the To consider board, or note or change one idea on it. */
-function setIdea(name: string, args: Record<string, unknown>, origin: Origin): Outcome {
+function setIdea(name: string, args: Record<string, unknown>, turn: Turn): Outcome {
+  const { origin } = turn;
   const id = text(args.id);
-  if (name === 'get_idea') return { content: id ? thoughts.page(id) : thoughts.detail() };
+  if (name === 'get_idea') return { content: id ? thoughts.page(id) + nowDiscussing(turn, id) : thoughts.detail() };
   if (args.remove === true) {
     const removed = id ? thoughts.remove(id) : null;
     if (!removed) return problem(`No idea has the id ${JSON.stringify(args.id)}. The current state lists them with their ids.`);
@@ -1060,6 +1116,8 @@ function setIdea(name: string, args: Record<string, unknown>, origin: Origin): O
     phases: args.phases,
     related: args.related,
     unrelated: args.unrelated,
+    reading: args.reading,
+    not_reading: args.not_reading,
     stage: args.stage,
     dropped: args.dropped_because,
   };
@@ -1074,13 +1132,15 @@ function setIdea(name: string, args: Record<string, unknown>, origin: Origin): O
     planned = ` ${made.added.length === 1 ? 'One task was' : `${made.added.length} tasks were`} added to the user's tasks: ${made.added.map((task) => `[${task.id}] ${task.text}${task.phase ? ` (${task.phase})` : ''}`).join('; ')}.`;
   }
   const done = thought.tasks.filter((task) => task.doneOn).length;
+  const tied = readingOf(thought, topics.list()).length;
   return {
     content:
       `${id ? 'Now' : 'Noted on the To consider board as'} [${thought.id}] ${thought.title}: ${thought.stage}` +
       `${thought.stage === 'dropped' && thought.dropped ? ` (${thought.dropped})` : ''}; ` +
       `${thought.what ? 'what it is is written' : 'what it is is not written yet'}, ${thought.why ? 'why it matters is written' : 'why it matters is not'}, ` +
       `${thought.questions.length} open ${thought.questions.length === 1 ? 'question' : 'questions'}, ${thought.decisions.length} ${thought.decisions.length === 1 ? 'decision' : 'decisions'}, ${thought.notes.length} loose ${thought.notes.length === 1 ? 'thought' : 'thoughts'}` +
-      `${thought.tasks.length ? `, ${done} of ${thought.tasks.length} tasks done` : ''}.${planned}`,
+      `${thought.tasks.length ? `, ${done} of ${thought.tasks.length} tasks done` : ''}${tied ? `, ${tied} saved ${tied === 1 ? 'topic' : 'topics'} tied to it` : ''}.${planned}` +
+      nowDiscussing(turn, thought.id),
   };
 }
 
@@ -1095,6 +1155,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     await guitar.ready;
     return { content: guitar.detail() };
   }
+  if (name === 'get_usage') return { content: `${modelsInWords()}\n\n${usageReport(typeof args.days === 'number' ? args.days : 30)}` };
   if (name === 'log_habit' || name === 'set_habit' || name === 'get_habits') {
     await habits.ready;
     try {
@@ -1136,7 +1197,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
   if (name === 'set_idea' || name === 'get_idea') {
     await thoughts.ready;
     try {
-      return setIdea(name, args, origin);
+      return setIdea(name, args, turn);
     } catch (error) {
       if (error instanceof ThoughtError) return problem(error.message);
       throw error;
@@ -1260,7 +1321,19 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     if (!title) return problem('title must not be empty.');
     if (pages.length === 0) return problem('There are no pages to save yet. Search the web first, then call this again in the same turn.');
     const saved = topics.add({ title, note: text(args.note) ?? '', results: pages.slice(0, 12) });
-    return { content: `Saved as [${saved.id}] with ${saved.results.length} pages. It now shows as a panel in the Discuss view.` };
+    /* What was looked up for an idea belongs to it: the one named, or the one this discussion is about. */
+    await thoughts.ready;
+    const idea = text(args.idea) ?? turn.discussion?.about ?? null;
+    let tied = '';
+    if (idea) {
+      try {
+        tied = ` It is tied to the idea ${JSON.stringify(clip(thoughts.change(idea, { reading: [saved.id] }).title, 80))} and listed on that idea's page under Reading.`;
+      } catch (error) {
+        if (!(error instanceof ThoughtError)) throw error;
+        tied = ` It was not tied to an idea: ${error.message}`;
+      }
+    }
+    return { content: `Saved as [${saved.id}] with ${saved.results.length} pages. It now shows as a panel in the Discuss view.${tied}` };
   }
 
   if (name === 'finish_saved_topic') {

@@ -442,6 +442,8 @@ export interface ScreenControl {
   microphone?: boolean;
   /** Switch the wake word on or off. */
   wake?: boolean;
+  /** An idea from the To consider board that the discussion under way has turned out to be about: its page goes beside the character, and nothing else on the screen changes. */
+  discussing?: string;
   /** Work one control on the screen. */
   press?: Press;
   /** Say which controls are on the screen in front; `within` one part or row of it. */

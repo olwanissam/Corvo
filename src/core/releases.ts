@@ -17,6 +17,25 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-15',
+    title: 'A discussion that keeps its idea',
+    changes: [
+      { kind: 'fixed', text: 'When you talked an idea through in discussion mode without opening it from the board first, Corvo noted it as a seed and then only talked: its page stayed empty until you told him to fill it. Now the idea he notes, or one already on your board that he reads, becomes the idea in discussion by itself. Its page appears beside him, the conversation carries on, and he writes what it is, why it matters, the open questions and the decisions as you go.' },
+      { kind: 'new', text: 'What he looks up on the web for the idea in discussion and saves to dig into is tied to that idea. It is listed on the idea\'s page under Reading, on the board and beside him, and the saved topic says which idea it is for. He can tie a topic saved earlier to an idea when you ask, and you can untie one on the idea\'s page.' },
+      { kind: 'fixed', text: 'Corvo is now told plainly never to say he saved, noted or added something unless he did it in that same reply, and to say so when a save did not go through. On the cheaper model he may still slip now and then; the Activity screen shows what was really done.' },
+    ],
+  },
+  {
+    date: '2026-12-15',
+    title: 'Corvo can tell you what he costs',
+    changes: [
+      { kind: 'new', text: 'Ask Corvo what he has cost you, today, this week or this month, or where the money went, and he answers from the same log the Usage screen shows. He can say what each kind of work took (everyday conversation, discussion mode, applications, the nightly review, the job search) and how much went on starting conversations as against carrying them on. It works by voice and on Telegram.' },
+      { kind: 'new', text: 'He also knows which of the two models he is thinking with and what each costs, so you can ask him that too. Switching between them is still yours to do on the Usage screen.' },
+      { kind: 'new', text: 'His figures are estimates from list prices, as on the Usage screen. He cannot see your actual bill or the credit left on the account, and says so when you ask what is left.' },
+      { kind: 'fixed', text: 'His instructions still said he could not see your fitness data, from before the Health screen existed. They now say what is true: he has the training, cardio and weight you tell him about, and not what you eat or readings from a watch.' },
+    ],
+  },
+  {
+    date: '2026-12-15',
     title: 'Reminders on your phone, and notices that clear in one go',
     changes: [
       { kind: 'new', text: 'A medication or reminder that has a time is now sent to your Telegram at that time, so your phone tells you even when the app is closed. It needs Telegram to be linked and the server to be running; one that came due while the server was off is still sent, marked as late, if it is under an hour old.' },

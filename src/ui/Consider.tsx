@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent, type SyntheticEvent } from 'react';
 import { ASSISTANT_NAME } from '../config';
-import { LIMITS, STAGE_HINTS, THOUGHT_STAGES, STAGE_NAMES, phasesOf, relatedTo, standing, tasksDone, type Dated, type Thought, type ThoughtStage } from '../core/consider';
+import { board } from '../core/board';
+import { LIMITS, STAGE_HINTS, THOUGHT_STAGES, STAGE_NAMES, phasesOf, readingOf, relatedTo, standing, tasksDone, type Dated, type Thought, type ThoughtStage } from '../core/consider';
 import { dayKey } from '../core/items';
 import { knowledge } from '../core/knowledge';
 import { session } from '../core/session';
 import { discussIdea, thoughts } from '../core/thoughts';
+import { topics } from '../core/topics';
 import { IdeaMap } from './IdeaMap';
 import { spotlight } from '../modules/control';
 import { Fold, useLingering, usePresence } from './motion';
@@ -135,6 +137,40 @@ function Plan({ thought, report }: { thought: Thought; report: (problem: string 
 }
 
 /** The ideas this one bears on, and a way to tie it to another. */
+/** The saved topics that belong to an idea: what was looked up for it on the web and kept to dig into. */
+function Reading({ thought, save }: { thought: Thought; save: (patch: Record<string, unknown>) => void }) {
+  const saved = useSyncExternalStore(topics.subscribe, topics.getAll);
+  const reading = readingOf(thought, saved);
+  if (reading.length === 0) return null;
+  /* The panels themselves are in the Discuss view, beside the character. */
+  const open = (id: string) => {
+    session.closeScreens();
+    board.close();
+    session.setMode('discuss');
+    void spotlight(id);
+  };
+  return (
+    <section className="related reading" aria-label="Reading">
+      <h4>Reading</h4>
+      <ul>
+        {reading.map((topic) => (
+          <li key={topic.id}>
+            <button type="button" className="chip" title="Open it in the Discuss view" onClick={() => open(topic.id)}>
+              {topic.title}
+            </button>
+            <span>
+              {topic.results.length} pages · {topic.doneOn ? 'read' : 'not read yet'}
+            </span>
+            <button type="button" aria-label={`Untie ${topic.title} from this idea`} title="Untie it from this idea; the topic itself stays saved" onClick={() => save({ not_reading: [topic.id] })}>
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Related({ thought, all, save }: { thought: Thought; all: Thought[]; save: (patch: Record<string, unknown>) => void }) {
   const related = relatedTo(thought, all);
   const [to, setTo] = useState('');
@@ -235,6 +271,7 @@ function Idea({ thought, all, loaded, open, onToggle, entering, leaving }: { tho
         <Lines title="Loose thoughts" entries={thought.notes} make={(text) => ({ on: today, text })} add="Add a thought" empty="Nothing waiting to be worked in." onChange={(notes) => void save({ notes })} />
         <Plan thought={thought} report={setProblem} />
         <Related thought={thought} all={all} save={(patch) => void save(patch)} />
+        <Reading thought={thought} save={(patch) => void save(patch)} />
         <div className="ends">
           <small>Noted {shortDay(thought.savedAt)}</small>
           <span className="spacer" />
