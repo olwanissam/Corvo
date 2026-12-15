@@ -22,6 +22,7 @@ import { GuitarError, guitar } from './guitar.ts';
 import { hands } from './hands.ts';
 import { HabitError, habits } from './habits.ts';
 import { HealthError, health } from './health.ts';
+import { ThoughtError, thoughts } from './thoughts.ts';
 
 restoreZone();
 startReflection();
@@ -42,6 +43,12 @@ startJobSearch();
  *   POST   /api/topics      save one: { title, note, results }
  *   PATCH  /api/topics/:id  { done } marks it read or unread
  *   DELETE /api/topics/:id  remove one
+ *   GET    /api/thoughts    the user's own ideas, on the To consider board
+ *   POST   /api/thoughts    { title, note } note a new one, as a seed
+ *   PATCH  /api/thoughts/:id  { title, stage, what, why, questions, decisions, notes, note, phases, related, unrelated, taskPhase, dropped } change one
+ *   DELETE /api/thoughts/:id  remove one
+ *   POST   /api/thoughts/:id/tasks      { text, phase, date } add a task to its plan, which also puts it on the board
+ *   DELETE /api/thoughts/:id/tasks/:task  take a task out of its plan, and off the board
  *   GET    /api/memories    what the assistant remembers about the user
  *   POST   /api/memories    { kind, text } add one
  *   DELETE /api/memories/:id forget one
@@ -80,7 +87,7 @@ startJobSearch();
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
  *   GET    /api/events      server-sent events: one message per change to an item, a named event
- *                           when the topics, the memory, the job hunt, the health log, the habits or the guitar log change, and an `activity`
+ *                           when the topics, the ideas to consider, the memory, the job hunt, the health log, the habits or the guitar log change, and an `activity`
  *                           event carrying each new entry of the activity log
  */
 export function handleApi(req: IncomingMessage, res: ServerResponse): boolean {
@@ -247,7 +254,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     const body = (await readJson(req)) as { ids?: unknown };
     const ids = (Array.isArray(body.ids) ? body.ids : []).filter((id): id is string => typeof id === 'string').slice(0, 50);
     if (ids.length === 0) return fail(res, 400, 'Say which changes to undo.');
-    await Promise.all([store.ready, memory.ready, topics.ready, health.ready, habits.ready]);
+    await Promise.all([store.ready, memory.ready, topics.ready, health.ready, habits.ready, thoughts.ready]);
     return send(res, 200, await activity.undo(ids));
   }
   if (pathname === '/api/wake' || pathname.startsWith('/api/wake/')) return handleWake(req, res, pathname);
@@ -302,6 +309,23 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       if (error instanceof HabitError) return fail(res, error.message.startsWith('No habit has the id') ? 404 : 400, error.message);
       throw error;
     }
+  }
+
+  if (pathname.startsWith('/api/thoughts')) {
+    await thoughts.ready;
+    try {
+      if (pathname === '/api/thoughts' && req.method === 'GET') return send(res, 200, thoughts.list());
+      if (pathname === '/api/thoughts' && req.method === 'POST') return send(res, 201, thoughts.add((await readJson(req)) as Record<string, unknown>));
+      const [, id, tasks, task] = /^\/api\/thoughts\/([\w-]+)(?:(\/tasks)(?:\/([\w-]+))?)?$/.exec(pathname) ?? [];
+      if (id && !tasks && req.method === 'PATCH') return send(res, 200, thoughts.change(id, (await readJson(req)) as Record<string, unknown>));
+      if (id && !tasks && req.method === 'DELETE') return thoughts.remove(id) ? send(res, 200, {}) : fail(res, 404, 'No such idea.');
+      if (id && tasks && !task && req.method === 'POST') return send(res, 201, thoughts.plan(id, await readJson(req), 'screen').thought);
+      if (id && tasks && task && req.method === 'DELETE') return send(res, 200, thoughts.unplan(id, task, 'screen'));
+    } catch (error) {
+      if (error instanceof ThoughtError) return fail(res, error.message.startsWith('No idea on the To consider board') ? 404 : 400, error.message);
+      throw error;
+    }
+    return fail(res, 404, 'Not found.');
   }
 
   if (pathname === '/api/usage' && req.method === 'GET') {
@@ -387,6 +411,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stop = store.onChange((change) => res.write(`data: ${JSON.stringify(change)}\n\n`));
   const stopTopics = topics.onChange(() => res.write('event: topics\ndata: {}\n\n'));
   const stopMemory = memory.onChange(() => res.write('event: memories\ndata: {}\n\n'));
+  const stopThoughts = thoughts.onChange(() => res.write('event: thoughts\ndata: {}\n\n'));
   const jobsChanged = () => res.write('event: jobs\ndata: {}\n\n');
   const stopJobs = [applications.onChange(jobsChanged), jobSearch.onChange(jobsChanged)];
   const stopHealth = health.onChange(() => res.write('event: health\ndata: {}\n\n'));
@@ -398,6 +423,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stop();
     stopTopics();
     stopMemory();
+    stopThoughts();
     stopJobs.forEach((stop) => stop());
     stopActivity();
     stopHealth();

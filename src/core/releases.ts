@@ -16,6 +16,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-15',
+    title: 'To consider: a board for your own ideas',
+    changes: [
+      { kind: 'new', text: 'A new screen, To consider, in the menu: a board for ideas of your own. Type a line at the bottom, or just say it in passing ("I have been thinking I could…") and Corvo notes it as a seed. Say more about it later and he adds it to the same idea.' },
+      { kind: 'new', text: 'Every idea has a page: what it is, why it matters, open questions, decisions with their dates, and loose thoughts not yet worked in. You can write on it yourself, and each part saves as you leave it.' },
+      { kind: 'new', text: 'Press Discuss on an idea, or say "let us talk through my bread stall", and discussion mode comes on with that idea loaded. Its page sits beside Corvo and fills in as you talk: he writes down what it is, takes a question off when you answer it and records the answer as a decision.' },
+      { kind: 'new', text: 'An idea moves through stages: seed, exploring, shaped, then a project, or dropped on purpose with the reason kept so you do not wonder later. Say "make it a project" and he gives it tasks grouped into the phases of a plan. Those are ordinary tasks on your Today board; ticking one there fills the plan, and each phase shows how far along it is.' },
+      { kind: 'new', text: 'Ideas that bear on each other can be tied together, with a few words on how. The Map button draws the whole board as a map: a dot for each idea coloured by its stage, a line between related ones, and a ring that fills as a project\'s tasks get done. Pick a dot to see where it stands, tie it to another, open its page or discuss it.' },
+      { kind: 'new', text: 'An idea you have not touched for three weeks is brought up by Corvo, once, so you can grow it or let it go. No more than one a week, and never while you are thinking another through.' },
+      { kind: 'new', text: '"Take me through my ideas" gives the narrated tour of the board, and "show me the bicycle idea" opens that one.' },
+      { kind: 'improved', text: 'The old Ideas screen, which lists abilities Corvo lacks and are worth building, is now called Corvo\'s ideas, so that his and yours are not confused.' },
+    ],
+  },
+  {
     date: '2026-12-14',
     title: 'A second go at a string, and a conversation that got stuck',
     changes: [

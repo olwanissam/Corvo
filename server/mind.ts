@@ -19,6 +19,7 @@ import { guitar } from './guitar.ts';
 import { hands } from './hands.ts';
 import { habits } from './habits.ts';
 import { health } from './health.ts';
+import { thoughts } from './thoughts.ts';
 import { record, type Exchange } from './transcript.ts';
 
 /**
@@ -52,6 +53,8 @@ const conversation: Message[] = [];
  * switching mode starts a new one.
  */
 let conversationMode: Mode = 'assist';
+/** The idea from the To consider board that this conversation was begun to discuss, if it was. */
+let conversationAbout: string | null = null;
 /** When this conversation last sent the model a request. */
 let lastRequestAt = 0;
 /**
@@ -138,7 +141,7 @@ let toStart: string | null = null;
 const unstarted = (what: string) => ` What was to start once you had stopped speaking (${what}) was not started, because the reply was cut off before its end: press it again if it is still wanted.`;
 
 /** Tools that only look something up. Cut off, they have changed nothing, and may simply be called again. */
-const READS = new Set(['web_search', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications']);
+const READS = new Set(['web_search', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications', 'get_idea']);
 
 const short = (value: unknown, most: number) => {
   const words = (typeof value === 'string' ? value : JSON.stringify(value ?? '')).replace(/\s+/g, ' ').trim();
@@ -200,7 +203,7 @@ export async function think(
   onText: (delta: string) => void,
   options: ThinkOptions = {},
 ) {
-  await Promise.all([store.ready, topics.ready, memory.ready, applications.ready, health.ready, habits.ready]);
+  await Promise.all([store.ready, topics.ready, memory.ready, applications.ready, health.ready, habits.ready, thoughts.ready]);
   while (options.wait && running) await running.finished;
   /* A turn still being written is stopped and taken back out; this message is told what it was. */
   let cut: Exchange | null = null;
@@ -213,11 +216,16 @@ export async function think(
   const mode: Mode = options.mode === 'discuss' ? 'discuss' : 'assist';
   const discussing = mode === 'discuss';
   const idle = lastRequestAt > 0 && Date.now() - lastRequestAt > IDLE_MS;
-  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode) conversation.length = 0;
+  /* An idea loaded for discussion: the talk about it begins afresh, with its page in front of the model. */
+  const about = discussing ? thoughts.get(options.page?.about) : null;
+  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode || (about && about.id !== conversationAbout)) conversation.length = 0;
   if (conversation.length === 0) {
     shown = {};
     conversationMode = mode;
+    conversationAbout = about?.id ?? null;
   }
+  /* Talked about today, so not left alone. */
+  if (about) thoughts.touch(about.id);
   /* One model and one level of thought for the life of the conversation. */
   const model = discussing ? carefulModel() : everydayModel();
   const effort = discussing ? 'medium' : 'low';
@@ -253,6 +261,13 @@ export async function think(
   const interrupted = interruption(cut, options);
   toStart = null;
   const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), starting ? recap() : '']);
+  /* An idea left alone for weeks is named once, and not while something else is being thought through. */
+  const raise = discussing ? null : thoughts.due();
+  /* The board of the user's own ideas, and the whole page of the one loaded for discussion while it is still there. */
+  const considering = (naming = raise): Record<string, string> => ({
+    consider: thoughts.describe(naming),
+    ...(about && thoughts.get(about.id) && { discussing: `In discussion, loaded from the To consider board. This is its whole page as it stands; keep it as you talk.\n${thoughts.page(about.id)}` }),
+  });
   /* Each part of the state, and which of them this conversation has not seen as they are now. */
   const parts: Record<string, string> = {
     items: describeItems(store.list()),
@@ -264,7 +279,9 @@ export async function think(
     health: health.describe(),
     habits: habits.describe(),
     guitar: guitar.describe(),
+    ...considering(),
   };
+  if (raise) thoughts.raised(raise.id);
   const changed = Object.entries(parts).filter(([name, text]) => shown[name] !== text);
   const whole = changed.length === Object.keys(parts).length;
   const remembered = memory.describe();
@@ -313,6 +330,8 @@ export async function think(
     let worded = false;
     /* Whether the assistant changed its own memory during this turn. */
     let ownMemory = false;
+    /* Or the user's ideas. */
+    let ownIdeas = false;
 
     for (let step = 0; step < MAX_STEPS; step++) {
       lastRequestAt = Date.now();
@@ -383,6 +402,7 @@ export async function think(
       }
 
       if (calls.some((call) => ['remember', 'update_memory', 'forget'].includes(call.name))) ownMemory = true;
+      if (calls.some((call) => call.name === 'set_idea')) ownIdeas = true;
       /* Tell the screen what is taking the time, when something will. */
       const slow = calls.map((call) => workingOn(call.name, call.input)).find(Boolean);
       if (slow) options.onEvent?.({ type: 'working', what: slow });
@@ -425,6 +445,8 @@ export async function think(
     }
     /* What it changed in its own memory it already knows from doing it, so that needs no second telling. */
     if (running === turn && ownMemory) shown.memory = memory.describe();
+    /* Nor does what it wrote to the board or to the page of the idea in discussion. */
+    if (running === turn && ownIdeas) shown = { ...shown, ...considering(discussing ? null : thoughts.due()) };
     if (running === turn) toStart = exchange.did.filter((step) => !step.failed && WAITS.test(step.result)).map((step) => short(step.input, 80)).join('; ') || null;
   } catch (error) {
     /* Forget the failed turn so the next one starts from a consistent conversation, and shows again what this one was shown. */

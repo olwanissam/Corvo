@@ -19,6 +19,8 @@ export interface Search {
 
 export interface SessionState {
   mode: Mode;
+  /** The idea from the To consider board that is loaded for discussion, by its id. Only in discussion mode. */
+  about: string | null;
   /** The web results on screen, or null when the panel is closed. */
   search: Search | null;
   /** The chat history screen is open. */
@@ -29,6 +31,10 @@ export interface SessionState {
   jobs: boolean;
   /** An application the assistant has just written a résumé or note for, until the user has looked. */
   fresh: string | null;
+  /** The To consider board, the user's own ideas, is open. */
+  consider: boolean;
+  /** Whether that board lists the ideas or draws them as a map. */
+  considerView: 'list' | 'map';
   /** The screen of abilities worth building next is open. */
   ideas: boolean;
   /** The release notes are open. */
@@ -48,6 +54,7 @@ export interface SessionState {
 }
 
 const MODE_KEY = 'companion.mode';
+const ABOUT_KEY = 'companion.about';
 /** How many release notes there were when the user last looked. */
 const SEEN_KEY = 'companion.releases.seen';
 
@@ -61,11 +68,14 @@ function unseenReleases(): number {
 
 let state: SessionState = {
   mode: localStorage.getItem(MODE_KEY) === 'discuss' ? 'discuss' : 'assist',
+  about: localStorage.getItem(MODE_KEY) === 'discuss' ? localStorage.getItem(ABOUT_KEY) : null,
   search: null,
   history: false,
   memory: false,
   jobs: false,
   fresh: null,
+  consider: false,
+  considerView: 'list',
   ideas: false,
   news: false,
   unseen: unseenReleases(),
@@ -108,9 +118,23 @@ export const session = {
     };
   },
 
+  /** Leaving discussion mode puts away the idea that was loaded for it. */
   setMode(mode: Mode) {
     localStorage.setItem(MODE_KEY, mode);
-    set({ mode });
+    if (mode === 'assist') localStorage.removeItem(ABOUT_KEY);
+    set(mode === 'assist' ? { mode, about: null } : { mode });
+  },
+
+  /** Load an idea from the To consider board for discussion, which switches to discussion mode; null puts it away and stays in that mode. */
+  discuss(id: string | null) {
+    if (id) {
+      localStorage.setItem(MODE_KEY, 'discuss');
+      localStorage.setItem(ABOUT_KEY, id);
+      set({ mode: 'discuss', about: id });
+    } else {
+      localStorage.removeItem(ABOUT_KEY);
+      set({ about: null });
+    }
   },
 
   /** A web search has started. */
@@ -150,6 +174,14 @@ export const session = {
     set({ fresh: id });
   },
 
+  showConsider(open: boolean) {
+    set({ consider: open });
+  },
+
+  setConsiderView(view: 'list' | 'map') {
+    set({ considerView: view });
+  },
+
   showIdeas(open: boolean) {
     set({ ideas: open });
   },
@@ -184,7 +216,7 @@ export const session = {
 
   /** Close every screen that covers the character, as when it is called by name. */
   closeScreens() {
-    set({ history: false, memory: false, jobs: false, fresh: null, ideas: false, health: false, habits: false, guitar: false, news: false, usage: false, voice: false, activity: false });
+    set({ history: false, memory: false, jobs: false, fresh: null, consider: false, ideas: false, health: false, habits: false, guitar: false, news: false, usage: false, voice: false, activity: false });
   },
 
   /** The user has the release notes in front of them. */

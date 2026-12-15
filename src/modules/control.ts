@@ -3,7 +3,9 @@ import { board } from '../core/board';
 import { controls } from '../core/control';
 import type { Screen, ScreenControl } from '../core/items';
 import type { AssistantModule } from '../core/modules';
+import { ASSISTANT_NAME } from '../config';
 import { session } from '../core/session';
+import { thoughts } from '../core/thoughts';
 import { find, tour } from '../core/tour';
 import { conversation } from '../voice/conversation';
 import { canListen } from '../voice/listener';
@@ -28,7 +30,8 @@ const NAMES: Record<Screen, string> = {
   activity: 'the Activity screen',
   memory: 'the Memory screen',
   jobs: 'the Jobs screen',
-  ideas: 'the Ideas screen',
+  consider: 'the To consider board',
+  ideas: `${ASSISTANT_NAME}'s ideas`,
   health: 'the Health screen',
   habits: 'the Habits screen',
   guitar: 'the Guitar screen',
@@ -78,7 +81,7 @@ export async function spotlight(id: string) {
 /** Whether one of the Menu's screens is the one open. The day's cards and the main page are put in place again every time. */
 function isOpen(screen: Screen): boolean {
   const open = session.getState();
-  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, memory: open.memory, jobs: open.jobs, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, usage: open.usage, voice: open.voice, news: open.news };
+  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, memory: open.memory, jobs: open.jobs, consider: open.consider, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, usage: open.usage, voice: open.voice, news: open.news };
   return flags[screen] === true;
 }
 
@@ -102,6 +105,12 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false) {
   } else if (open === 'discuss') {
     /* The saved topics take the place of the day's cards. */
     board.close();
+    /* With the id of one of the user's ideas, that idea is loaded for the discussion. */
+    if (id && thoughts.get(id)) {
+      session.discuss(id);
+      clearSpot();
+      return;
+    }
     session.setMode('discuss');
   } else if (open === 'history') session.showHistory(true);
   else if (open === 'activity') session.showActivity(true);
@@ -109,7 +118,12 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false) {
   else if (open === 'jobs') {
     if (id) session.wrote(id);
     session.showJobs(true);
-  } else if (open === 'ideas') session.showIdeas(true);
+  } else if (open === 'consider') {
+    /* What is pointed at or toured is a row of the list. */
+    if (id || rows?.length) session.setConsiderView('list');
+    session.showConsider(true);
+  }
+  else if (open === 'ideas') session.showIdeas(true);
   else if (open === 'health') session.showHealth(true);
   else if (open === 'habits') session.showHabits(true);
   else if (open === 'guitar') session.showGuitar(true);
@@ -154,6 +168,7 @@ export const control: AssistantModule = {
         voice: speaker.isEnabled(),
         hears: canListen,
         wake: !wake.available ? 'none' : voiceSettings.get().wake ? 'on' : 'off',
+        ...(session.getState().mode === 'discuss' && session.getState().about && { about: session.getState().about! }),
       }),
 
       sent() {

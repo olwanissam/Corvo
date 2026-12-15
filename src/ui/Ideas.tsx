@@ -38,10 +38,10 @@ export function Ideas() {
   };
 
   return (
-    <div className="history ideas" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label="Ideas" onClick={() => session.showIdeas(false)}>
+    <div className="history ideas" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label={`${ASSISTANT_NAME}'s ideas`} onClick={() => session.showIdeas(false)}>
       <div className="history-panel" onClick={(event) => event.stopPropagation()}>
         <header>
-          <h2>Worth building next</h2>
+          <h2>{ASSISTANT_NAME}'s ideas</h2>
           <span className="spacer" />
           <button aria-label="Close ideas" title="Close" onClick={() => session.showIdeas(false)}>
             ×
@@ -50,8 +50,8 @@ export function Ideas() {
 
         <div className="history-body">
           <p className="lead">
-            Abilities {ASSISTANT_NAME} has noticed he lacks while helping you. Copy one to hand to your coding assistant, and remove it once it is built or if you don't
-            want it.
+            Abilities {ASSISTANT_NAME} has noticed he lacks while helping you, worth building for him next. Copy one to hand to your coding assistant, and remove it once
+            it is built or if you don't want it. Your own ideas live on the To consider board.
           </p>
           {list.length === 0 && <p className="hint">Nothing waiting. {ASSISTANT_NAME} adds an idea here when he runs into something he can't do for you yet.</p>}
           <ul>
@@ -72,7 +72,7 @@ export function Ideas() {
         </div>
 
         <form className="memory-add" onSubmit={add}>
-          <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Add an idea of your own" aria-label="An idea of your own" maxLength={600} />
+          <input value={text} onChange={(event) => setText(event.target.value)} placeholder={`Add something to build for ${ASSISTANT_NAME}`} aria-label={`Something to build for ${ASSISTANT_NAME}`} maxLength={600} />
           <button type="submit" disabled={!text.trim()}>
             Add
           </button>

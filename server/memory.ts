@@ -9,7 +9,7 @@ import { synced } from './synced.ts';
  * writes these itself as it learns them, they are given to it with every
  * message, and the user can read and delete them on the Memory screen.
  * The abilities it suggests building are kept here too, as kind `feature`,
- * and shown on the Ideas screen.
+ * and shown on the screen of the assistant's own ideas.
  */
 
 interface Row {

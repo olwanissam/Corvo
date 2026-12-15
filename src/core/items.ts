@@ -37,7 +37,7 @@ export interface Item {
 
 /** Who made a change: the assistant answering on the screen or on Telegram, the user on the screen, the morning job search, or the nightly review. */
 export type Actor = 'assistant' | 'telegram' | 'screen' | 'search' | 'review';
-export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit' | 'guitar';
+export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit' | 'guitar' | 'thought';
 
 /** One change to what the assistant keeps, as recorded in the activity log. */
 export interface Activity {
@@ -400,8 +400,10 @@ export type ReplyEvent =
  * The places on the page the assistant can take the user to. `home` is the
  * character with nothing in front of it, `today` the day's cards, `discuss`
  * discussion mode with its saved topics, and the rest the screens in the Menu.
+ * `consider` is the board of the user's own ideas; `ideas` the abilities the
+ * assistant would like built for it.
  */
-export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'ideas', 'health', 'habits', 'guitar', 'usage', 'voice', 'news'] as const;
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'consider', 'ideas', 'health', 'habits', 'guitar', 'usage', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;
@@ -409,7 +411,7 @@ export type TourPace = (typeof TOUR_PACES)[number];
 export const SCROLL_DIRECTIONS = ['up', 'down', 'top', 'bottom'] as const;
 export type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 /** The screens the assistant can take the user through one thing at a time: the rows of a list, or the named parts of a screen (see `sections.ts`). */
-export const TOURED = ['ideas', 'memory', 'jobs', 'activity', 'discuss', 'today', 'health', 'habits', 'guitar', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
+export const TOURED = ['consider', 'ideas', 'memory', 'jobs', 'activity', 'discuss', 'today', 'health', 'habits', 'guitar', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
 
 /** One control on the screen to be worked as the user's hand would: pressed, switched, chosen from or typed into. */
 export interface Press {
@@ -424,7 +426,7 @@ export interface Press {
 export interface ScreenControl {
   /** The screen to open. */
   open?: Screen;
-  /** The one thing on that screen to bring into view and highlight. */
+  /** The one thing on that screen to bring into view and highlight. With `discuss`, an idea from the To consider board to load for the discussion. */
   id?: string;
   /** Things on that screen to be taken through one after another, in this order, as the assistant speaks of each. */
   tour?: string[];
@@ -456,6 +458,8 @@ export interface PageState {
   hears: boolean;
   /** The wake word: listening, switched off, or not possible in this browser. */
   wake: 'on' | 'off' | 'none';
+  /** The idea from the To consider board that is loaded for discussion, if one is. */
+  about?: string;
 }
 
 /** Sent to the browser whenever the stored items change. */

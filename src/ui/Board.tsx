@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type Ref } from 'react';
+import { ASSISTANT_NAME } from '../config';
 import { ALL_CARDS, board, type CardId } from '../core/board';
 import { calendar, clockOf, eventsOn } from '../core/calendar';
 import { weather } from '../core/weather';
@@ -68,7 +69,8 @@ export function Board() {
     { name: 'Activity', hint: 'Every change made, by whom and when', badge: unseenChanges > 0 ? String(unseenChanges) : '', open: () => session.showActivity(true) },
     { name: 'Memory', hint: 'What is remembered about you', badge: '', open: () => session.showMemory(true) },
     { name: 'Jobs', hint: 'Applications, your résumé and the morning search', badge: jobsBadge, open: () => session.showJobs(true) },
-    { name: 'Ideas', hint: 'Abilities worth building next', badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
+    { name: 'To consider', hint: 'Your own ideas, from a passing thought to a project', badge: '', open: () => session.showConsider(true) },
+    { name: `${ASSISTANT_NAME}'s ideas`, hint: `Abilities ${ASSISTANT_NAME} thinks are worth building for him next`, badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
     { name: 'Health', hint: 'Vitality, training, cardio, weight and medications', badge: '', open: () => session.showHealth(true) },
     { name: 'Habits', hint: 'How strong each habit is, and the days it was done', badge: '', open: () => session.showHabits(true) },
     { name: 'Guitar', hint: 'A tuner, a chord check and practice drills that listen as you play', badge: '', open: () => session.showGuitar(true) },
@@ -103,7 +105,7 @@ export function Board() {
             {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
           </button>
           <div className="more" ref={more}>
-            <button aria-haspopup="menu" aria-expanded={menu} data-control="menu" title="History, activity, memory, jobs, ideas, health, habits, guitar, usage, voice and release notes" onClick={() => setMenu(!menu)}>
+            <button aria-haspopup="menu" aria-expanded={menu} data-control="menu" title="History, activity, memory, jobs, your ideas to consider, health, habits, guitar, usage, voice and release notes" onClick={() => setMenu(!menu)}>
               Menu
               {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
             </button>

@@ -166,6 +166,8 @@ type FoldProps = HTMLAttributes<HTMLElement> & {
   as?: 'li' | 'div' | 'details' | 'section';
   entering?: boolean;
   leaving?: boolean;
+  /** For a details element: whether it is open. */
+  open?: boolean;
   children?: ReactNode;
 } & Record<`data-${string}`, unknown>;
 

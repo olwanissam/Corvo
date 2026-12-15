@@ -36,9 +36,9 @@ function pageState(value: unknown): PageState | undefined {
     }
   }
   if (!value || typeof value !== 'object') return undefined;
-  const { voice, hears, wake } = value as Record<string, unknown>;
+  const { voice, hears, wake, about } = value as Record<string, unknown>;
   if (typeof voice !== 'boolean' || typeof hears !== 'boolean') return undefined;
-  return { voice, hears, wake: wake === 'on' || wake === 'off' ? wake : 'none' };
+  return { voice, hears, wake: wake === 'on' || wake === 'off' ? wake : 'none', ...(typeof about === 'string' && /^[\w-]{1,40}$/.test(about) && { about }) };
 }
 
 /** Think about what was said and stream the answer. Failures before the first byte come back as a JSON `{ error }`. */
@@ -70,7 +70,7 @@ async function answer(res: ServerResponse, text: string, discuss: boolean, page:
 }
 
 /**
- * POST /api/chat  { text, mode?, spokenOver?, again?, page? }  ->  the reply as a stream of ReplyEvent
+ * POST /api/chat  { text, mode?, spokenOver?, again?, page? }  (page.about: the idea loaded for discussion)  ->  the reply as a stream of ReplyEvent
  * objects, one JSON object per line. Failures before the first byte come
  * back as a JSON `{ error }` with an error status, where the error is a
  * sentence the character can say out loud.

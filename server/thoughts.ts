@@ -1,0 +1,482 @@
+import { randomBytes } from 'node:crypto';
+import { dayKey, isDay, type Origin } from '../src/core/items.ts';
+import {
+  LIMITS,
+  STAGE_NAMES,
+  THOUGHT_STAGES,
+  currentPhase,
+  describeThought,
+  describeThoughts,
+  dueToRaise,
+  relatedTo,
+  tasksDone,
+  type Dated,
+  type Thought,
+  type ThoughtLink,
+  type ThoughtStage,
+  type ThoughtTask,
+} from '../src/core/consider.ts';
+import { activity, clip } from './activity.ts';
+import { store } from './store.ts';
+import { synced } from './synced.ts';
+
+/**
+ * The To consider board: the ideas of their own that the user keeps, from a
+ * line said in passing to a project with a plan. See consider.ts for what an
+ * idea is made of.
+ *
+ * The tasks of an idea's plan are ordinary tasks on the board, so that they
+ * are ticked off where every other task is. The idea keeps a note of each:
+ * which phase it belongs to and the day it was done, since the board lets go
+ * of a finished task the next day and the plan must still show it.
+ */
+
+interface Row {
+  id: string;
+  title: string;
+  stage: string;
+  page: Pick<Thought, 'what' | 'why' | 'questions' | 'decisions' | 'notes' | 'phases' | 'tasks' | 'links'> & { dropped?: string };
+  created_at: string;
+  touched_at: string;
+  raised_on: string | null;
+}
+
+const list = synced<Thought, Row>({
+  name: 'thoughts',
+  table: 'companion_thoughts',
+  toRow: (thought) => ({
+    id: thought.id,
+    title: thought.title,
+    stage: thought.stage,
+    page: {
+      what: thought.what,
+      why: thought.why,
+      questions: thought.questions,
+      decisions: thought.decisions,
+      notes: thought.notes,
+      phases: thought.phases,
+      tasks: thought.tasks,
+      links: thought.links,
+      ...(thought.dropped && { dropped: thought.dropped }),
+    },
+    created_at: thought.savedAt,
+    touched_at: thought.touchedAt,
+    raised_on: thought.raisedOn ?? null,
+  }),
+  fromRow: (row) => ({
+    id: row.id,
+    title: row.title,
+    stage: (THOUGHT_STAGES as readonly string[]).includes(row.stage) ? (row.stage as ThoughtStage) : 'seed',
+    what: row.page?.what ?? '',
+    why: row.page?.why ?? '',
+    questions: row.page?.questions ?? [],
+    decisions: row.page?.decisions ?? [],
+    notes: row.page?.notes ?? [],
+    phases: row.page?.phases ?? [],
+    tasks: row.page?.tasks ?? [],
+    links: row.page?.links ?? [],
+    ...(row.page?.dropped && { dropped: row.page.dropped }),
+    savedAt: row.created_at,
+    touchedAt: row.touched_at,
+    ...(row.raised_on && { raisedOn: row.raised_on }),
+  }),
+});
+
+/** A request the board cannot carry out, worded for whoever made it. */
+export class ThoughtError extends Error {}
+
+const listeners = new Set<() => void>();
+function save(next: Thought[]) {
+  list.set(next);
+  listeners.forEach((listener) => listener());
+}
+
+const newId = () => randomBytes(4).toString('hex');
+const all = () => list.get();
+const named = (thought: Pick<Thought, 'title'>) => `the idea "${clip(thought.title, 80)}"`;
+const known = () => all().map((thought) => `${thought.id} (${clip(thought.title, 40)})`).join(', ') || 'none';
+
+function need(id: unknown): Thought {
+  const thought = all().find((entry) => entry.id === id);
+  if (!thought) throw new ThoughtError(`No idea on the To consider board has the id ${JSON.stringify(id)}. The ideas there: ${known()}.`);
+  return thought;
+}
+
+/** One line of text, tidied; undefined when there is none. Too long is said, not cut, so that nothing is lost unnoticed. */
+function line(value: unknown, what: string, most: number): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const words = value.replace(/\s+/g, ' ').trim();
+  if (words.length > most) throw new ThoughtError(`${what} is ${words.length} characters and can hold ${most}. Nothing was changed. Say it more briefly and try again.`);
+  return words;
+}
+
+/** The same for a paragraph or two, where line breaks are kept. */
+function passage(value: unknown, what: string): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const words = value.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (words.length > LIMITS.text) throw new ThoughtError(`${what} is ${words.length} characters and can hold ${LIMITS.text}. Nothing was changed. Say it more briefly, keeping what was settled, and try again.`);
+  return words;
+}
+
+function lines(value: unknown, what: string, most: number): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const found = value.map((entry) => line(entry, `One of ${what}`, LIMITS.line)).filter((entry): entry is string => Boolean(entry));
+  if (found.length > most) throw new ThoughtError(`That is ${found.length} ${what} and an idea can hold ${most}. Nothing was changed. Keep the ones that still matter.`);
+  return found;
+}
+
+/** A dated list as the screen sends it back, with one taken out or reworded. */
+function datedList(value: unknown, what: string, most: number): Dated[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const found: Dated[] = [];
+  for (const entry of value as { on?: unknown; text?: unknown }[]) {
+    const text = line(entry?.text, `One of ${what}`, LIMITS.line);
+    if (text) found.push({ on: isDay(entry?.on) ? entry.on : dayKey(), text });
+  }
+  if (found.length > most) throw new ThoughtError(`That is ${found.length} ${what} and an idea can hold ${most}.`);
+  return found;
+}
+
+/** Whether taking a change back is worth keeping the whole idea in the log for. */
+const SMALL_ENOUGH = 6000;
+const undoOf = (before: Thought) => (JSON.stringify(before).length <= SMALL_ENOUGH ? { undo: { how: 'thought-changed', before } } : {});
+
+activity.undoable('thought-added', ({ id }) => {
+  if (!thoughts.remove(String(id))) throw new Error('It has already been removed.');
+});
+activity.undoable('thought-removed', ({ thought }) => {
+  const back = thought as Thought;
+  if (all().some((entry) => entry.id === back.id)) throw new Error('It is already back.');
+  save([...all(), back]);
+});
+activity.undoable('thought-changed', ({ before }) => {
+  const back = before as Thought;
+  if (!all().some((entry) => entry.id === back.id)) throw new Error('That idea is no longer there to change back.');
+  save(all().map((entry) => (entry.id === back.id ? back : entry)));
+});
+
+let loaded = false;
+
+/**
+ * Bring each plan in line with the board: a task reworded there is reworded
+ * here, one ticked off is marked done on that day, and one removed while
+ * still open leaves the plan. A finished task the board has let go of stays.
+ */
+function reconcile() {
+  if (!loaded) return;
+  const items = store.list();
+  const now = new Date().toISOString();
+  let changed = false;
+  const next = all().map((thought) => {
+    if (thought.tasks.length === 0) return thought;
+    let differs = false;
+    let progressed = false;
+    const tasks: ThoughtTask[] = [];
+    for (const task of thought.tasks) {
+      const item = items.find((entry) => entry.id === task.id && entry.kind === 'task');
+      if (!item) {
+        if (task.doneOn) tasks.push(task);
+        else differs = true;
+        continue;
+      }
+      if (item.text === task.text && item.doneOn === task.doneOn) {
+        tasks.push(task);
+        continue;
+      }
+      differs = true;
+      if (item.doneOn !== task.doneOn) progressed = true;
+      const { doneOn: _was, ...rest } = task;
+      tasks.push({ ...rest, text: item.text, ...(item.doneOn && { doneOn: item.doneOn }) });
+    }
+    if (!differs) return thought;
+    changed = true;
+    return { ...thought, tasks, ...(progressed && { touchedAt: now }) };
+  });
+  if (changed) save(next);
+}
+
+store.onChange(() => reconcile());
+const ready = Promise.all([list.ready, store.ready]).then(() => {
+  loaded = true;
+  reconcile();
+});
+
+const STAGE_ORDER: ThoughtStage[] = ['project', 'shaped', 'exploring', 'seed', 'dropped'];
+/** As the board lists them: what is furthest along first, and within a stage the most lately touched. */
+const inOrder = () => [...all()].sort((a, b) => STAGE_ORDER.indexOf(a.stage) - STAGE_ORDER.indexOf(b.stage) || b.touchedAt.localeCompare(a.touchedAt));
+
+function replace(next: Thought) {
+  save(all().map((entry) => (entry.id === next.id ? next : entry)));
+  return next;
+}
+
+export const thoughts = {
+  ready,
+  list: () => all(),
+  get: (id: unknown) => all().find((entry) => entry.id === id) ?? null,
+
+  /** Put a new idea on the board, as a seed. */
+  add(given: Record<string, unknown>): Thought {
+    const title = line(given.title, 'The title', LIMITS.title);
+    if (!title) throw new ThoughtError('An idea needs a title: a few words to know it by.');
+    if (all().length >= LIMITS.thoughts) throw new ThoughtError(`The board holds ${LIMITS.thoughts} ideas and is full. Remove or drop some first.`);
+    const same = all().find((entry) => entry.title.toLowerCase() === title.toLowerCase());
+    if (same) throw new ThoughtError(`That idea is already on the board as [${same.id}], ${same.stage}. Add to it instead of noting it twice.`);
+    const note = line(given.note, 'The note', LIMITS.line);
+    const now = new Date().toISOString();
+    const thought: Thought = {
+      id: newId(),
+      title,
+      stage: 'seed',
+      what: '',
+      why: '',
+      questions: [],
+      decisions: [],
+      notes: note ? [{ on: dayKey(), text: note }] : [],
+      phases: [],
+      tasks: [],
+      links: [],
+      savedAt: now,
+      touchedAt: now,
+    };
+    save([...all(), thought]);
+    activity.note({ area: 'thought', text: `Put ${named(thought)} on the To consider board`, undo: { how: 'thought-added', id: thought.id } });
+    return thought;
+  },
+
+  /**
+   * Change an idea. Only what is given changes. `questions`, `decisions`,
+   * `notes` and `phases` replace the whole list; `decided` and `note` add to
+   * the decisions and the loose thoughts; `related` links it with other
+   * ideas and `unrelated` takes links away.
+   */
+  change(id: unknown, given: Record<string, unknown>): Thought {
+    const before = need(id);
+    const next: Thought = { ...before };
+    const said: string[] = [];
+    const today = dayKey();
+
+    const title = line(given.title, 'The title', LIMITS.title);
+    if (title && title !== before.title) {
+      next.title = title;
+      said.push(`renamed it "${clip(title, 80)}"`);
+    }
+    const what = passage(given.what, 'What it is');
+    if (what !== undefined && what !== before.what) {
+      next.what = what;
+      said.push(what ? 'wrote what it is' : 'cleared what it is');
+    }
+    const why = passage(given.why, 'Why it matters');
+    if (why !== undefined && why !== before.why) {
+      next.why = why;
+      said.push(why ? 'wrote why it matters' : 'cleared why it matters');
+    }
+    const questions = lines(given.questions, 'open questions', LIMITS.questions);
+    if (questions && questions.join('\n') !== before.questions.join('\n')) {
+      next.questions = questions;
+      said.push(`${questions.length === 1 ? 'one open question' : `${questions.length || 'no'} open questions`} now`);
+    }
+    const decisions = datedList(given.decisions, 'decisions', LIMITS.decisions);
+    if (decisions) next.decisions = decisions;
+    const decided = lines(given.decided, 'decisions', LIMITS.decisions);
+    if (decided?.length) {
+      const fresh = decided.filter((text) => !next.decisions.some((entry) => entry.text === text));
+      if (next.decisions.length + fresh.length > LIMITS.decisions) throw new ThoughtError(`An idea can hold ${LIMITS.decisions} decisions and this one has ${next.decisions.length}. Nothing was changed.`);
+      next.decisions = [...next.decisions, ...fresh.map((text) => ({ on: today, text }))];
+    }
+    if (next.decisions.length !== before.decisions.length) {
+      const more = next.decisions.length - before.decisions.length;
+      said.push(more > 0 ? `recorded ${more === 1 ? 'a decision' : `${more} decisions`}` : `took ${more === -1 ? 'a decision' : `${-more} decisions`} off`);
+    }
+    const notes = datedList(given.notes, 'thoughts', LIMITS.notes);
+    if (notes) next.notes = notes;
+    const note = line(given.note, 'The thought', LIMITS.line);
+    if (note && !next.notes.some((entry) => entry.text === note)) {
+      if (next.notes.length >= LIMITS.notes) throw new ThoughtError(`An idea can hold ${LIMITS.notes} loose thoughts and this one is full. Work some of them into the page, or take some off, first.`);
+      next.notes = [...next.notes, { on: today, text: note }];
+    }
+    if (next.notes.length !== before.notes.length) said.push(next.notes.length > before.notes.length ? 'added a thought to it' : 'took a thought off it');
+    const phases = lines(given.phases, 'phases', LIMITS.phases)?.map((phase) => phase.slice(0, LIMITS.phase));
+    if (phases && phases.join('\n') !== before.phases.join('\n')) {
+      next.phases = [...new Set(phases)];
+      said.push(`set the phases of its plan: ${next.phases.join(', ') || 'none'}`);
+    }
+
+    /* Moving a task of the plan to another phase, or out of them. */
+    const move = given.taskPhase as { id?: unknown; phase?: unknown } | undefined;
+    if (move && typeof move === 'object') {
+      const task = next.tasks.find((entry) => entry.id === move.id);
+      if (!task) throw new ThoughtError(`No task of this idea's plan has the id ${JSON.stringify(move.id)}.`);
+      const phase = line(move.phase, 'The phase', LIMITS.phase);
+      const { phase: _old, ...rest } = task;
+      next.tasks = next.tasks.map((entry) => (entry.id === task.id ? { ...rest, ...(phase && { phase }) } : entry));
+      if (phase && !next.phases.includes(phase)) next.phases = [...next.phases, phase];
+      said.push(phase ? `moved a task to the phase ${phase}` : 'took a task out of its phase');
+    }
+
+    let links: ThoughtLink[] | null = null;
+    const others = new Map<string, Thought>();
+    const other = (otherId: string) => others.get(otherId) ?? all().find((entry) => entry.id === otherId);
+    if (Array.isArray(given.related)) {
+      links = [...next.links];
+      for (const entry of given.related as { id?: unknown; how?: unknown }[]) {
+        const to = need(entry?.id);
+        if (to.id === before.id) throw new ThoughtError('An idea cannot be related to itself.');
+        const how = line(entry?.how, 'How they are related', LIMITS.how) ?? '';
+        const back = other(to.id)!;
+        if (back.links.some((link) => link.to === before.id)) {
+          /* The link is kept on the other one: say there how they are related. */
+          others.set(to.id, { ...back, links: back.links.map((link) => (link.to === before.id ? { ...link, how: how || link.how } : link)) });
+        } else if (links.some((link) => link.to === to.id)) {
+          links = links.map((link) => (link.to === to.id ? { ...link, how: how || link.how } : link));
+        } else {
+          if (links.length >= LIMITS.links) throw new ThoughtError(`An idea can be related to ${LIMITS.links} others and this one already is.`);
+          links.push({ to: to.id, how });
+          said.push(`related it to "${clip(to.title, 60)}"`);
+        }
+      }
+    }
+    if (Array.isArray(given.unrelated)) {
+      links ??= [...next.links];
+      for (const otherId of given.unrelated) {
+        const had = links.length;
+        links = links.filter((link) => link.to !== otherId);
+        const back = typeof otherId === 'string' ? other(otherId) : undefined;
+        if (back?.links.some((link) => link.to === before.id)) others.set(back.id, { ...back, links: back.links.filter((link) => link.to !== before.id) });
+        else if (links.length === had) continue;
+        said.push(`unlinked it from "${clip(back?.title ?? String(otherId), 60)}"`);
+      }
+    }
+    if (links) next.links = links;
+
+    /* The stage last, since what was written above can move a seed on by itself. */
+    const dropped = line(given.dropped, 'The reason', LIMITS.line);
+    let stage = (THOUGHT_STAGES as readonly unknown[]).includes(given.stage) ? (given.stage as ThoughtStage) : undefined;
+    if (given.stage !== undefined && given.stage !== null && !stage) throw new ThoughtError(`stage must be one of: ${THOUGHT_STAGES.join(', ')}.`);
+    if (dropped && !stage) stage = 'dropped';
+    const wrote = next.what !== before.what || next.why !== before.why || next.questions !== before.questions || next.decisions.length > before.decisions.length;
+    if (!stage && before.stage === 'seed' && wrote && (next.what || next.why || next.questions.length || next.decisions.length)) stage = 'exploring';
+    if (stage && stage !== before.stage) {
+      next.stage = stage;
+      said.push(stage === 'dropped' ? `dropped it${dropped ? `: ${clip(dropped, 100)}` : ''}` : `moved it to ${STAGE_NAMES[stage].toLowerCase()}`);
+    }
+    if (next.stage === 'dropped') {
+      if (typeof given.dropped === 'string' && dropped !== (next.dropped ?? '')) {
+        if (dropped) next.dropped = dropped;
+        else delete next.dropped;
+        /* The reason given or changed afterwards, for an idea already dropped. */
+        if (before.stage === 'dropped') said.push(dropped ? `wrote why it was dropped: ${clip(dropped, 100)}` : 'took out why it was dropped');
+      }
+    } else delete next.dropped;
+
+    if (said.length === 0 && others.size === 0 && !decisions && !notes) return before;
+    next.touchedAt = new Date().toISOString();
+    save(all().map((entry) => (entry.id === next.id ? next : (others.get(entry.id) ?? entry))));
+    if (said.length > 0) activity.note({ area: 'thought', text: `${named(before)}: ${said.join('; ')}`.replace(/^t/, 'T'), ...undoOf(before) });
+    return next;
+  },
+
+  /**
+   * Give an idea tasks, which makes it a project. Each becomes a task on the
+   * board, and the plan keeps which phase it belongs to.
+   */
+  plan(id: unknown, given: unknown, origin: Origin): { thought: Thought; added: ThoughtTask[] } {
+    const before = need(id);
+    if (before.stage === 'dropped') throw new ThoughtError(`${named(before)} was dropped. Move it back to another stage first if it is wanted again.`.replace(/^t/, 'T'));
+    const wanted = (Array.isArray(given) ? given : [given]) as { text?: unknown; phase?: unknown; date?: unknown }[];
+    const fresh = wanted
+      .map((entry) => ({ text: line(entry?.text, 'A task', 200), phase: line(entry?.phase, 'The phase', LIMITS.phase), date: isDay(entry?.date) && entry.date !== dayKey() ? entry.date : undefined }))
+      .filter((entry): entry is { text: string; phase: string | undefined; date: string | undefined } => Boolean(entry.text));
+    if (fresh.length === 0) throw new ThoughtError('Give at least one task, each with its text.');
+    if (before.tasks.length + fresh.length > LIMITS.tasks) throw new ThoughtError(`A plan can hold ${LIMITS.tasks} tasks and this one has ${before.tasks.length}. Nothing was added.`);
+    const phases = [...before.phases];
+    for (const entry of fresh) if (entry.phase && !phases.includes(entry.phase)) phases.push(entry.phase);
+    if (phases.length > LIMITS.phases) throw new ThoughtError(`A plan can have ${LIMITS.phases} phases. Nothing was added.`);
+    const added: ThoughtTask[] = fresh.map((entry) => {
+      const item = store.add({ kind: 'task', text: entry.text, date: entry.date }, origin);
+      return { id: item.id, text: item.text, ...(entry.phase && { phase: entry.phase }) };
+    });
+    /* Read again: adding to the board may have brought the plan in line with it meanwhile. */
+    const now = need(id);
+    const next: Thought = { ...now, stage: 'project', phases, tasks: [...now.tasks, ...added], touchedAt: new Date().toISOString() };
+    replace(next);
+    activity.note({ area: 'thought', text: `${before.stage === 'project' ? `Added ${added.length === 1 ? 'a task' : `${added.length} tasks`} to the plan of ${named(before)}` : `Made ${named(before)} a project, with ${added.length === 1 ? 'one task' : `${added.length} tasks`}`}` });
+    return { thought: next, added };
+  },
+
+  /** Take a task out of a plan, and off the board if it is still there. */
+  unplan(id: unknown, taskId: unknown, origin: Origin): Thought {
+    const before = need(id);
+    const task = before.tasks.find((entry) => entry.id === taskId);
+    if (!task) throw new ThoughtError(`No task of this idea's plan has the id ${JSON.stringify(taskId)}.`);
+    const next = replace({ ...before, tasks: before.tasks.filter((entry) => entry.id !== task.id), touchedAt: new Date().toISOString() });
+    store.remove(task.id, origin);
+    return next;
+  },
+
+  remove(id: unknown): Thought | null {
+    const current = all().find((entry) => entry.id === id);
+    if (!current) return null;
+    save(all().filter((entry) => entry.id !== current.id).map((entry) => (entry.links.some((link) => link.to === current.id) ? { ...entry, links: entry.links.filter((link) => link.to !== current.id) } : entry)));
+    activity.note({ area: 'thought', text: `Removed ${named(current)} from the To consider board`, undo: { how: 'thought-removed', thought: current } });
+    return current;
+  },
+
+  /** It was talked about or looked into today, which counts as not being left alone. */
+  touch(id: unknown) {
+    const current = all().find((entry) => entry.id === id);
+    if (!current || current.touchedAt.slice(0, 10) === new Date().toISOString().slice(0, 10)) return;
+    replace({ ...current, touchedAt: new Date().toISOString() });
+  },
+
+  /** The idea to bring up today for having been left alone, if any. */
+  due: () => dueToRaise(all(), dayKey()),
+
+  /** The assistant has been told to bring this one up, so no other is for a while. */
+  raised(id: string) {
+    const current = all().find((entry) => entry.id === id);
+    if (!current || current.raisedOn === dayKey()) return;
+    replace({ ...current, raisedOn: dayKey() });
+  },
+
+  /** The board in a few lines, for the state the model is shown. */
+  describe: (raise: Thought | null = null) => describeThoughts(all(), raise, dayKey()),
+
+  /** One idea's whole page as text. */
+  page: (id: unknown) => describeThought(need(id), all()),
+
+  /** Every idea in a line each, the dropped ones included. */
+  detail(): string {
+    if (all().length === 0) return 'The To consider board is empty.';
+    return inOrder()
+      .map((thought) => {
+        const phase = currentPhase(thought);
+        const plan = thought.tasks.length ? `, ${tasksDone(thought)} of ${thought.tasks.length} tasks done${phase ? `, in the phase ${phase}` : ''}` : '';
+        const related = relatedTo(thought, all());
+        return `[${thought.id}] ${thought.title}: ${thought.stage}${thought.stage === 'dropped' && thought.dropped ? ` (${thought.dropped})` : ''}${plan}; noted ${thought.savedAt.slice(0, 10)}, last touched ${thought.touchedAt.slice(0, 10)}${related.length ? `; related to ${related.map((entry) => entry.thought.title).join(', ')}` : ''}${thought.what ? `. ${clip(thought.what, 160)}` : thought.notes[0] ? `. ${clip(thought.notes[0].text, 160)}` : ''}`;
+      })
+      .join('\n');
+  },
+
+  /** What can be pointed at or toured on the board, in the order it lists them. */
+  rows(): { id: string; name: string; about: string; aside?: true }[] {
+    return inOrder().map((thought) => {
+      const phase = currentPhase(thought);
+      const plan = thought.tasks.length ? ` ${tasksDone(thought)} of ${thought.tasks.length} tasks done${phase ? `, now in the phase ${phase}` : ''}.` : '';
+      const body = thought.what || thought.notes.map((note) => note.text).join(' ') || 'Nothing written about it yet.';
+      return {
+        id: thought.id,
+        name: named(thought),
+        about: `${thought.title}, ${thought.stage === 'project' ? 'a project' : thought.stage === 'seed' ? 'a seed' : thought.stage}${thought.stage === 'dropped' && thought.dropped ? ` because ${thought.dropped}` : ''}, last touched ${thought.touchedAt.slice(0, 10)}.${plan} ${clip(body, 220)}${thought.questions.length ? ` Open: ${clip(thought.questions[0], 120)}` : ''}`,
+        ...(thought.stage === 'dropped' && { aside: true as const }),
+      };
+    });
+  },
+
+  onChange(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+};

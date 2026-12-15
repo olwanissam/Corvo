@@ -3,6 +3,7 @@ import { ASSISTANT_NAME } from '../config';
 import { assistant } from '../core/assistant';
 import { ask } from '../core/brain';
 import { session } from '../core/session';
+import { thoughts } from '../core/thoughts';
 import { conversation } from '../voice/conversation';
 import { canListen } from '../voice/listener';
 import { wake } from '../voice/wake';
@@ -141,6 +142,9 @@ export function Composer() {
   };
 
   const discussing = mode === 'discuss';
+  const aboutId = useSyncExternalStore(session.subscribe, () => session.getState().about);
+  const ideas = useSyncExternalStore(thoughts.subscribe, thoughts.getAll);
+  const about = discussing ? (ideas.find((thought) => thought.id === aboutId) ?? null) : null;
 
   /* Hold to talk: listening lasts as long as the press, by finger, mouse or key. */
   const holdToTalk = {
@@ -236,12 +240,14 @@ export function Composer() {
               : discussing
                 ? narrow
                   ? 'Think it through'
-                  : `Think something through with ${ASSISTANT_NAME}`
+                  : about
+                    ? `Discussing “${about.title.length > 30 ? `${about.title.slice(0, 29)}…` : about.title}”`
+                    : `Think something through with ${ASSISTANT_NAME}`
                 : narrow
                   ? `Message ${ASSISTANT_NAME}`
                   : `Say something to ${ASSISTANT_NAME}`
           }
-          aria-label={discussing ? `Message ${ASSISTANT_NAME}, in discussion mode` : `Message ${ASSISTANT_NAME}`}
+          aria-label={about ? `Message ${ASSISTANT_NAME}, discussing the idea ${about.title}` : discussing ? `Message ${ASSISTANT_NAME}, in discussion mode` : `Message ${ASSISTANT_NAME}`}
           autoComplete="off"
           enterKeyHint="send"
         />

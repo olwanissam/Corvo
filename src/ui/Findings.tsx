@@ -2,7 +2,9 @@ import { useSyncExternalStore } from 'react';
 import { board } from '../core/board';
 import type { Finding } from '../core/items';
 import { session, type Search } from '../core/session';
+import { thoughts } from '../core/thoughts';
 import { topics, type Topic } from '../core/topics';
+import { Discussing } from './Discussing';
 import { Fold, useLast, useLingering, usePresence } from './motion';
 
 const site = (url: string) => {
@@ -33,10 +35,12 @@ function Pages({ pages }: { pages: Finding[] }) {
 /**
  * The left-hand side of the screen when the day's cards are away: the pages
  * the assistant has just found on the web and, in discussion mode, the
- * topics saved to dig into later.
+ * idea loaded for the discussion and the topics saved to dig into later.
  */
 export function Findings() {
-  const { search, mode } = useSyncExternalStore(session.subscribe, session.getState);
+  const { search, mode, about } = useSyncExternalStore(session.subscribe, session.getState);
+  const ideas = useSyncExternalStore(thoughts.subscribe, thoughts.getAll);
+  const idea = mode === 'discuss' && about ? (ideas.find((thought) => thought.id === about) ?? null) : null;
   const saved = useSyncExternalStore(topics.subscribe, topics.getAll);
   const boardOpen = useSyncExternalStore(board.subscribe, () => board.getState().open);
   const showSaved = mode === 'discuss' && !boardOpen && saved.length > 0;
@@ -48,13 +52,17 @@ export function Findings() {
   const results = usePresence(Boolean(search));
   const shownSearch = useLast(search);
   const topicsPanel = usePresence(showSaved);
-  if (!results.shown && !topicsPanel.shown) return null;
+  /* The idea steps aside for the day's cards, as the saved topics do. */
+  const ideaPanel = usePresence(Boolean(idea) && !boardOpen);
+  const shownIdea = useLast(idea);
+  if (!results.shown && !topicsPanel.shown && !ideaPanel.shown) return null;
 
   return (
     <div className="side">
       {results.shown && shownSearch && (
         <FoundOnline search={shownSearch} leaving={results.leaving} />
       )}
+      {ideaPanel.shown && shownIdea && <Discussing thought={shownIdea} all={ideas} leaving={ideaPanel.leaving} />}
       {topicsPanel.shown && (
         <section className="findings saved" aria-label="Saved to dig into" data-leaving={topicsPanel.leaving || undefined}>
           <h2>

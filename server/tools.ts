@@ -23,6 +23,9 @@ import { habitWords } from '../src/core/strength.ts';
 import { entryWords, gymWeek, vitality } from '../src/core/vitality.ts';
 import { PARTS, habitPartId, intoTalks, releaseId, talkId, usageDayId } from '../src/core/sections.ts';
 import { RELEASES } from '../src/core/releases.ts';
+import { THOUGHT_STAGES } from '../src/core/consider.ts';
+import { ThoughtError, thoughts } from './thoughts.ts';
+import { ASSISTANT_NAME } from '../src/config.ts';
 import { usageSummary } from './usage.ts';
 
 /**
@@ -534,6 +537,48 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
+    name: 'set_idea',
+    description:
+      "Note or change one of the user's own ideas on their To consider board: something they might do one day, such as a business, a project, a trip or a thing to write. This is their board; an ability you would like built for you is a different thing and goes to remember with kind feature. Without id it notes a new idea as a seed: give a title of a few words and, as note, the line they said. With id it changes only what you give. note adds a passing thought to it, in their words. what and why are the two paragraphs of its page, what it is and why it matters: each replaces what was there, so give the whole of it, two or three plain sentences. questions replaces the whole list of what is still open, so include the ones that still stand and leave out the ones now answered. decided adds decisions, each a sentence that will still make sense months later; today's date is added for you. tasks turns it into a project: each becomes a task of the user's on the board, tied to this idea, and phase names the stage of the plan it belongs to (research, build, launch and the like) when there are more than a few; phases sets the order of those stages. related ties it to other ideas that bear on it, each with a few words on how; unrelated unties. stage moves it between seed, exploring, shaped and project yourself only when the user says so; writing its page moves a seed to exploring, and giving it tasks makes it a project, without you. dropped_because drops it on purpose and keeps the reason. remove deletes it for good, for one noted by mistake. The result is how it now stands.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The id of the idea, from the current state. Leave out to note a new one.' },
+        title: { type: 'string' },
+        note: { type: 'string' },
+        what: { type: 'string' },
+        why: { type: 'string' },
+        questions: { type: 'array', items: { type: 'string' } },
+        decided: { type: 'array', items: { type: 'string' } },
+        tasks: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { text: { type: 'string' }, phase: { type: 'string' }, date: { type: 'string', description: 'YYYY-MM-DD when it is for a particular day.' } },
+            required: ['text'],
+            additionalProperties: false,
+          },
+        },
+        phases: { type: 'array', items: { type: 'string' } },
+        related: {
+          type: 'array',
+          items: { type: 'object', properties: { id: { type: 'string' }, how: { type: 'string' } }, required: ['id'], additionalProperties: false },
+        },
+        unrelated: { type: 'array', items: { type: 'string' } },
+        stage: { type: 'string', enum: THOUGHT_STAGES.filter((stage) => stage !== 'dropped') },
+        dropped_because: { type: 'string' },
+        remove: { type: 'boolean' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_idea',
+    description:
+      "Read from the user's To consider board. With an id, one idea's whole page: what it is, why it matters, the open questions, the decisions, the thoughts added in passing, its plan by phase and the ideas related to it. Call it before answering about an idea, adding to its page or planning it, unless that page is already in the current state because the idea is loaded for discussion. Without an id, every idea in a line each, the dropped ones included.",
+    input_schema: { type: 'object', properties: { id: { type: 'string' } }, additionalProperties: false },
+  },
+  {
     name: 'show_screen',
     description:
       "Change what is on the user's screen: open one of the app's screens, and optionally bring one thing on it into view and highlight it. Use it when the user asks to see or open something (\"open my jobs\", \"show me that idea\", \"go to the activity log\", \"close that\"), and right after you have added or found something at their request that is easier to look at than to listen to, to show it where it now lives. Do not use it otherwise: a screen that changes unasked is an interruption. It works only while the user is talking to you on the screen, not on Telegram. Say what you have to say first and call this in the same turn: when it succeeds, your reply ends there.",
@@ -544,12 +589,12 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, ideas, health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), usage (what the model has cost), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), usage (what the model has cost), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
           description:
-            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic (discuss), a memory (memory), an idea (ideas), a job application (jobs), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). ' +
+            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic, or an idea of theirs to load for discussion (discuss), a memory (memory), an idea of theirs (consider), one of your own (ideas), a job application (jobs), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). ' +
             `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
             'A release note (news) and a past conversation (history) have ids too; a tour lists them, and so does the error for an id that is not there. Leave out to just open the screen.',
         },
@@ -559,7 +604,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
             { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 },
           ],
           description:
-            'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list or a screen ("go through my ideas", "walk me through the activity log", "take me through my health", "what is new, one by one", "scroll through it and point things out"): "all", or the ids in the order to visit them. Works on ideas, memory, jobs, activity, discuss, today, health, habits, guitar, usage, news and history; on today, health, guitar and usage the things are the named parts of the screen. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
+            'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list or a screen ("go through my ideas", "walk me through what I have to consider", "walk me through the activity log", "take me through my health", "what is new, one by one", "scroll through it and point things out"): "all", or the ids in the order to visit them. Works on consider, ideas, memory, jobs, activity, discuss, today, health, habits, guitar, usage, news and history; on today, health, guitar and usage the things are the named parts of the screen. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
         },
         pace: { type: 'string', enum: [...TOUR_PACES], description: 'For a tour, only when the user asks for a pace ("slowly", "quickly"). Otherwise leave it out and the pace they last chose is kept.' },
         asked: { type: 'boolean', description: 'True when the user asked in this message to see it. False when showing it is your own idea: then, if they are busy on another screen, they are offered it instead of being taken there.' },
@@ -706,7 +751,8 @@ const SCREEN_NAMES: Record<Screen, string> = {
   activity: 'The Activity screen is open',
   memory: 'The Memory screen is open',
   jobs: 'The Jobs screen is open',
-  ideas: 'The Ideas screen is open',
+  consider: 'The To consider board is open',
+  ideas: `The screen of your own ideas, which the user sees as ${ASSISTANT_NAME}'s ideas, is open`,
   health: 'The Health screen is open',
   habits: 'The Habits screen is open',
   guitar: 'The Guitar screen is open',
@@ -729,14 +775,22 @@ async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Ou
   if (id) {
     if (screen === 'discuss') {
       const topic = topics.list().find((entry) => entry.id === id);
-      if (!topic) return problem(`No saved topic has the id ${JSON.stringify(id)}. The ids in use are: ${topics.list().map((entry) => entry.id).join(', ') || 'none'}.`);
-      shown = `the saved topic ${JSON.stringify(clip(topic.title, 80))}`;
+      await thoughts.ready;
+      const thought = topic ? null : thoughts.get(id);
+      if (!topic && !thought) {
+        return problem(`No saved topic and no idea has the id ${JSON.stringify(id)}. The saved topics: ${topics.list().map((entry) => entry.id).join(', ') || 'none'}. The ideas to consider: ${thoughts.list().map((entry) => entry.id).join(', ') || 'none'}.`);
+      }
+      if (thought) {
+        turn.control({ open: 'discuss', id: thought.id, asked: args.asked === true });
+        return { content: `Discussion mode is on with the idea ${JSON.stringify(clip(thought.title, 80))} loaded: its page is beside you on the screen, and you are shown it with their next message, which starts the discussion.${args.asked === true ? '' : ' If the user was in the middle of something on another screen, they were shown a notice with a Show button instead.'}` };
+      }
+      shown = `the saved topic ${JSON.stringify(clip(topic!.title, 80))}`;
     } else if (screen === 'memory' || screen === 'ideas') {
       const entry = memory.list().find((other) => other.id === id);
       if (!entry) return problem(`No memory has the id ${JSON.stringify(id)}. The ids in use are: ${memory.list().map((other) => other.id).join(', ') || 'none'}.`);
       /* Ideas are memories of one kind, with a screen of their own. */
       screen = entry.kind === 'feature' ? 'ideas' : 'memory';
-      shown = `${entry.kind === 'feature' ? 'the idea' : 'the memory'} ${JSON.stringify(clip(entry.text, 80))}`;
+      shown = `${entry.kind === 'feature' ? 'your idea' : 'the memory'} ${JSON.stringify(clip(entry.text, 80))}`;
     } else if (screen === 'jobs') {
       const application = applications.list().find((entry) => entry.id === id);
       if (!application) return problem(`No application has the id ${JSON.stringify(id)}. The ids in use are: ${applications.list().map((entry) => entry.id).join(', ') || 'none'}.`);
@@ -802,7 +856,11 @@ const minute = (iso: string) => `${iso.slice(0, 16).replace('T', ' ')} UTC`;
 
 /** What can be toured or pointed at on a screen, in the order the screen lists it. */
 async function rows(screen: Toured): Promise<Row[]> {
-  if (screen === 'ideas') return memory.list().filter((entry) => entry.kind === 'feature').reverse().map((entry) => ({ id: entry.id, name: `the idea ${JSON.stringify(clip(entry.text, 80))}`, about: clip(entry.text, 200) }));
+  if (screen === 'consider') {
+    await thoughts.ready;
+    return thoughts.rows();
+  }
+  if (screen === 'ideas') return memory.list().filter((entry) => entry.kind === 'feature').reverse().map((entry) => ({ id: entry.id, name: `your idea ${JSON.stringify(clip(entry.text, 80))}`, about: clip(entry.text, 200) }));
   if (screen === 'memory') {
     return MEMORY_KINDS.filter((kind) => kind !== 'feature').flatMap((kind) =>
       memory.list().filter((entry) => entry.kind === kind).map((entry) => ({ id: entry.id, name: `the memory ${JSON.stringify(clip(entry.text, 80))}`, about: `${kind}: ${clip(entry.text, 200)}` })),
@@ -982,6 +1040,50 @@ function setSound(args: Record<string, unknown>, turn: Turn): Outcome {
   return { content: said.join(' ') };
 }
 
+/** Read from the To consider board, or note or change one idea on it. */
+function setIdea(name: string, args: Record<string, unknown>, origin: Origin): Outcome {
+  const id = text(args.id);
+  if (name === 'get_idea') return { content: id ? thoughts.page(id) : thoughts.detail() };
+  if (args.remove === true) {
+    const removed = id ? thoughts.remove(id) : null;
+    if (!removed) return problem(`No idea has the id ${JSON.stringify(args.id)}. The current state lists them with their ids.`);
+    const open = removed.tasks.filter((task) => !task.doneOn).length;
+    return { content: `Removed ${JSON.stringify(removed.title)} from the To consider board.${open > 0 ? ` Its ${open === 1 ? 'open task stays' : `${open} open tasks stay`} among the user's tasks.` : ''}` };
+  }
+  const given = {
+    title: args.title,
+    note: args.note,
+    what: args.what,
+    why: args.why,
+    questions: args.questions,
+    decided: args.decided,
+    phases: args.phases,
+    related: args.related,
+    unrelated: args.unrelated,
+    stage: args.stage,
+    dropped: args.dropped_because,
+  };
+  const tasks = Array.isArray(args.tasks) && args.tasks.length > 0 ? args.tasks : null;
+  let thought = id ? thoughts.change(id, given) : thoughts.add(given);
+  /* A new idea can come with more than a title and a line. */
+  if (!id && Object.entries(given).some(([key, value]) => key !== 'title' && key !== 'note' && value != null)) thought = thoughts.change(thought.id, { ...given, title: undefined, note: undefined });
+  let planned = '';
+  if (tasks) {
+    const made = thoughts.plan(thought.id, tasks, origin);
+    thought = made.thought;
+    planned = ` ${made.added.length === 1 ? 'One task was' : `${made.added.length} tasks were`} added to the user's tasks: ${made.added.map((task) => `[${task.id}] ${task.text}${task.phase ? ` (${task.phase})` : ''}`).join('; ')}.`;
+  }
+  const done = thought.tasks.filter((task) => task.doneOn).length;
+  return {
+    content:
+      `${id ? 'Now' : 'Noted on the To consider board as'} [${thought.id}] ${thought.title}: ${thought.stage}` +
+      `${thought.stage === 'dropped' && thought.dropped ? ` (${thought.dropped})` : ''}; ` +
+      `${thought.what ? 'what it is is written' : 'what it is is not written yet'}, ${thought.why ? 'why it matters is written' : 'why it matters is not'}, ` +
+      `${thought.questions.length} open ${thought.questions.length === 1 ? 'question' : 'questions'}, ${thought.decisions.length} ${thought.decisions.length === 1 ? 'decision' : 'decisions'}, ${thought.notes.length} loose ${thought.notes.length === 1 ? 'thought' : 'thoughts'}` +
+      `${thought.tasks.length ? `, ${done} of ${thought.tasks.length} tasks done` : ''}.${planned}`,
+  };
+}
+
 async function run(name: string, args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
   const { origin, pages } = turn;
 
@@ -1031,6 +1133,15 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     }
   }
   if (name === 'set_sound') return setSound(args, turn);
+  if (name === 'set_idea' || name === 'get_idea') {
+    await thoughts.ready;
+    try {
+      return setIdea(name, args, origin);
+    } catch (error) {
+      if (error instanceof ThoughtError) return problem(error.message);
+      throw error;
+    }
+  }
 
   if (name === 'add_item') {
     const text = typeof args.text === 'string' ? args.text.trim() : '';
