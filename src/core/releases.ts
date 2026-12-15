@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-15',
+    title: 'Choose the model Corvo thinks with',
+    changes: [
+      { kind: 'new', text: 'The Usage screen now has a switch between two models: the main one, Opus 5.5, and a cheaper one, Haiku 5.5, which costs thirty to forty times less. Whichever you pick does everything (conversation, discussion mode, writing applications, the nightly review, the morning job search) from your next message on. Changing it starts a new conversation.' },
+      { kind: 'improved', text: 'Opus 5.5 is now the default for everything. Everyday conversation used to run on Sonnet 5.5, so an everyday message now costs about twice what it did unless you pick the cheaper model.' },
+      { kind: 'improved', text: 'Which two models those are can be changed in .env (MODEL_MAIN and MODEL_CHEAPER). The old MODEL_EVERYDAY and MODEL_CAREFUL settings no longer do anything.' },
+      { kind: 'improved', text: 'The cost log knows Haiku 5.5\'s prices, so the Usage screen stays right whichever model is in use.' },
+    ],
+  },
+  {
+    date: '2026-12-15',
     title: 'To consider: a board for your own ideas',
     changes: [
       { kind: 'new', text: 'A new screen, To consider, in the menu: a board for ideas of your own. Type a line at the bottom, or just say it in passing ("I have been thinking I could…") and Corvo notes it as a seed. Say more about it later and he adds it to the same idea.' },

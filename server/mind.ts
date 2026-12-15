@@ -5,7 +5,7 @@ import { applications } from './applications.ts';
 import { jobSearch } from './jobsearch.ts';
 import { describeCalendar } from './calendar.ts';
 import { stretch, type ReadFile } from './files.ts';
-import { carefulModel, everydayModel } from './models.ts';
+import { currentModel, fallback } from './models.ts';
 import { spent } from './usage.ts';
 import { describeWeather } from './weather.ts';
 import { memory } from './memory.ts';
@@ -48,11 +48,13 @@ let client: Anthropic | undefined;
 const conversation: Message[] = [];
 /**
  * Which mode the conversation is in. Everyday talk and discussion use a
- * different model and a different level of thought, and neither may change
- * inside a conversation without the whole of it being paid for again, so
- * switching mode starts a new one.
+ * different level of thought, and that may not change inside a conversation
+ * without the whole of it being paid for again, so switching mode starts a
+ * new one.
  */
 let conversationMode: Mode = 'assist';
+/** The model this conversation runs on. Picking the other one on the Usage screen starts a new conversation for the same reason. */
+let conversationModel = '';
 /** The idea from the To consider board that this conversation was begun to discuss, if it was. */
 let conversationAbout: string | null = null;
 /** When this conversation last sent the model a request. */
@@ -218,16 +220,17 @@ export async function think(
   const idle = lastRequestAt > 0 && Date.now() - lastRequestAt > IDLE_MS;
   /* An idea loaded for discussion: the talk about it begins afresh, with its page in front of the model. */
   const about = discussing ? thoughts.get(options.page?.about) : null;
-  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode || (about && about.id !== conversationAbout)) conversation.length = 0;
+  /* One model and one level of thought for the life of the conversation. */
+  const model = currentModel();
+  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode || model !== conversationModel || (about && about.id !== conversationAbout)) conversation.length = 0;
   if (conversation.length === 0) {
     shown = {};
     conversationMode = mode;
+    conversationModel = model;
     conversationAbout = about?.id ?? null;
   }
   /* Talked about today, so not left alone. */
   if (about) thoughts.touch(about.id);
-  /* One model and one level of thought for the life of the conversation. */
-  const model = discussing ? carefulModel() : everydayModel();
   const effort = discussing ? 'medium' : 'low';
   let finish = () => {};
   const finished = new Promise<void>((resolve) => (finish = resolve));
@@ -341,9 +344,8 @@ export async function think(
           max_tokens: 16000,
           /* Everyday replies are short and spoken, so favour a quick answer; a discussion earns more thought. */
           output_config: { effort },
-          /* If a safety classifier declines a request, let the API retry it on another model. */
-          betas: ['server-side-fallback-2026-07-01'],
-          fallbacks: 'default',
+          /* If a safety classifier declines a request, let the API retry it on another model, where the model has that. */
+          ...fallback(model),
           /* Two places to read the cache from: the end of the conversation so far, and the end of the instructions, which every new conversation shares. */
           cache_control: CACHED,
           system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: CACHED }],

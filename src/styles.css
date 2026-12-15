@@ -1945,6 +1945,50 @@ body {
   padding: 0;
 }
 
+/* Which model does the work: two buttons side by side, the one in use outlined. */
+.usage .model {
+  margin: 0.9rem 0 0.2rem;
+}
+
+.usage .model .choice {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.usage .model button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.04);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.usage .model button:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.usage .model button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.usage .model button:disabled {
+  cursor: default;
+}
+
+.usage .model strong {
+  font-size: 1.05rem;
+}
+
 .usage .totals {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

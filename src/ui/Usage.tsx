@@ -18,6 +18,26 @@ interface Row {
   cost: number;
 }
 
+/** One of the two models, as /api/model gives it. The prices are dollars per million tokens, null when not listed. */
+interface Model {
+  id: string;
+  input: number | null;
+  output: number | null;
+}
+interface Models {
+  use: 'main' | 'cheaper';
+  main: Model;
+  cheaper: Model;
+}
+
+/** "claude-opus-5-5" as "Opus 5.5". */
+const modelName = (id: string) => {
+  const [family, ...version] = id.replace(/^claude-/, '').split('-');
+  return family && version.length > 0 && version.every((part) => /^\d+$/.test(part)) ? `${family[0].toUpperCase()}${family.slice(1)} ${version.join('.')}` : id;
+};
+const dollars = (amount: number) => (Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`);
+const rate = (model: Model) => (model.input === null || model.output === null ? 'price not listed' : `${dollars(model.input)} in, ${dollars(model.output)} out per million tokens`);
+
 const DAYS = 30;
 const PURPOSES: Record<string, string> = {
   chat: 'Everyday conversation',
@@ -38,11 +58,28 @@ export function Usage() {
   const { shown, leaving } = usePresence(open);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [models, setModels] = useState<Models | null>(null);
+  const [choosing, setChoosing] = useState(false);
+
+  /** Pick which model does the work. The server keeps the choice. */
+  const choose = (use: Models['use']) => {
+    if (!models || models.use === use || choosing) return;
+    setChoosing(true);
+    fetch('/api/model', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ use }) })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      .then((now: Models) => setModels(now))
+      .catch(() => {})
+      .finally(() => setChoosing(false));
+  };
 
   useEffect(() => {
     if (!open) return;
     setRows(null);
     setFailed(false);
+    fetch('/api/model')
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      .then((now: Models) => setModels(now))
+      .catch(() => setModels(null));
     fetch(`/api/usage?days=${DAYS}`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
       .then((found: Row[]) => setRows(found))
@@ -72,6 +109,23 @@ export function Usage() {
         </header>
 
         <div className="history-body">
+          {models && (
+            <div className="model" role="group" aria-label="Model">
+              <div className="choice">
+                {(['main', 'cheaper'] as const).map((which) => (
+                  <button key={which} data-model={which} aria-pressed={models.use === which} aria-label={`Use ${modelName(models[which].id)}, the ${which} model`} disabled={choosing} onClick={() => choose(which)}>
+                    <strong>{modelName(models[which].id)}</strong>
+                    <small>
+                      {which === 'main' ? 'Main' : 'Cheaper'} · {rate(models[which])}
+                    </small>
+                  </button>
+                ))}
+              </div>
+              <p className="hint">
+                {ASSISTANT_NAME} thinks with the one picked here, in everything he does, from your next message on. Changing it starts a new conversation.
+              </p>
+            </div>
+          )}
           {failed ? (
             <p className="hint">The usage log could not be read just now.</p>
           ) : rows === null ? (
@@ -111,7 +165,7 @@ export function Usage() {
                           <th scope="col" className="wide">
                             Tokens in
                           </th>
-                          <th scope="col" title="The share of what was sent that the model had seen within the hour, billed at a twentieth of the price">
+                          <th scope="col" title="The share of what was sent that the model had seen within the hour, billed at a small fraction of the price">
                             From cache
                           </th>
                           <th scope="col" className="wide">

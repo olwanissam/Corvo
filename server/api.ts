@@ -15,7 +15,8 @@ import { memory } from './memory.ts';
 import { reflect, startReflection } from './reflect.ts';
 import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
-import { usageSummary } from './usage.ts';
+import { cheaperModel, chooseModel, mainModel, modelChoice } from './models.ts';
+import { priceOf, usageSummary } from './usage.ts';
 import { activity } from './activity.ts';
 import { handleWake } from './wake.ts';
 import { GuitarError, guitar } from './guitar.ts';
@@ -77,6 +78,8 @@ startJobSearch();
  *   POST   /api/control/answer  { token, ok, text } what came of a control the assistant asked the page to work
  *   GET    /api/calendar    today's and tomorrow's calendar events
  *   GET    /api/usage       what the model cost per day and purpose; ?days=14
+ *   GET    /api/model       the two models, their list prices and which is in use
+ *   PUT    /api/model       { use: 'main' | 'cheaper' } pick one, from the next request on
  *   GET    /api/activity    every change made, newest first; ?before=<ISO time> for older ones
  *   POST   /api/activity/undo  { ids } take those changes back
  *   GET    /api/wake        the wake word: the phrase and the model files to load
@@ -331,6 +334,20 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   if (pathname === '/api/usage' && req.method === 'GET') {
     const days = Number(new URL(req.url ?? '/', 'http://localhost').searchParams.get('days'));
     return send(res, 200, usageSummary(days >= 1 && days <= 365 ? days : 14));
+  }
+  if (pathname === '/api/model') {
+    const models = () => ({
+      use: modelChoice(),
+      main: { id: mainModel(), ...(priceOf(mainModel()) ?? { input: null, output: null }) },
+      cheaper: { id: cheaperModel(), ...(priceOf(cheaperModel()) ?? { input: null, output: null }) },
+    });
+    if (req.method === 'GET') return send(res, 200, models());
+    if (req.method === 'PUT') {
+      const body = (await readJson(req)) as { use?: unknown };
+      if (body.use !== 'main' && body.use !== 'cheaper') return fail(res, 400, 'Say which model to use: "main" or "cheaper".');
+      chooseModel(body.use);
+      return send(res, 200, models());
+    }
   }
   if (pathname === '/api/voice' && req.method === 'GET') return send(res, 200, { hosted: hostedVoice(), speed: voiceSpeed() });
   if (pathname === '/api/speak' && req.method === 'POST') return handleSpeak(req, res, await readJson(req));

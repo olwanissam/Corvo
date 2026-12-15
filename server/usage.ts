@@ -21,7 +21,14 @@ const PRICES: Record<string, [number, number, number]> = {
   'claude-sonnet-5-5': [2, 10, 0.1],
   'claude-opus-4-8': [5, 25, 0.5],
   'claude-sonnet-5': [2, 10, 0.2],
+  'claude-haiku-5-5': [0.1, 0.5, 0.01],
 };
+/** A model that charges more for a long request: past this many tokens sent, the whole request is billed at these prices instead. */
+const LONG: Record<string, { over: number; prices: [number, number, number] }> = {
+  'claude-haiku-5-5': { over: 100_000, prices: [0.5, 2.5, 0.05] },
+};
+/** A model's list price per million tokens in and out, for a request of ordinary length. Null when it is not listed here. */
+export const priceOf = (model: string) => (PRICES[model] ? { input: PRICES[model][0], output: PRICES[model][1] } : null);
 /** Writing to the cache costs more than plain input: by this much for five minutes, and for an hour. */
 const WRITE_5M = 1.25;
 const WRITE_1H = 2;
@@ -76,7 +83,8 @@ export function spent(purpose: Purpose, answer: Answer, batch = false): Spend {
     fetches: usage.server_tool_use?.web_fetch_requests ?? 0,
     cost: null,
   };
-  const price = PRICES[answer.model];
+  const long = LONG[answer.model];
+  const price = long && entry.fresh + entry.written5m + entry.written1h + entry.read > long.over ? long.prices : PRICES[answer.model];
   if (price) {
     const [input, output, read] = price;
     const tokens = (entry.fresh + entry.written5m * WRITE_5M + entry.written1h * WRITE_1H) * input + entry.read * read + entry.output * output;

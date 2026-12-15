@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { FRESH_DAYS, dayKey, daysSince, isDay, isFind, postedWords, type JobSearch } from '../src/core/items.ts';
 import { applications, resume } from './applications.ts';
 import { activity } from './activity.ts';
-import { carefulModel } from './models.ts';
+import { currentModel, fallback } from './models.ts';
 import { spent } from './usage.ts';
 import { tellOnTelegram } from './telegram.ts';
 import { record } from './transcript.ts';
@@ -190,14 +190,15 @@ async function look(brief: string, shown: string[]): Promise<unknown[]> {
   let reminded = false;
   const tally = { input: 0, output: 0, searches: 0, fetches: 0 };
 
+  /* One model for the whole search, whatever is picked on the Usage screen meanwhile. */
+  const model = currentModel();
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const message = await client.beta.messages
       .stream({
-        model: carefulModel(),
+        model,
         max_tokens: 16000,
         output_config: { effort: 'medium' },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
+        ...fallback(model),
         cache_control: { type: 'ephemeral' },
         system: INSTRUCTIONS,
         tools: TOOLS,

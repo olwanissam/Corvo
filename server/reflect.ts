@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { MEMORY_KINDS, dayKey, type MemoryKind } from '../src/core/items.ts';
 import { memory } from './memory.ts';
 import { activity } from './activity.ts';
-import { carefulModel } from './models.ts';
+import { currentModel, fallback } from './models.ts';
 import { spent } from './usage.ts';
 import { history } from './transcript.ts';
 
@@ -115,7 +115,7 @@ async function prepare(state: State) {
     reviewed: recent.length,
     through: recent.at(-1)!.at,
     params: {
-      model: carefulModel(),
+      model: currentModel(),
       max_tokens: 16000,
       output_config: { effort: 'medium' as const, format: { type: 'json_schema' as const, schema: SCHEMA } },
       system: INSTRUCTIONS,
@@ -169,7 +169,7 @@ async function run(): Promise<Review> {
     return NOTHING;
   }
   const answer = await new Anthropic().beta.messages
-    .stream({ ...job.params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
+    .stream({ ...job.params, ...fallback(job.params.model) })
     .finalMessage();
   spent('review', answer);
   const result = apply(answer, job.reviewed);
