@@ -34,8 +34,8 @@ let offer: Offer | null = null;
 let expiry: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
-/** An offer nobody takes goes away by itself. */
-const OFFER_MS = 20_000;
+/** An offer nobody takes goes away by itself, after as long as the longest toast stays. */
+const OFFER_MS = 10_000;
 
 function setOffer(next: Offer | null) {
   clearTimeout(expiry);

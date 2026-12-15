@@ -2467,9 +2467,31 @@ body {
   cursor: default;
 }
 
-.toast button:focus-visible {
+.toast button:focus-visible,
+.toast-skip:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* One button above the stack that clears all of it, shown when there is more than one. */
+.toast-skip {
+  align-self: flex-end;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: #0d1829;
+  box-shadow: 0 8px 24px rgb(2 6 16 / 0.45);
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: toast-in 0.25s ease both;
+}
+
+.toast-skip:hover {
+  background: #16243a;
 }
 
 /* On a narrow screen the toolbar has the top edge, so the toasts sit under it, across the width. */
@@ -2484,7 +2506,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toast {
+  .toast,
+  .toast-skip {
     animation: none;
   }
 }

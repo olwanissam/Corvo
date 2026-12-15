@@ -1,11 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { ACTOR_NAMES, activityLog, type Toast } from '../core/activity';
+import { ACTOR_NAMES, SHOWN, activityLog, type Toast } from '../core/activity';
 import { controls } from '../core/control';
 import { session } from '../core/session';
 import { Fold, useLast, useLingering, usePresence } from './motion';
-
-/** How many of a toast's changes are spelled out; the rest are counted. */
-const SHOWN = 3;
 
 const heading = (toast: Toast) =>
   toast.by === 'telegram' ? 'From Telegram' : toast.by === 'search' ? `Job search${toast.entries.length > 1 ? `: ${toast.entries.length} changes` : ''}` : ACTOR_NAMES[toast.by];
@@ -20,9 +17,20 @@ export function Toasts() {
   const offering = usePresence(Boolean(current));
   const offer = useLast(current);
   if (rows.length === 0 && !offering.shown) return null;
+  /* With more than one on screen, a single button clears the lot. */
+  const standing = rows.filter((row) => !row.leaving).length + (current ? 1 : 0);
+  const skipAll = () => {
+    activityLog.dismissAll();
+    controls.dismiss();
+  };
 
   return (
     <div className="toasts" role="status" aria-live="polite">
+      {standing > 1 && (
+        <button className="toast-skip" title="Dismiss every notice" onClick={skipAll}>
+          Skip all
+        </button>
+      )}
       {offering.shown && offer && (
         <Fold as="div" leaving={offering.leaving} className="toast offer" data-by="assistant">
           <button className="toast-body" title={`Show ${offer.what}`} onClick={controls.accept}>

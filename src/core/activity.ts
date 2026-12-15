@@ -42,8 +42,19 @@ export interface ActivityState {
   unseen: number;
 }
 
-/** How long a toast stays once it has stopped changing. */
-const TOAST_MS = 9000;
+/** How many of a toast's changes are spelled out; the rest are counted. */
+export const SHOWN = 3;
+/**
+ * How long a toast stays once it has stopped changing: long enough to read
+ * and no longer. Six seconds for one line and a second and a half for each
+ * further line, never under five seconds or over ten.
+ */
+const SHORTEST_MS = 5000;
+const LONGEST_MS = 10_000;
+export function stayFor(toast: Pick<Toast, 'entries' | 'outcome'>) {
+  const lines = Math.min(toast.entries.length, SHOWN) + (toast.entries.length > SHOWN ? 1 : 0) + (toast.outcome === 'failed' ? 1 : 0);
+  return Math.min(LONGEST_MS, Math.max(SHORTEST_MS, 4500 + 1500 * lines));
+}
 /** How long the word "Undone" stays. */
 const DONE_MS = 2500;
 const MOST_TOASTS = 4;
@@ -74,17 +85,18 @@ function dismiss(key: string) {
 }
 
 /** Start, or start again, the time a toast has left. It does not run while the page is hidden or the pointer is on the toast. */
-function expire(key: string, after = TOAST_MS) {
+function expire(key: string) {
   clearTimeout(timers.get(key));
   timers.delete(key);
-  if (document.visibilityState !== 'visible' || held.has(key)) return;
-  timers.set(key, setTimeout(() => dismiss(key), after));
+  const toast = state.toasts.find((candidate) => candidate.key === key);
+  if (!toast || document.visibilityState !== 'visible' || held.has(key)) return;
+  timers.set(key, setTimeout(() => dismiss(key), toast.outcome === 'undone' ? DONE_MS : stayFor(toast)));
 }
 
 /* A toast raised while the page was in the background waits for the user to come back to it. */
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  for (const toast of state.toasts) if (!timers.has(toast.key)) expire(toast.key, toast.outcome === 'undone' ? DONE_MS : TOAST_MS);
+  for (const toast of state.toasts) if (!timers.has(toast.key) && toast.outcome !== 'undoing') expire(toast.key);
 });
 
 function raise(entry: Activity) {
@@ -196,7 +208,7 @@ export const activityLog = {
     held.delete(key);
     if (undone.length === ids.length) {
       update({ outcome: 'undone' });
-      expire(key, DONE_MS);
+      expire(key);
     } else {
       update({ outcome: 'failed', why: why ?? 'That could not be undone.' });
       expire(key);
@@ -204,6 +216,14 @@ export const activityLog = {
   },
 
   dismiss,
+
+  /** Clear every toast at once, for when they have piled up. */
+  dismissAll() {
+    for (const timer of timers.values()) clearTimeout(timer);
+    timers.clear();
+    held.clear();
+    if (state.toasts.length > 0) set({ toasts: [] });
+  },
 
   /** The pointer is on a toast, or has left it. */
   hold(key: string, on: boolean) {
@@ -214,7 +234,7 @@ export const activityLog = {
     } else {
       held.delete(key);
       const toast = state.toasts.find((candidate) => candidate.key === key);
-      if (toast && toast.outcome !== 'undoing') expire(key, toast.outcome === 'undone' ? DONE_MS : TOAST_MS);
+      if (toast && toast.outcome !== 'undoing') expire(key);
     }
   },
 };

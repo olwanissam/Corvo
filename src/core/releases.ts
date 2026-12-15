@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-15',
+    title: 'Reminders on your phone, and notices that clear in one go',
+    changes: [
+      { kind: 'new', text: 'A medication or reminder that has a time is now sent to your Telegram at that time, so your phone tells you even when the app is closed. It needs Telegram to be linked and the server to be running; one that came due while the server was off is still sent, marked as late, if it is under an hour old.' },
+      { kind: 'new', text: 'Each of those messages has a Done button. Press it and the item is ticked off for the day, without a reply from Corvo and without using any credit.' },
+      { kind: 'new', text: 'When more than one notice is on screen, a Skip all button above them dismisses every one at once. It only clears them from view; nothing is undone.' },
+      { kind: 'improved', text: 'A notice now stays as long as it takes to read: about six seconds for one line, up to ten when it lists several changes. Before, every notice stayed nine seconds. The offer to show you something ("Wants to show you…") now waits ten seconds, where it used to wait twenty.' },
+    ],
+  },
+  {
+    date: '2026-12-15',
     title: 'Choose the model Corvo thinks with',
     changes: [
       { kind: 'new', text: 'The Usage screen now has a switch between two models: the main one, Opus 5.5, and a cheaper one, Haiku 5.5, which costs thirty to forty times less. Whichever you pick does everything (conversation, discussion mode, writing applications, the nightly review, the morning job search) from your next message on. Changing it starts a new conversation.' },

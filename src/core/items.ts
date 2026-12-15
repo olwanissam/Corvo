@@ -486,6 +486,16 @@ export const isDay = (value: unknown): value is string =>
 export const isLater = (item: Item) =>
   item.repeat === 'weekly' ? item.weekday !== new Date().getDay() : item.date !== undefined && item.date > dayKey();
 
+/**
+ * How many minutes ago a medication or reminder came due today. Null when it
+ * has no time, is for another day, is ticked off or is still to come.
+ */
+export function minutesLate(item: Item, now = new Date()): number | null {
+  if (item.kind === 'task' || !item.time || isDone(item) || isLater(item)) return null;
+  const late = now.getHours() * 60 + now.getMinutes() - (Number(item.time.slice(0, 2)) * 60 + Number(item.time.slice(3)));
+  return late >= 0 ? late : null;
+}
+
 /** "every day" or "every Monday" for a repeating item, otherwise an empty string. */
 export const repeatLabel = (item: Item) =>
   item.repeat === 'daily' ? 'every day' : item.repeat === 'weekly' ? `every ${WEEKDAYS[item.weekday ?? 0]}` : '';

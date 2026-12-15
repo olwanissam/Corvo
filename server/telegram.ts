@@ -2,13 +2,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ASSISTANT_NAME } from '../src/config.ts';
-import type { Finding } from '../src/core/items.ts';
+import { dayKey, isDone, type Finding } from '../src/core/items.ts';
 import { applications } from './applications.ts';
 import { resumeAsWord, resumeFileName } from './docx.ts';
 import { FileError, isPdf, lastFile, readWords, type ReadFile } from './files.ts';
 import { isStatement } from './ledger.ts';
 import { importAndDescribe } from './statements.ts';
 import { explain, think } from './mind.ts';
+import { store as items } from './store.ts';
 import { record } from './transcript.ts';
 import { transcribe } from './transcribe.ts';
 
@@ -60,21 +61,35 @@ interface Message {
   document?: Media;
 }
 
+/** A button under one of the bot's messages was pressed. */
+interface Press {
+  id: string;
+  data?: string;
+  message?: { message_id: number; chat: { id: number }; text?: string };
+}
+
 interface Update {
   update_id: number;
   message?: Message;
+  callback_query?: Press;
+}
+
+/** What may go with a message the bot sends unasked. */
+export interface Extra {
+  /** Put a Done button under it that ticks off this item: its id, a colon, and the day (YYYY-MM-DD) the tick is for. */
+  done?: string;
 }
 
 /** Set while the bot is running: writes to the owner's chat. */
-let outbox: ((text: string) => Promise<boolean>) | null = null;
+let outbox: ((text: string, extra?: Extra) => Promise<boolean>) | null = null;
 
 /**
  * Send the user a message they did not ask for, such as the morning's job
- * search. Resolves false when there is no bot, or nobody has linked a chat
- * to it yet.
+ * search or a reminder at its time. Resolves false when there is no bot, or
+ * nobody has linked a chat to it yet.
  */
-export async function tellOnTelegram(text: string): Promise<boolean> {
-  return outbox ? outbox(text) : false;
+export async function tellOnTelegram(text: string, extra?: Extra): Promise<boolean> {
+  return outbox ? outbox(text, extra) : false;
 }
 
 class TelegramError extends Error {
@@ -121,12 +136,36 @@ export function startTelegram(): () => void {
     }
   };
 
-  outbox = async (text) => {
+  outbox = async (text, extra) => {
     const owner = fixedOwner ?? saved.owner;
     if (owner === undefined) return false;
-    await send(owner, text);
+    if (extra?.done) {
+      await call('sendMessage', { chat_id: owner, text: text.slice(0, MAX_REPLY), reply_markup: { inline_keyboard: [[{ text: 'Done', callback_data: `done:${extra.done}` }]] } });
+    } else {
+      await send(owner, text);
+    }
     return true;
   };
+
+  /** The Done button under a reminder: tick the item off for the day the reminder was for, and say so on the message itself. */
+  async function pressed(press: Press) {
+    const chat = press.message?.chat.id;
+    if (chat === undefined || chat !== (fixedOwner ?? saved.owner)) return void (await call('answerCallbackQuery', { callback_query_id: press.id }));
+    const [, id, day] = /^done:([0-9a-f]+):(\d{4}-\d{2}-\d{2})$/.exec(press.data ?? '') ?? [];
+    await items.ready;
+    const item = id ? items.list().find((candidate) => candidate.id === id) : undefined;
+    let note: string;
+    if (!item) note = 'That one is no longer on your list.';
+    else if (day !== dayKey()) note = 'That reminder was for another day.';
+    else if (isDone(item)) note = item.kind === 'medication' ? 'Already marked as taken.' : 'Already ticked off.';
+    else {
+      items.update(item.id, { doneOn: dayKey() }, 'telegram');
+      note = item.kind === 'medication' ? 'Marked as taken.' : 'Ticked off.';
+    }
+    await call('answerCallbackQuery', { callback_query_id: press.id, text: note });
+    /* Writing it under the message also takes the button away. */
+    if (press.message?.text) await call('editMessageText', { chat_id: chat, message_id: press.message.message_id, text: `${press.message.text}\n${note}` });
+  }
 
   /** Shows "typing…" (or similar) in the chat until the returned function is called. */
   const busy = (chat: number, action: 'typing' | 'record_voice' = 'typing') => {
@@ -338,7 +377,7 @@ export function startTelegram(): () => void {
       try {
         const updates = await call<Update[]>(
           'getUpdates',
-          { offset: saved.offset, timeout: 50, allowed_updates: ['message'] },
+          { offset: saved.offset, timeout: 50, allowed_updates: ['message', 'callback_query'] },
           stopping.signal,
         );
         for (const update of updates) {
@@ -347,6 +386,9 @@ export function startTelegram(): () => void {
           store(saved);
           if (update.message) {
             await handle(update.message).catch((error) => console.error('[telegram]', error));
+          }
+          if (update.callback_query) {
+            await pressed(update.callback_query).catch((error) => console.error('[telegram]', error));
           }
         }
       } catch (error) {
