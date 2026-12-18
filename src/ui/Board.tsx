@@ -385,17 +385,39 @@ const dayLabel = (day: string) =>
 
 /** How the task list is ordered, remembered in this browser. */
 const ORDER_KEY = 'companion.taskOrder';
+/** How long a row the user has just ticked stays where it is, so that the tick is seen before the row goes. */
+const TICK_MS = 650;
 
 function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
   const all = useSyncExternalStore(knowledge.subscribe, knowledge.getItems);
+  const showsDone = useSyncExternalStore(board.subscribe, board.getState).finished.includes(kind);
   const [byName, setByName] = useState(() => localStorage.getItem(ORDER_KEY) === 'name');
   const dated = kind === 'task' && !byName;
-  const items = kind === 'task' && byName ? tasksByName(listOf(kind, all)) : listOf(kind, all);
+  const mine = listOf(kind, all);
+  const now = new Map(mine.map((item) => [item.id, item]));
+  /* A task or a reminder leaves its card when it is done. What has been taken stays on the medication card, which is the day's checklist. */
+  const hides = kind !== 'medication' && !showsDone;
+  const [held, setHeld] = useState<readonly string[]>([]);
+  /* A row just ticked is placed as though it were still open, so that it goes from where it stood. */
+  const listed = hides ? listOf(kind, mine.filter((item) => !isDone(item) || held.includes(item.id)).map((item) => (isDone(item) ? { ...item, doneOn: undefined } : item))) : mine;
+  const items = kind === 'task' && byName ? tasksByName(listed) : listed;
   const { title, empty, add, timed } = LISTS[kind];
   const [text, setText] = useState('');
   const [time, setTime] = useState('');
   const [daily, setDaily] = useState(false);
-  const left = items.filter((item) => !isDone(item) && !isLater(item)).length;
+  const left = mine.filter((item) => !isDone(item) && !isLater(item)).length;
+  const finished = kind === 'medication' ? 0 : mine.filter(isDone).length;
+  /* With nothing done there is nothing to show, and the next thing ticked should leave like any other. */
+  useEffect(() => {
+    if (showsDone && finished === 0) board.showFinished(kind, false);
+  }, [showsDone, finished, kind]);
+  const tick = (item: Item) => {
+    if (hides && !isDone(item)) {
+      setHeld((ids) => [...ids, item.id]);
+      setTimeout(() => setHeld((ids) => ids.filter((id) => id !== item.id)), TICK_MS);
+    }
+    knowledge.toggleDone(item.id);
+  };
 
   const removed = useSyncExternalStore(knowledge.subscribe, knowledge.getRemoved);
   /* A row just removed stays a moment to fold away, and a new one grows in. */
@@ -429,11 +451,11 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
             A–Z
           </button>
         )}
-        {items.length > 0 && <span>{left ? `${left} left` : 'all done'}</span>}
+        {mine.length > 0 && <span>{left ? `${left} left` : 'all done'}</span>}
       </Head>
 
       {rows.length === 0 ? (
-        <p className="empty">{empty}</p>
+        <p className="empty">{mine.length === 0 ? empty : 'All done for today.'}</p>
       ) : (
         /* One box that scrolls when the card runs out of room, whether it holds one list or several under headings. */
         <div className="rows">
@@ -441,47 +463,64 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
             <Fragment key={section.id}>
               {section.title && <h3 data-group={section.id}>{section.title}</h3>}
               <ul data-group={section.title ? section.id : undefined}>
-                {section.rows.map(({ item, entering, leaving }) => (
-                  <Fold key={item.id} entering={entering} leaving={leaving} data-id={item.id} data-done={isDone(item)}>
-                    <label>
-                      <input type="checkbox" checked={isDone(item)} onChange={() => knowledge.toggleDone(item.id)} />
-                      <span>
-                        {item.text}
-                        {/* On a line of its own, so a date never squeezes the text into a column of single words. */}
-                        {(item.time || dayOf(item, section.id)) && <time>{[dayOf(item, section.id), item.time].filter(Boolean).join(' ')}</time>}
-                      </span>
-                    </label>
-                    {kind !== 'medication' && (
-                      <button
-                        className="repeat"
-                        aria-pressed={Boolean(item.repeat)}
-                        aria-label={item.repeat ? `Stop repeating ${item.text}` : `Repeat ${item.text} every day`}
-                        title={item.repeat ? `Repeats ${repeatLabel(item)}` : 'Repeat every day'}
-                        onClick={() => knowledge.toggleRepeat(item.id)}
-                      >
-                        ↻
+                {section.rows.map(({ item: placed, entering, leaving }) => {
+                  /* As it is now: a row on its way out is drawn ticked, where it stood while it was open. */
+                  const item = now.get(placed.id) ?? placed;
+                  return (
+                    <Fold key={item.id} entering={entering} leaving={leaving} data-id={item.id} data-done={isDone(item)}>
+                      <label>
+                        <input type="checkbox" checked={isDone(item)} onChange={() => tick(item)} />
+                        <span>
+                          {item.text}
+                          {/* On a line of its own, so a date never squeezes the text into a column of single words. */}
+                          {(item.time || dayOf(placed, section.id)) && <time>{[dayOf(placed, section.id), item.time].filter(Boolean).join(' ')}</time>}
+                        </span>
+                      </label>
+                      {kind !== 'medication' && (
+                        <button
+                          className="repeat"
+                          aria-pressed={Boolean(item.repeat)}
+                          aria-label={item.repeat ? `Stop repeating ${item.text}` : `Repeat ${item.text} every day`}
+                          title={item.repeat ? `Repeats ${repeatLabel(item)}` : 'Repeat every day'}
+                          onClick={() => knowledge.toggleRepeat(item.id)}
+                        >
+                          ↻
+                        </button>
+                      )}
+                      {kind === 'task' && (
+                        <button
+                          className="star"
+                          aria-pressed={item.important ?? false}
+                          aria-label={item.important ? `Unmark ${item.text} as important` : `Mark ${item.text} as important`}
+                          title="Important"
+                          onClick={() => knowledge.toggleImportant(item.id)}
+                        >
+                          ★
+                        </button>
+                      )}
+                      <button aria-label={`Remove ${item.text}`} title="Remove" onClick={() => knowledge.remove(item.id)}>
+                        ×
                       </button>
-                    )}
-                    {kind === 'task' && (
-                      <button
-                        className="star"
-                        aria-pressed={item.important ?? false}
-                        aria-label={item.important ? `Unmark ${item.text} as important` : `Mark ${item.text} as important`}
-                        title="Important"
-                        onClick={() => knowledge.toggleImportant(item.id)}
-                      >
-                        ★
-                      </button>
-                    )}
-                    <button aria-label={`Remove ${item.text}`} title="Remove" onClick={() => knowledge.remove(item.id)}>
-                      ×
-                    </button>
-                  </Fold>
-                ))}
+                    </Fold>
+                  );
+                })}
               </ul>
             </Fragment>
           ))}
         </div>
+      )}
+
+      {finished > 0 && (
+        <button
+          className="finished"
+          aria-pressed={showsDone}
+          data-control={`${kind}-finished`}
+          aria-label={`Show the ${title.toLowerCase()} done today`}
+          title={showsDone ? 'Showing what is done today as well. Press to leave only what is left.' : 'Done today and off the list. Press to see it, or to untick something.'}
+          onClick={() => board.showFinished(kind)}
+        >
+          {finished} done
+        </button>
       )}
 
       {removed?.kind === kind && (

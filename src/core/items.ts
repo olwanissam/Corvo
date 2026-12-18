@@ -584,9 +584,20 @@ export function sortItems(kind: Kind, from: Item[], now = new Date()) {
       .sort((a, b) => a.group - b.group || a.day.localeCompare(b.day) || Number(b.item.important ?? false) - Number(a.item.important ?? false) || (a.item.time ?? '99').localeCompare(b.item.time ?? '99') || a.added - b.added)
       .map(({ item }) => item);
   }
-  return list.sort((a, b) =>
-    `${a.date ?? ''} ${a.time ?? '99'}`.localeCompare(`${b.date ?? ''} ${b.time ?? '99'}`),
-  );
+  /*
+   * Medications and reminders: what is for today by the clock, those with no
+   * time last, and then what is for later days, each day in turn. One left
+   * over from an earlier day is among today's. At the same time of day the
+   * earlier date comes first.
+   */
+  const today = dayKey(now);
+  const placed = list.map((item, added) => {
+    const day = taskDay(item, now) ?? today;
+    return { item, added, day: day < today ? today : day };
+  });
+  return placed
+    .sort((a, b) => a.day.localeCompare(b.day) || (a.item.time ?? '99').localeCompare(b.item.time ?? '99') || (a.item.date ?? '').localeCompare(b.item.date ?? '') || a.added - b.added)
+    .map(({ item }) => item);
 }
 
 /** The items as plain text, with their ids, for the language model. */

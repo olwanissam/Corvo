@@ -2,6 +2,7 @@ import { assistant } from '../core/assistant';
 import { board, type CardId } from '../core/board';
 import { controls } from '../core/control';
 import type { Screen, ScreenControl } from '../core/items';
+import { isDone, knowledge } from '../core/knowledge';
 import type { AssistantModule } from '../core/modules';
 import { ASSISTANT_NAME } from '../config';
 import { session } from '../core/session';
@@ -60,6 +61,12 @@ export async function spotlight(id: string) {
   let element: HTMLElement | null = null;
   for (let i = 0; i < FIND_TRIES && !element; i++) {
     await sleep(FIND_EVERY_MS);
+    /* A task or reminder that is done is off its card: the done ones are brought back, so that it can be shown. */
+    const item = knowledge.getItems().find((one) => one.id === id);
+    if (item && item.kind !== 'medication' && isDone(item) && !board.getState().finished.includes(item.kind)) {
+      board.showFinished(item.kind, true);
+      continue;
+    }
     element = find(id);
   }
   /* Not on screen: its card is switched off, or a filter hides it. The screen is open all the same. */

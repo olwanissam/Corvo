@@ -1054,6 +1054,38 @@ body[data-arranging] .board-col {
   }
 }
 
+/* What is done today is off the list. This brings it back, to look at or to untick. */
+.card button.finished {
+  display: block;
+  align-self: flex-start;
+  margin: 0 0 0.5rem -0.45rem;
+  padding: 0.2rem 0.45rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: none;
+  color: rgb(241 246 251 / 0.55);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.card button.finished::after {
+  content: ' ▸';
+}
+
+.card button.finished[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.card button.finished[aria-pressed='true']::after {
+  content: ' ▾';
+}
+
+.card button.finished:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--paper);
+}
+
 /* For a few seconds after removing something, the way to get it back. */
 .card .undo {
   display: flex;

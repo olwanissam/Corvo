@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-18',
+    title: 'Done means off the list',
+    changes: [
+      { kind: 'improved', text: 'A task or a reminder you tick leaves its card, so Tasks and Reminders show only what is still to do. It stays ticked for a moment, so you can see what you pressed, and then folds away. The same happens when Corvo ticks one for you, or you do it from Telegram.' },
+      { kind: 'new', text: 'Nothing is lost: each card says how many are done today ("3 done") under its list. Press that to see them again, ticked, and to untick one you pressed by mistake; press it again to put them away. Corvo can do the same when asked, and when he points out something that is already done, the done ones come back so you can see it. The Medication card is unchanged: what you have taken stays on it, ticked.' },
+      { kind: 'fixed', text: 'Reminders are in the order you will meet them. Today\'s come first, by the time on them, whether they repeat every day, are dated today or are left over from an earlier day; those with no time follow, and reminders for later days come last, each day in turn. Before, any reminder without a date stood above every dated one, so a 16:00 one could sit above a 09:30 one.' },
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Cards you can fold and move',
     changes: [
       { kind: 'new', text: 'The cards on the Today board fold. Press the name of Calendar, Medication, Tasks or Reminders and the card folds down to its heading, which still says how many are left, so the card under it comes into view. Press the name again to open it. You can also ask Corvo to fold one or open it.' },

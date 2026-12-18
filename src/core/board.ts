@@ -27,6 +27,8 @@ export interface BoardState {
   layout: Layout;
   /** Cards folded down to their heading. Kept across reloads. */
   folded: CardId[];
+  /** Cards showing what was done today as well as what is left. Off again with a reload. */
+  finished: CardId[];
 }
 
 const HIDDEN_KEY = 'companion.hiddenCards';
@@ -84,6 +86,7 @@ let state: BoardState = {
   hidden: savedHidden(),
   layout: saved(LAYOUT_KEY, wholeLayout),
   folded: saved(FOLDED_KEY, (value) => FOLDABLE.filter((card) => Array.isArray(value) && value.includes(card))),
+  finished: [],
 };
 const listeners = new Set<() => void>();
 
@@ -146,6 +149,12 @@ export const board = {
     const folded = down ? [...state.folded, card] : state.folded.filter((other) => other !== card);
     localStorage.setItem(FOLDED_KEY, JSON.stringify(folded));
     set({ folded });
+  },
+
+  /** Show what was done today on a card along with what is left, or only what is left. */
+  showFinished(card: CardId, on = !state.finished.includes(card)) {
+    if (on === state.finished.includes(card)) return;
+    set({ finished: on ? [...state.finished, card] : state.finished.filter((other) => other !== card) });
   },
 
   /**
