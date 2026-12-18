@@ -21,6 +21,7 @@ export const RELEASES: Release[] = [
     changes: [
       { kind: 'new', text: 'The cards on the Today board fold. Press the name of Calendar, Medication, Tasks or Reminders and the card folds down to its heading, which still says how many are left, so the card under it comes into view. Press the name again to open it. You can also ask Corvo to fold one or open it.' },
       { kind: 'new', text: 'The cards can be moved. Drag one by its heading, or by the dots at the end of it, and drop it where the line shows: higher or lower in its column, or across on the other side of Corvo. The date card moves too. With the keyboard, the arrow keys move a card while its dots have the focus, and Escape puts a card you are carrying back.' },
+      { kind: 'improved', text: 'The Menu is in groups. Its thirteen screens used to be one long list; they now stand under four headings: Work and ideas (Jobs, Documents, To consider), Health and practice (Health, Habits, Guitar), Corvo (Memory, History, Activity, his ideas) and The app (Voice, Usage, What\'s new). On a wide screen the groups sit two abreast, so the whole menu is in view at once.' },
       { kind: 'new', text: 'What you folded and where you put each card is kept in this browser, so the board looks the same the next time you open it. When Corvo points out a task or a reminder inside a folded card, the card opens to show it.' },
     ],
   },

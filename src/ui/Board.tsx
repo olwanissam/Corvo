@@ -83,20 +83,41 @@ export function Board() {
 
   /* The screens behind the menu, each with what is waiting on it. */
   const jobsBadge = fresh ? 'new' : foundJobs > 0 ? String(foundJobs) : '';
-  const screens: { name: string; hint: string; badge: string; open: () => void }[] = [
-    { name: 'History', hint: 'Everything said, to search or reread', badge: '', open: () => session.showHistory(true) },
-    { name: 'Activity', hint: 'Every change made, by whom and when', badge: unseenChanges > 0 ? String(unseenChanges) : '', open: () => session.showActivity(true) },
-    { name: 'Memory', hint: 'What is remembered about you', badge: '', open: () => session.showMemory(true) },
-    { name: 'Jobs', hint: 'Applications, your résumé and the morning search', badge: jobsBadge, open: () => session.showJobs(true) },
-    { name: 'Documents', hint: `Letters and other things ${ASSISTANT_NAME} has written out for you`, badge: '', open: () => session.showDocuments(true) },
-    { name: 'To consider', hint: 'Your own ideas, from a passing thought to a project', badge: '', open: () => session.showConsider(true) },
-    { name: `${ASSISTANT_NAME}'s ideas`, hint: `Abilities ${ASSISTANT_NAME} thinks are worth building for him next`, badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
-    { name: 'Health', hint: 'Vitality, training, cardio, weight and medications', badge: '', open: () => session.showHealth(true) },
-    { name: 'Habits', hint: 'How strong each habit is, and the days it was done', badge: '', open: () => session.showHabits(true) },
-    { name: 'Guitar', hint: 'A tuner, a chord check and practice drills that listen as you play', badge: '', open: () => session.showGuitar(true) },
-    { name: 'Usage', hint: 'What the model has cost', badge: '', open: () => session.showUsage(true) },
-    { name: 'Voice', hint: 'Hands free or hold to talk, pauses and speaking over him', badge: '', open: () => session.showVoice(true) },
-    { name: "What's new", hint: 'Release notes', badge: unseen > 0 ? String(unseen) : '', open: () => session.showNews(true) },
+  /* In groups by what they are for, so that a screen is found by its heading and not by reading the whole list. */
+  const groups: { title: string; screens: { name: string; hint: string; badge: string; open: () => void }[] }[] = [
+    {
+      title: 'Work and ideas',
+      screens: [
+        { name: 'Jobs', hint: 'Applications, your résumé and the morning search', badge: jobsBadge, open: () => session.showJobs(true) },
+        { name: 'Documents', hint: `Letters and other things ${ASSISTANT_NAME} has written out for you`, badge: '', open: () => session.showDocuments(true) },
+        { name: 'To consider', hint: 'Your own ideas, from a passing thought to a project', badge: '', open: () => session.showConsider(true) },
+      ],
+    },
+    {
+      title: 'Health and practice',
+      screens: [
+        { name: 'Health', hint: 'Vitality, training, cardio, weight and medications', badge: '', open: () => session.showHealth(true) },
+        { name: 'Habits', hint: 'How strong each habit is, and the days it was done', badge: '', open: () => session.showHabits(true) },
+        { name: 'Guitar', hint: 'A tuner, a chord check and practice drills that listen as you play', badge: '', open: () => session.showGuitar(true) },
+      ],
+    },
+    {
+      title: ASSISTANT_NAME,
+      screens: [
+        { name: 'Memory', hint: 'What is remembered about you', badge: '', open: () => session.showMemory(true) },
+        { name: 'History', hint: 'Everything said, to search or reread', badge: '', open: () => session.showHistory(true) },
+        { name: 'Activity', hint: 'Every change made, by whom and when', badge: unseenChanges > 0 ? String(unseenChanges) : '', open: () => session.showActivity(true) },
+        { name: `${ASSISTANT_NAME}'s ideas`, hint: `Abilities ${ASSISTANT_NAME} thinks are worth building for him next`, badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
+      ],
+    },
+    {
+      title: 'The app',
+      screens: [
+        { name: 'Voice', hint: 'Hands free or hold to talk, pauses and speaking over him', badge: '', open: () => session.showVoice(true) },
+        { name: 'Usage', hint: 'What the model has cost', badge: '', open: () => session.showUsage(true) },
+        { name: "What's new", hint: 'Release notes', badge: unseen > 0 ? String(unseen) : '', open: () => session.showNews(true) },
+      ],
+    },
   ];
   /* On the button itself, only what is new since the user last looked. */
   const attention = (fresh ? 1 : foundJobs) + unseen;
@@ -125,25 +146,32 @@ export function Board() {
             {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
           </button>
           <div className="more" ref={more}>
-            <button aria-haspopup="menu" aria-expanded={menu} data-control="menu" title="History, activity, memory, jobs, your ideas to consider, health, habits, guitar, usage, voice and release notes" onClick={() => setMenu(!menu)}>
+            <button aria-haspopup="menu" aria-expanded={menu} data-control="menu" title={`Every other screen: your work and ideas, health and practice, what ${ASSISTANT_NAME} keeps, and the app itself`} onClick={() => setMenu(!menu)}>
               Menu
               {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
             </button>
             {menuPresence.shown && (
               <div className="menu" role="menu" data-leaving={menuPresence.leaving || undefined}>
-                {screens.map((screen) => (
-                  <button
-                    key={screen.name}
-                    role="menuitem"
-                    title={screen.hint}
-                    onClick={() => {
-                      setMenu(false);
-                      screen.open();
-                    }}
-                  >
-                    {screen.name}
-                    {screen.badge && <span>{screen.badge}</span>}
-                  </button>
+                {groups.map((group) => (
+                  <div role="group" aria-label={group.title} key={group.title}>
+                    <div className="menu-head" aria-hidden="true">
+                      {group.title}
+                    </div>
+                    {group.screens.map((screen) => (
+                      <button
+                        key={screen.name}
+                        role="menuitem"
+                        title={screen.hint}
+                        onClick={() => {
+                          setMenu(false);
+                          screen.open();
+                        }}
+                      >
+                        {screen.name}
+                        {screen.badge && <span>{screen.badge}</span>}
+                      </button>
+                    ))}
+                  </div>
                 ))}
               </div>
             )}

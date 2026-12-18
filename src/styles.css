@@ -1555,10 +1555,16 @@ body[data-arranging] .board-col {
   position: absolute;
   top: calc(100% + 0.4rem);
   left: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  min-width: 12.5rem;
+  /* The groups two abreast; taller than the screen, the menu scrolls. */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(12rem, 1fr));
+  align-items: start;
+  gap: 0.3rem 0.35rem;
+  width: max-content;
+  max-width: calc(100vw - 2.5rem);
+  max-height: calc(100dvh - 6rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
   padding: 0.35rem;
   border: 1px solid rgb(255 255 255 / 0.16);
   border-radius: 1rem;
@@ -1580,6 +1586,21 @@ body[data-arranging] .board-col {
   -webkit-backdrop-filter: none;
   font-weight: 500;
   text-align: left;
+}
+
+.menu [role='group'] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.menu .menu-head {
+  padding: 0.5rem 0.8rem 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgb(241 246 251 / 0.5);
 }
 
 .toggles .menu button:hover {
@@ -1631,10 +1652,12 @@ body[data-arranging] .board-col {
     margin-left: 0;
   }
 
-  /* The menu opens towards the middle of the screen, where there is room for it. */
+  /* The menu opens towards the middle of the screen, where there is room for it, as one column that scrolls when it is taller than the screen. */
   .menu {
     left: auto;
     right: 0;
+    grid-template-columns: minmax(13rem, 1fr);
+    max-height: calc(100dvh - 8rem);
   }
 
   .composer button {
