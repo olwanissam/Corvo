@@ -35,9 +35,28 @@ export interface Item {
   announcedOn?: string;
 }
 
+/** Something written out in full and kept: a letter, a statement, a plan. See server/documents.ts. */
+export interface Paper {
+  id: string;
+  title: string;
+  text: string;
+  savedAt: string;
+  updatedAt: string;
+  /** The résumé on file, which the job hunt looks after: read here, replaced there. */
+  kept?: 'resume';
+  /** The file the résumé came from. */
+  from?: string;
+}
+
 /** Who made a change: the assistant answering on the screen or on Telegram, the user on the screen, the morning job search, or the nightly review. */
 export type Actor = 'assistant' | 'telegram' | 'screen' | 'search' | 'review';
-export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit' | 'guitar' | 'thought';
+export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit' | 'guitar' | 'thought' | 'document';
+
+/** A place on the page: one of its screens, and one thing on that screen. */
+export interface Where {
+  screen: Screen;
+  id?: string;
+}
 
 /** One change to what the assistant keeps, as recorded in the activity log. */
 export interface Activity {
@@ -50,6 +69,8 @@ export interface Activity {
   text: string;
   /** Changes made while answering one message, or by one search or review, share this. */
   batch?: string;
+  /** Where on the page the thing changed is: the screen, and the thing on it when it is still there. */
+  where?: Where;
   /** It can still be taken back. */
   undoable?: boolean;
   /** When it was taken back. */
@@ -57,11 +78,11 @@ export interface Activity {
 }
 
 /**
- * Whether a change is worth a heads-up on the screen. Only what happens
- * out of sight is: anything that arrives through Telegram or from work done
- * in the background, and what the assistant does to things that have no card
- * (its memory, the money records, the health log, the habits). What the user does themselves, and what
- * the assistant does to the cards in front of them, is not.
+ * Whether a change made while no page was open to show it counts as news
+ * for the next one that opens: anything that arrived through Telegram or
+ * from work done in the background, and what the assistant did to things
+ * that have no card. With a page open, `activity.ts` there decides change by
+ * change: one in sight is lit where it stands, and the rest get a notice.
  */
 export const worthToast = (entry: Activity) =>
   entry.by === 'telegram' ||
@@ -393,6 +414,8 @@ export type ReplyEvent =
   | { type: 'working'; what: string }
   | { type: 'found'; query: string; results: Finding[] }
   | { type: 'application'; id: string; company: string; role: string; resume: boolean; note: boolean }
+  /** A document was written or rewritten, for a channel with no screen to hand over. */
+  | { type: 'document'; id: string }
   /** The assistant changes what is on the screen, or its own sound: see `ScreenControl`. */
   | ({ type: 'control' } & ScreenControl);
 
@@ -401,9 +424,10 @@ export type ReplyEvent =
  * character with nothing in front of it, `today` the day's cards, `discuss`
  * discussion mode with its saved topics, and the rest the screens in the Menu.
  * `consider` is the board of the user's own ideas; `ideas` the abilities the
- * assistant would like built for it.
+ * assistant would like built for it; `documents` what it has written for the
+ * user to read and send.
  */
-export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'consider', 'ideas', 'health', 'habits', 'guitar', 'usage', 'voice', 'news'] as const;
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'usage', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;
@@ -411,7 +435,7 @@ export type TourPace = (typeof TOUR_PACES)[number];
 export const SCROLL_DIRECTIONS = ['up', 'down', 'top', 'bottom'] as const;
 export type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 /** The screens the assistant can take the user through one thing at a time: the rows of a list, or the named parts of a screen (see `sections.ts`). */
-export const TOURED = ['consider', 'ideas', 'memory', 'jobs', 'activity', 'discuss', 'today', 'health', 'habits', 'guitar', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
+export const TOURED = ['consider', 'ideas', 'memory', 'jobs', 'documents', 'activity', 'discuss', 'today', 'health', 'habits', 'guitar', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
 
 /** One control on the screen to be worked as the user's hand would: pressed, switched, chosen from or typed into. */
 export interface Press {
@@ -442,7 +466,7 @@ export interface ScreenControl {
   microphone?: boolean;
   /** Switch the wake word on or off. */
   wake?: boolean;
-  /** An idea from the To consider board that the discussion under way has turned out to be about: its page goes beside the character, and nothing else on the screen changes. */
+  /** An idea from the To consider board that the talk under way has turned out to be about, in discussion mode or not: its page goes beside the character, in place of the day's cards. */
   discussing?: string;
   /** Work one control on the screen. */
   press?: Press;
@@ -460,7 +484,7 @@ export interface PageState {
   hears: boolean;
   /** The wake word: listening, switched off, or not possible in this browser. */
   wake: 'on' | 'off' | 'none';
-  /** The idea from the To consider board that is loaded for discussion, if one is. */
+  /** The idea from the To consider board whose page is beside the character, if one is: loaded for discussion, or taken up as the talk turned to it. */
   about?: string;
 }
 

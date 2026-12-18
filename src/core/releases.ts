@@ -16,6 +16,40 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-17',
+    title: 'Passing the time',
+    changes: [
+      { kind: 'new', text: 'On standby Corvo now does something every so often instead of only blinking: he has a cigarette (and blows a smoke ring he is rather pleased with), drinks a coffee, yawns, whistles, puts headphones on and nods along, follows a fly that ends up on his nose, or stretches his neck. They come in a new order each round, and he puts whatever it is away the moment you speak, write or poke him.' },
+      { kind: 'new', text: 'The Voice settings have an "On standby" section: a switch to turn this off, and a button for each one to watch it now. With your system set to reduce motion he stays still.' },
+      { kind: 'new', text: 'When an answer takes more than a second or so, he fills the wait with a short "hmm" or "let me see" in his own voice instead of silence, and says he is still on it when it takes much longer. Quick answers get none, about one wait in four gets none either, and the same sound is not made twice running. It needs his voice to be on and can be switched off in the Voice settings, under "While he thinks".' },
+    ],
+  },
+  {
+    date: '2026-12-17',
+    title: 'Documents',
+    changes: [
+      { kind: 'new', text: 'Corvo can write things out in full and keep them. Ask for a letter, a motivation letter, a statement, a plan or a long message, and it is written as a document and opens on the screen for you to read, instead of being described or read aloud. On Telegram it is sent to you: as a message when it fits in one, as a text file when it is longer.' },
+      { kind: 'new', text: 'A Documents screen in the Menu lists everything he has written for you, the latest first, with your résumé on file at the end. Each one shows its length in characters and words, counted the way a form counts them, and can be copied, downloaded as a text file, corrected by hand or removed.' },
+      { kind: 'new', text: 'Ask for changes and he replaces the document with a new version; the earlier text can be brought back with Undo. When you have corrected a document yourself, he reads it again before changing it, so your corrections are kept. "Show me the letter" opens it for reading.' },
+      { kind: 'fixed', text: 'He had said a letter was "saved as a text file" when nothing had been written or kept anywhere: he had no way to keep a text. He now has one, and his instructions say never to speak of saving, writing or sending anything that no action of his actually did.' },
+    ],
+  },
+  {
+    date: '2026-12-16',
+    title: 'Less like using an app',
+    changes: [
+      { kind: 'improved', text: 'You no longer have to switch to discussion mode for Corvo to work on an idea with you. In everyday talk too, when you start thinking an idea through, he notes it or picks it up from your board, its page appears beside him where the day\'s cards would be, and he keeps that page as you talk. What he looks up for it is saved and listed with it without asking first. Discussion mode is still there for when you want him to think harder and at more length.' },
+      { kind: 'new', text: 'The talk can move from one idea to another. When he starts working on a different idea, that one takes the place beside him and the conversation carries on. Reading another idea to compare, or noting a new one in passing, leaves the page where it is.' },
+      { kind: 'new', text: 'Everything Corvo changes now shows on the screen by itself, instead of only being said. What is in front of you lights up where it stands: the task on its card, the idea beside him, a memory when the Memory screen is open. Anything out of sight raises a notice, and that now includes your ideas, saved topics, job applications, guitar practice and settings, which used to change silently.' },
+      { kind: 'new', text: 'Every notice has a Show button that takes you to the thing that changed and lights it up, next to Undo.' },
+      { kind: 'improved', text: 'When you ask Corvo where something he noted is, he is told to open that very thing for you (a memory, an idea, a saved topic), and to ask which you mean when he cannot tell, instead of showing you his first guess again.' },
+      { kind: 'new', text: 'Corvo can speak first. When you come back to the page after a few hours away he may open with a line of his own: how something you planned went, what is still open today, or a thread you left hanging. It happens twice a day at most, never at night, and often he finds nothing worth saying. If the wake word is on, he listens for your answer. You can switch it off in the Voice settings, under Speaking first.' },
+      { kind: 'improved', text: 'He waits longer before answering when your sentence is still setting something up, such as "and suppose that I can start right away", instead of taking the pause as the end. If he still comes in too early, pick a longer pause in the Voice settings.' },
+      { kind: 'fixed', text: 'A job search run a second time on the same day no longer sends "nothing new" to your phone again.' },
+      { kind: 'fixed', text: 'The Memory screen did not show something remembered while it was open until you closed and opened it again.' },
+    ],
+  },
+  {
     date: '2026-12-15',
     title: 'A discussion that keeps its idea',
     changes: [

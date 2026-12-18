@@ -103,7 +103,7 @@ export const guitar = {
     const counted = practiceDays(state);
     const session: GuitarSession = { id: randomBytes(4).toString('hex'), at: new Date().toISOString(), day: dayKey(), ...checked(raw) };
     save({ ...state, sessions: [...state.sessions, session].slice(-MOST_SESSIONS) });
-    activity.note({ area: 'guitar', text: `Guitar: ${sessionWords(session)}`, undo: { how: 'guitar-session', id: session.id } });
+    activity.note({ where: { screen: 'guitar', id: 'guitar-progress' }, area: 'guitar', text: `Guitar: ${sessionWords(session)}`, undo: { how: 'guitar-session', id: session.id } });
     /* The day has just come to enough practice to count: the habit that counts it is marked. */
     if (!counted.includes(session.day) && practiceDays(state).includes(session.day)) habits.practised(session.day, counted.length === 0);
     return session;
@@ -113,7 +113,7 @@ export const guitar = {
     const session = state.sessions.find((other) => other.id === id);
     if (!session) return false;
     save({ ...state, sessions: state.sessions.filter((other) => other.id !== id) });
-    activity.note({ area: 'guitar', text: `Removed from the guitar log: ${sessionWords(session)}`, undo: { how: 'guitar-removed', session } });
+    activity.note({ where: { screen: 'guitar', id: 'guitar-progress' }, area: 'guitar', text: `Removed from the guitar log: ${sessionWords(session)}`, undo: { how: 'guitar-removed', session } });
     return true;
   },
 
@@ -122,7 +122,7 @@ export const guitar = {
     if (aim === state.aim) return state;
     const was = state.aim;
     save({ ...state, aim });
-    activity.note({ area: 'guitar', text: `Guitar practice is now aimed at ${aim} minutes a day`, undo: { how: 'guitar-aim', was } });
+    activity.note({ where: { screen: 'guitar', id: 'guitar-today' }, area: 'guitar', text: `Guitar practice is now aimed at ${aim} minutes a day`, undo: { how: 'guitar-aim', was } });
     return state;
   },
 

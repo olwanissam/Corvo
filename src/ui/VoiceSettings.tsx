@@ -1,5 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { ACTS } from '../character/acts';
 import { ASSISTANT_NAME } from '../config';
+import { assistant } from '../core/assistant';
 import { session } from '../core/session';
 import { ears } from '../voice/ears';
 import { canListen } from '../voice/listener';
@@ -69,7 +71,7 @@ export function VoiceSettings() {
             </div>
             <small>
               {handsFree
-                ? `He waits ${PAUSES.find((pause) => pause.ms === settings.pause)?.hint ?? 'a moment'} after your last word, and longer when you stop on a word such as "and" or "because".`
+                ? `He waits ${PAUSES.find((pause) => pause.ms === settings.pause)?.hint ?? 'a moment'} after your last word, and longer when you stop on a word such as "and" or "because", or are still setting something up ("suppose that…"). If he still comes in too early, pick a longer pause.`
                 : 'Hold to talk sends when you let go, so no pause is needed.'}
             </small>
           </fieldset>
@@ -87,6 +89,64 @@ export function VoiceSettings() {
                 </small>
               </span>
             </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>While he thinks</legend>
+            <label>
+              <input type="checkbox" checked={settings.fill} onChange={(event) => voiceSettings.set({ fill: event.target.checked })} />
+              <span>
+                <b>Fill the wait with a sound</b>
+                <small>
+                  When an answer takes more than a second or so, {ASSISTANT_NAME} says a short "hmm" or "let me see" instead of leaving a silence, and a word that he is still on it when it takes much longer. Quick answers get
+                  none. It needs his voice to be on.
+                </small>
+              </span>
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Speaking first</legend>
+            <label>
+              <input type="checkbox" checked={settings.first} onChange={(event) => voiceSettings.set({ first: event.target.checked })} />
+              <span>
+                <b>Say something when I come back</b>
+                <small>
+                  When you return to this page after a few hours away, {ASSISTANT_NAME} may open with a line of his own: how something you planned went, or what is still open today. Twice a day at most, never at night, and often he
+                  finds nothing worth saying. Each line costs a fraction of a cent.
+                </small>
+              </span>
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>On standby</legend>
+            <label>
+              <input type="checkbox" checked={settings.standby} onChange={(event) => voiceSettings.set({ standby: event.target.checked })} />
+              <span>
+                <b>Pass the time</b>
+                <small>
+                  While {ASSISTANT_NAME} is waiting he does something now and then, a different thing each time, and puts it away the moment you speak or write to him. It costs nothing. With your system set to reduce motion he
+                  stays still.
+                </small>
+              </span>
+            </label>
+            <small>See one now:</small>
+            <div className="acts">
+              {ACTS.map((act) => (
+                <button
+                  type="button"
+                  key={act.id}
+                  data-control={`standby-${act.id}`}
+                  onClick={() => {
+                    session.showVoice(false);
+                    assistant.perform(act.id);
+                  }}
+                >
+                  {act.name}
+                </button>
+              ))}
+            </div>
           </fieldset>
 
           <fieldset disabled={!wake.available}>

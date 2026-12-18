@@ -3,6 +3,7 @@ import { dayKey, describeApplications, wasSent, type Application, type Applicati
 import { store } from './store.ts';
 import { synced } from './synced.ts';
 import { activity } from './activity.ts';
+import { papers, RESUME_ID } from './documents.ts';
 
 /**
  * The job hunt: the résumé the user keeps on file, and each job they apply
@@ -64,36 +65,21 @@ const list = synced<Application, Row>({
   }),
 });
 
-/** Longer texts the assistant keeps whole. So far there is one, the résumé. */
-interface Paper {
-  id: string;
-  name: string;
-  text: string;
-  savedAt: string;
-  updatedAt: string;
-}
-
-const papers = synced<Paper, { id: string; name: string; text: string; created_at: string; updated_at: string }>({
-  name: 'documents',
-  table: 'companion_documents',
-  toRow: (paper) => ({ id: paper.id, name: paper.name, text: paper.text, created_at: paper.savedAt, updated_at: paper.updatedAt }),
-  fromRow: (row) => ({ id: row.id, name: row.name, text: row.text, savedAt: row.created_at, updatedAt: row.updated_at }),
-});
-
+/* The résumé is one entry in the list of documents kept whole (see documents.ts). */
 export const resume = {
   ready: papers.ready,
 
   get(): Resume | null {
-    const kept = papers.get().find((paper) => paper.id === 'resume');
+    const kept = papers.get().find((paper) => paper.id === RESUME_ID);
     return kept ? { ...(kept.name && { name: kept.name }), text: kept.text, updatedAt: kept.updatedAt } : null;
   },
 
   set(text: string, name = ''): Resume {
     const now = new Date().toISOString();
-    const others = papers.get().filter((paper) => paper.id !== 'resume');
-    const before = papers.get().find((paper) => paper.id === 'resume');
-    papers.set([...others, { id: 'resume', name, text, savedAt: before?.savedAt ?? now, updatedAt: now }]);
-    activity.note({ area: 'job', text: `${before ? 'Replaced' : 'Saved'} your résumé on file${name ? `, from ${name}` : ''}` });
+    const others = papers.get().filter((paper) => paper.id !== RESUME_ID);
+    const before = papers.get().find((paper) => paper.id === RESUME_ID);
+    papers.set([...others, { id: RESUME_ID, name, text, savedAt: before?.savedAt ?? now, updatedAt: now }]);
+    activity.note({ where: { screen: 'jobs' }, area: 'job', text: `${before ? 'Replaced' : 'Saved'} your résumé on file${name ? `, from ${name}` : ''}` });
     return resume.get()!;
   },
 };
@@ -162,6 +148,7 @@ export const applications = {
       area: 'job',
       by: origin,
       text: application.status === 'found' ? `Found a job: ${job(application)}` : application.status === 'drafted' ? `Prepared an application for ${job(application)}` : `Logged ${job(application)} as ${application.status}`,
+      where: { screen: 'jobs', id: application.id },
     });
     return application;
   },
@@ -186,7 +173,7 @@ export const applications = {
         `${before.resume || before.note ? 'Rewrote' : 'Wrote'} ${[patch.resume !== undefined && patch.resume !== before.resume && 'the résumé', patch.note !== undefined && patch.note !== before.note && 'the note'].filter(Boolean).join(' and ')} for ${job(after)}`,
       before.followUpOn !== after.followUpOn && before.status === after.status && (after.followUpOn ? `Set the follow-up for ${job(after)} to ${after.followUpOn}` : `Dropped the follow-up for ${job(after)}`),
     ].filter(Boolean);
-    activity.note({ area: 'job', by: origin, text: said.length > 0 ? said.join('; ') : `Updated the application for ${job(after)}` });
+    activity.note({ where: { screen: 'jobs', id: after.id }, area: 'job', by: origin, text: said.length > 0 ? said.join('; ') : `Updated the application for ${job(after)}` });
     return after;
   },
 
@@ -195,7 +182,7 @@ export const applications = {
     if (!before) return null;
     remind(before, { ...before, followUpOn: undefined }, origin);
     save(list.get().filter((application) => application.id !== id));
-    activity.note({ area: 'job', by: origin, text: `Removed ${before.status === 'found' ? 'the found job' : 'the application for'} ${job(before)}` });
+    activity.note({ where: { screen: 'jobs' }, area: 'job', by: origin, text: `Removed ${before.status === 'found' ? 'the found job' : 'the application for'} ${job(before)}` });
     return before;
   },
 

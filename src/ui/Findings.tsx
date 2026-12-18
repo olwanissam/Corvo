@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { board } from '../core/board';
 import type { Finding } from '../core/items';
 import { session, type Search } from '../core/session';
+import { readingOf } from '../core/consider';
 import { thoughts } from '../core/thoughts';
 import { topics, type Topic } from '../core/topics';
 import { Discussing } from './Discussing';
@@ -34,18 +35,20 @@ function Pages({ pages }: { pages: Finding[] }) {
 
 /**
  * The left-hand side of the screen when the day's cards are away: the pages
- * the assistant has just found on the web and, in discussion mode, the
- * idea loaded for the discussion and the topics saved to dig into later.
+ * the assistant has just found on the web, the idea the talk is about, and
+ * the topics saved to dig into later. Discussion mode lists every saved
+ * topic; everyday talk only the reading of the idea beside the character.
  */
 export function Findings() {
   const { search, mode, about } = useSyncExternalStore(session.subscribe, session.getState);
   const ideas = useSyncExternalStore(thoughts.subscribe, thoughts.getAll);
-  const idea = mode === 'discuss' && about ? (ideas.find((thought) => thought.id === about) ?? null) : null;
+  const idea = about ? (ideas.find((thought) => thought.id === about) ?? null) : null;
   const saved = useSyncExternalStore(topics.subscribe, topics.getAll);
   const boardOpen = useSyncExternalStore(board.subscribe, () => board.getState().open);
-  const showSaved = mode === 'discuss' && !boardOpen && saved.length > 0;
+  const listed = mode === 'discuss' ? saved : idea ? readingOf(idea, saved) : [];
+  const showSaved = !boardOpen && listed.length > 0;
   const rows = useLingering(
-    [...saved].sort((a, b) => Number(Boolean(a.doneOn)) - Number(Boolean(b.doneOn)) || b.savedAt.localeCompare(a.savedAt)),
+    [...listed].sort((a, b) => Number(Boolean(a.doneOn)) - Number(Boolean(b.doneOn)) || b.savedAt.localeCompare(a.savedAt)),
     (topic) => topic.id,
   );
   /* Each panel stays a moment while it goes; the results one is drawn from the last search it showed. */

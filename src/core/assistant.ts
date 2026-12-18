@@ -30,6 +30,8 @@ export interface AssistantState {
   said: string | null;
   /** A point on screen (client pixels) the character is looking at instead of the user. */
   lookAt: { x: number; y: number } | null;
+  /** One of the things he does on standby, asked for by name (see `character/acts.ts`); `n` tells one asking from the next. */
+  asked: { act: string; n: number } | null;
 }
 
 /** Something that can say sentences out loud. See `voice/speaker.ts`. */
@@ -51,6 +53,13 @@ export interface VoiceOutput {
   idle(): Promise<void>;
   /** Get the audio output ready ahead of a reply, where that takes a moment. */
   wake?(): void;
+  /**
+   * An answer to `heard` is on its way and may take a while: fill the wait
+   * with a sound or two of his own ("hmm", "let me see"). `onSound` is called
+   * as each begins, with its length in seconds. Returns how to call the rest
+   * off once the answer is here; a sound already begun ends by itself.
+   */
+  waiting?(heard: string, onSound: (seconds: number) => void): () => void;
 }
 
 export type Assistant = typeof assistant;
@@ -69,7 +78,7 @@ const MARK = /\[\[([\w-]+)\]\]\s*/g;
 /** A reply as it is shown: without its markers, or the start of one still arriving. */
 const unmarked = (text: string) => text.replace(MARK, '').replace(/\[\[?[\w-]*\]?$/, '');
 
-let state: AssistantState = { mood: 'idle', reaction: null, speech: null, caption: null, heard: null, working: null, said: null, lookAt: null };
+let state: AssistantState = { mood: 'idle', reaction: null, speech: null, caption: null, heard: null, working: null, said: null, lookAt: null, asked: null };
 const listeners = new Set<() => void>();
 /** Told which marked thing is about to be spoken of, and null when the speaking is cut off. */
 const pointers = new Set<(id: string | null) => void>();
@@ -80,6 +89,8 @@ let utterance = 0;
 let reactionTimer: ReturnType<typeof setTimeout> | undefined;
 let lingerTimer: ReturnType<typeof setTimeout> | undefined;
 let captionTimers: ReturnType<typeof setTimeout>[] = [];
+/** Ends the look of speaking that goes with a sound made while thinking. */
+let murmurTimer: ReturnType<typeof setTimeout> | undefined;
 let voice: VoiceOutput | null = null;
 /** The next utterance answers something the user said. */
 let answering = false;
@@ -169,6 +180,11 @@ export const assistant = {
     set({ lookAt: point });
   },
 
+  /** Have him do one of his standby acts now, if he is doing nothing else. */
+  perform(act: string) {
+    set({ asked: { act, n: (state.asked?.n ?? 0) + 1 } });
+  },
+
   setVoice(output: VoiceOutput | null) {
     voice = output;
   },
@@ -198,6 +214,20 @@ export const assistant = {
     stopSource = stop ?? null;
     /* Something said unprompted, such as a reminder, is not an answer to the last message. */
     set({ said: null, ...(answering ? {} : { heard: null }) });
+    /*
+     * An answer that is still being written leaves a silence before its first
+     * word. The voice may fill it; while it does he is seen to speak, and then
+     * goes back to thinking.
+     */
+    clearTimeout(murmurTimer);
+    const filled =
+      answering && typeof source !== 'string'
+        ? voice?.waiting?.(state.heard ?? '', (seconds) => {
+            if (id !== utterance || state.mood !== 'thinking') return;
+            set({ mood: 'speaking' });
+            murmurTimer = setTimeout(() => id === utterance && state.mood === 'speaking' && state.caption === null && set({ mood: 'thinking' }), seconds * 1000);
+          })
+        : undefined;
     answering = false;
     /* Markers met with no words of their own yet: they belong to the sentence that follows. */
     const pending: string[] = [];
@@ -217,15 +247,20 @@ export const assistant = {
     let text = '';
     let unspoken = '';
 
-    for await (const chunk of chunks) {
-      if (id !== utterance) return false;
-      unspoken += chunk;
-      for (let match = SENTENCE.exec(unspoken); match; match = SENTENCE.exec(unspoken)) {
-        speak(match[0]);
-        unspoken = unspoken.slice(match[0].length);
+    try {
+      for await (const chunk of chunks) {
+        if (id !== utterance) return false;
+        if (chunk.trim()) filled?.();
+        unspoken += chunk;
+        for (let match = SENTENCE.exec(unspoken); match; match = SENTENCE.exec(unspoken)) {
+          speak(match[0]);
+          unspoken = unspoken.slice(match[0].length);
+        }
+        text += chunk;
+        set({ speech: unmarked(text), working: null });
       }
-      text += chunk;
-      set({ speech: unmarked(text), working: null });
+    } finally {
+      filled?.();
     }
     if (id !== utterance) return false;
 
@@ -244,6 +279,7 @@ export const assistant = {
   hush() {
     utterance++;
     clearTimeout(lingerTimer);
+    clearTimeout(murmurTimer);
     clearCaptions();
     voice?.stop();
     cutSource();

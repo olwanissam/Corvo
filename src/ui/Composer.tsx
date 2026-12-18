@@ -144,7 +144,7 @@ export function Composer() {
   const discussing = mode === 'discuss';
   const aboutId = useSyncExternalStore(session.subscribe, () => session.getState().about);
   const ideas = useSyncExternalStore(thoughts.subscribe, thoughts.getAll);
-  const about = discussing ? (ideas.find((thought) => thought.id === aboutId) ?? null) : null;
+  const about = ideas.find((thought) => thought.id === aboutId) ?? null;
 
   /* Hold to talk: listening lasts as long as the press, by finger, mouse or key. */
   const holdToTalk = {

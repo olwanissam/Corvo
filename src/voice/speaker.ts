@@ -1,4 +1,5 @@
 import type { VoiceOutput } from '../core/assistant';
+import { fillersFor } from './fillers';
 import { voiceSettings } from './settings';
 
 /**
@@ -20,6 +21,11 @@ import { voiceSettings } from './settings';
  *  - The output is kept awake between sentences by a hum too quiet to
  *    hear. Bluetooth headphones go to sleep in a silence and drop the
  *    start of whatever comes next while they wake.
+ *
+ * While an answer is being written the server voice may fill the wait with
+ * a short sound of its own (see `fillers.ts`). That sound is not a line: it
+ * has no subtitle, the first line of the answer waits for it to end, and one
+ * that has not begun by then is dropped.
  */
 
 const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
@@ -31,6 +37,15 @@ const LEAD_IN_MS = 450;
 const STAY_AWAKE_MS = 90_000;
 /** The hum's loudness: about eighty decibels below full, yet not nothing once turned into 16-bit sound. */
 const HUM_LEVEL = 0.0001;
+/**
+ * After a sound made while thinking is cut off, no other is made for this
+ * long. Being spoken over is a reason to be quiet; and should the microphone
+ * ever take the sound itself for the user's voice, the question is asked
+ * again, and a second sound must not be there to cut that off too.
+ */
+const QUIET_AFTER_CUT_MS = 20_000;
+/** The breath between a sound made while thinking and the first word of the answer. */
+const AFTER_FILLER_MS = 140;
 /** A cut-off voice fades over this long instead of clicking. */
 const FADE_SECONDS = 0.04;
 /** Reading pace for a line with no audio to time it by. */
@@ -87,6 +102,17 @@ let hum: AudioBufferSourceNode | null = null;
 /** When the output was last woken, by the page's clock; 0 while it sleeps. */
 let wokenAt = 0;
 let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+/** The sound being made while he thinks, if any: whether it can be heard yet, when it is over, and how to drop it. */
+interface Filling {
+  sounding: boolean;
+  over: Promise<void>;
+  drop(): void;
+}
+let filler: Filling | null = null;
+/** When one was last cut off while it could be heard, by the page's clock. */
+let fillerCutAt = -Infinity;
+/** Those sounds as audio, each fetched once and kept while the page is open. */
+const fillerClips = new Map<string, Promise<AudioBuffer | null>>();
 /** The fetch of the line before, which the next one waits for. */
 let fetching: Promise<unknown> = Promise.resolve();
 let aborter = new AbortController();
@@ -177,6 +203,21 @@ function fetchClip(text: string): Promise<AudioBuffer | null> {
     }
   });
   fetching = clip;
+  return clip;
+}
+
+/** The audio of a sound made while thinking. */
+function fillerClip(text: string): Promise<AudioBuffer | null> {
+  const kept = fillerClips.get(text);
+  if (kept) return kept;
+  const ctx = hosted ? output() : null;
+  if (!ctx) return Promise.resolve(null);
+  const clip = fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+    .then(async (response) => (response.ok ? await ctx.decodeAudioData(await response.arrayBuffer()) : null))
+    .catch(() => null);
+  fillerClips.set(text, clip);
+  /* One that failed is asked for again the next time. */
+  void clip.then((buffer) => !buffer && fillerClips.delete(text));
   return clip;
 }
 
@@ -292,6 +333,40 @@ function playClip(ctx: AudioContext, buffer: AudioBuffer, onStart: (seconds: num
   });
 }
 
+/**
+ * Make a sound while he thinks. Nothing happens if he is already speaking,
+ * or if the answer arrives (`off`) before the sound is ready.
+ */
+function fill(text: string, onSound: (seconds: number) => void, off: () => boolean) {
+  if (filler || current || queue.length > 0 || held) return;
+  const ctx = output();
+  if (!ctx) return;
+  let dropped = false;
+  const mine: Filling = {
+    sounding: false,
+    over: Promise.resolve(),
+    drop() {
+      dropped = true;
+      if (!mine.sounding) return;
+      fillerCutAt = performance.now();
+      playing?.stop();
+    },
+  };
+  const stale = () => dropped || off() || current !== null || !canSound();
+  const sound = async () => {
+    const clip = await fillerClip(text);
+    if (!clip || stale()) return;
+    await awake();
+    if (stale() || !(await running(ctx)) || stale()) return;
+    mine.sounding = true;
+    await playClip(ctx, clip, onSound);
+  };
+  filler = mine;
+  mine.over = sound().finally(() => {
+    if (filler === mine) filler = null;
+  });
+}
+
 /** Cut off the line being said, without moving on to the next. */
 function interrupt() {
   if (!current) return;
@@ -349,6 +424,13 @@ async function next() {
   };
 
   const clip = await line.audio;
+  /* A sound he is making while thinking is let finish, with a breath after it; one not yet begun is dropped. */
+  if (filler && isCurrent()) {
+    if (filler.sounding) {
+      await filler.over;
+      await wait(AFTER_FILLER_MS);
+    } else filler.drop();
+  }
   if (isCurrent() && canSound()) await awake();
   if (isCurrent()) {
     const ctx = context;
@@ -419,6 +501,7 @@ export const speaker = {
     queue = [];
     done = [];
     held = false;
+    filler?.drop();
     if (!current) return;
     current.cancel();
     current = null;
@@ -434,6 +517,26 @@ export const speaker = {
 
   /** Wake the audio output ahead of a reply, so that it is ready by the first word. */
   wake,
+
+  /** Fill the wait for an answer with a sound or two. Only the server's voice does this, and only when it can be heard. */
+  waiting(heard: string, onSound: (seconds: number) => void) {
+    if (!hosted || !canSound() || !voiceSettings.get().fill || performance.now() - fillerCutAt < QUIET_AFTER_CUT_MS) return () => {};
+    let off = false;
+    const plan = fillersFor(heard);
+    /* Each is fetched ahead of its moment: the first now, the next as the one before it sounds. */
+    if (plan[0]) void fillerClip(plan[0].text);
+    const timers = plan.map(({ afterMs, text }, index) =>
+      setTimeout(() => {
+        if (off) return;
+        fill(text, onSound, () => off);
+        if (plan[index + 1]) void fillerClip(plan[index + 1].text);
+      }, afterMs),
+    );
+    return () => {
+      off = true;
+      timers.forEach(clearTimeout);
+    };
+  },
 
   /**
    * Whether the voice is sound this page plays itself. The browser can

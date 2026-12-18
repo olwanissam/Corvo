@@ -19,7 +19,7 @@ export interface Search {
 
 export interface SessionState {
   mode: Mode;
-  /** The idea from the To consider board that is loaded for discussion, by its id. Only in discussion mode. */
+  /** The idea from the To consider board whose page is beside the character, by its id: loaded for discussion, or taken up in either mode as the talk turned to it. */
   about: string | null;
   /** The web results on screen, or null when the panel is closed. */
   search: Search | null;
@@ -31,6 +31,10 @@ export interface SessionState {
   jobs: boolean;
   /** An application the assistant has just written a résumé or note for, until the user has looked. */
   fresh: string | null;
+  /** The Documents screen is open. */
+  documents: boolean;
+  /** The document picked there to read, or none: the latest is then the one on the page. */
+  document: string | null;
   /** The To consider board, the user's own ideas, is open. */
   consider: boolean;
   /** Whether that board lists the ideas or draws them as a map. */
@@ -77,6 +81,8 @@ let state: SessionState = {
   consider: false,
   considerView: 'list',
   ideas: false,
+  documents: false,
+  document: null,
   news: false,
   unseen: unseenReleases(),
   usage: false,
@@ -137,6 +143,16 @@ export const session = {
     }
   },
 
+  /**
+   * The talk has turned to one of the user's ideas: its page goes beside the
+   * character and the mode stays as it is. Outside discussion mode it is not
+   * kept across a reload, since it belongs to the talk and not to a choice of the user's.
+   */
+  adopt(id: string) {
+    if (state.mode === 'discuss') localStorage.setItem(ABOUT_KEY, id);
+    set({ about: id });
+  },
+
   /** A web search has started. */
   searching() {
     set({ search: { query: state.search?.query ?? '', results: state.search?.results ?? [], busy: true } });
@@ -186,6 +202,15 @@ export const session = {
     set({ ideas: open });
   },
 
+  /** Open or close the Documents screen; opened with an id, on that document. */
+  showDocuments(open: boolean, id: string | null = null) {
+    set(open ? { documents: true, document: id } : { documents: false });
+  },
+
+  readDocument(id: string | null) {
+    set({ document: id });
+  },
+
   showNews(open: boolean) {
     set({ news: open });
   },
@@ -216,7 +241,7 @@ export const session = {
 
   /** Close every screen that covers the character, as when it is called by name. */
   closeScreens() {
-    set({ history: false, memory: false, jobs: false, fresh: null, consider: false, ideas: false, health: false, habits: false, guitar: false, news: false, usage: false, voice: false, activity: false });
+    set({ history: false, memory: false, jobs: false, fresh: null, consider: false, ideas: false, documents: false, health: false, habits: false, guitar: false, news: false, usage: false, voice: false, activity: false });
   },
 
   /** The user has the release notes in front of them. */

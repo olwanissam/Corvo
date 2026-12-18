@@ -243,7 +243,7 @@ export const thoughts = {
       touchedAt: now,
     };
     save([...all(), thought]);
-    activity.note({ area: 'thought', text: `Put ${named(thought)} on the To consider board`, undo: { how: 'thought-added', id: thought.id } });
+    activity.note({ where: { screen: 'consider', id: thought.id }, area: 'thought', text: `Put ${named(thought)} on the To consider board`, undo: { how: 'thought-added', id: thought.id } });
     return thought;
   },
 
@@ -397,7 +397,7 @@ export const thoughts = {
     if (said.length === 0 && others.size === 0 && !decisions && !notes) return before;
     next.touchedAt = new Date().toISOString();
     save(all().map((entry) => (entry.id === next.id ? next : (others.get(entry.id) ?? entry))));
-    if (said.length > 0) activity.note({ area: 'thought', text: `${named(before)}: ${said.join('; ')}`.replace(/^t/, 'T'), ...undoOf(before) });
+    if (said.length > 0) activity.note({ where: { screen: 'consider', id: before.id }, area: 'thought', text: `${named(before)}: ${said.join('; ')}`.replace(/^t/, 'T'), ...undoOf(before) });
     return next;
   },
 
@@ -425,7 +425,7 @@ export const thoughts = {
     const now = need(id);
     const next: Thought = { ...now, stage: 'project', phases, tasks: [...now.tasks, ...added], touchedAt: new Date().toISOString() };
     replace(next);
-    activity.note({ area: 'thought', text: `${before.stage === 'project' ? `Added ${added.length === 1 ? 'a task' : `${added.length} tasks`} to the plan of ${named(before)}` : `Made ${named(before)} a project, with ${added.length === 1 ? 'one task' : `${added.length} tasks`}`}` });
+    activity.note({ where: { screen: 'consider', id: before.id }, area: 'thought', text: `${before.stage === 'project' ? `Added ${added.length === 1 ? 'a task' : `${added.length} tasks`} to the plan of ${named(before)}` : `Made ${named(before)} a project, with ${added.length === 1 ? 'one task' : `${added.length} tasks`}`}` });
     return { thought: next, added };
   },
 
@@ -443,7 +443,7 @@ export const thoughts = {
     const current = all().find((entry) => entry.id === id);
     if (!current) return null;
     save(all().filter((entry) => entry.id !== current.id).map((entry) => (entry.links.some((link) => link.to === current.id) ? { ...entry, links: entry.links.filter((link) => link.to !== current.id) } : entry)));
-    activity.note({ area: 'thought', text: `Removed ${named(current)} from the To consider board`, undo: { how: 'thought-removed', thought: current } });
+    activity.note({ where: { screen: 'consider' }, area: 'thought', text: `Removed ${named(current)} from the To consider board`, undo: { how: 'thought-removed', thought: current } });
     return current;
   },
 

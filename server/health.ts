@@ -136,7 +136,7 @@ export const health = {
     save({ ...state, entries: entries.sort((a, b) => a.day.localeCompare(b.day)).slice(-KEEP_ENTRIES) });
     if (JSON.stringify(same) !== JSON.stringify(entry)) {
       const said = entry.kind === 'weight' ? `Logged a weight of ${entry.kg} kg` : entry.kind === 'cardio' ? `Logged ${entryWords(entry)}` : `Logged a workout${entry.muscles.length ? `: ${entry.muscles.join(', ')}` : ''}`;
-      activity.note({ area: 'health', text: `${said}, ${onDay(entry.day)}`, undo: { how: 'health-entry', id: entry.id, before: same ?? null } });
+      activity.note({ where: { screen: 'health', id: entry.id }, area: 'health', text: `${said}, ${onDay(entry.day)}`, undo: { how: 'health-entry', id: entry.id, before: same ?? null } });
     }
     return entry;
   },
@@ -145,7 +145,7 @@ export const health = {
     const entry = state.entries.find((other) => other.id === id);
     if (!entry) return null;
     save({ ...state, entries: state.entries.filter((other) => other.id !== id) });
-    activity.note({ area: 'health', text: `Removed from the health log: ${entryWords(entry)}, ${onDay(entry.day)}`, undo: { how: 'health-removed', entry } });
+    activity.note({ where: { screen: 'health', id: 'health-entries' }, area: 'health', text: `Removed from the health log: ${entryWords(entry)}, ${onDay(entry.day)}`, undo: { how: 'health-removed', entry } });
     return entry;
   },
 
@@ -180,7 +180,7 @@ export const health = {
     if (said.length === 0) return state.profile;
     const before = state.profile;
     save({ ...state, profile: next });
-    activity.note({ area: 'health', text: `Changed the health profile: ${said.join('; ')}`, undo: { how: 'health-profile', before } });
+    activity.note({ where: { screen: 'health', id: 'health-profile' }, area: 'health', text: `Changed the health profile: ${said.join('; ')}`, undo: { how: 'health-profile', before } });
     return next;
   },
 

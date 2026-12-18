@@ -72,6 +72,7 @@ const serverBrain: Brain = {
           else if (event.type === 'application') session.wrote(event.id);
           else if (event.type === 'working') assistant.work(event.what);
           else if (event.type === 'control') controls.apply(event);
+          else if (event.type === 'document') continue;
           else {
             /* The results panel takes the place of the day's cards. */
             board.close();

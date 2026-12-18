@@ -45,6 +45,7 @@ const PURPOSES: Record<string, string> = {
   application: 'Writing applications',
   review: 'Nightly review',
   'job search': 'Morning job search',
+  opener: 'Speaking first',
 };
 
 const money = (cost: number) => (cost > 0 && cost < 0.005 ? 'under $0.01' : `$${cost.toFixed(2)}`);

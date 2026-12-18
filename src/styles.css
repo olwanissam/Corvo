@@ -2186,6 +2186,30 @@ body {
   margin-top: 0.6rem;
 }
 
+.voice .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+
+.voice .acts button {
+  padding: 0.35rem 0.8rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--paper);
+  background: rgb(255 255 255 / 0.07);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.voice .acts button:hover,
+.voice .acts button:focus-visible {
+  background: rgb(116 236 255 / 0.16);
+  border-color: rgb(116 236 255 / 0.5);
+}
+
 .voice .choices {
   display: flex;
   flex-wrap: wrap;
@@ -2639,12 +2663,19 @@ body {
   }
 }
 
-/* What the assistant is pointing out: lit for a few seconds, then let go. */
-[data-spot='true'] {
+/* What the assistant is pointing out, or has just changed: lit for a few seconds, then let go. */
+[data-spot='true'],
+[data-fresh] {
   animation: spot 4.5s ease-out both;
 }
 
-[data-region][data-spot='true'] {
+:where([data-fresh]) {
+  border-radius: 0.5rem;
+}
+
+[data-region][data-spot='true'],
+[data-region][data-fresh],
+[data-panel][data-fresh] {
   animation-name: spot-part;
 }
 
@@ -2673,12 +2704,14 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-spot='true'] {
+  [data-spot='true'],
+  [data-fresh] {
     animation: none;
     box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
   }
 
-  [data-spot='true']:not([data-region]) {
+  [data-spot='true']:not([data-region]),
+  [data-fresh]:not([data-region], [data-panel]) {
     background-color: rgb(116 236 255 / 0.14);
   }
 }
@@ -5347,4 +5380,221 @@ body {
 
 .consider .picked li {
   flex-wrap: wrap;
+}
+
+/* The Documents screen: the list on one side, the one being read on the other. */
+.documents .history-panel {
+  width: min(66rem, 100%);
+}
+
+.documents .spacer {
+  flex: 1;
+}
+
+.documents-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.documents nav {
+  padding: 0.75rem;
+  border-right: 1px solid rgb(255 255 255 / 0.1);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.documents nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.documents nav li {
+  border-radius: 0.8rem;
+}
+
+.documents nav button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 0.8rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.documents nav button:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+
+.documents nav b {
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.documents nav small,
+.documents article small {
+  opacity: 0.6;
+}
+
+.documents article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 1.1rem 1.5rem 1.25rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.documents article .back {
+  display: none;
+  align-self: flex-start;
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.documents article .title {
+  font-size: 1.3rem;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.documents article input.title {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font-family: inherit;
+}
+
+.documents .tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.documents .tools button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.documents .tools button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.documents .tools button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.documents .tools button.main {
+  border-color: rgb(116 236 255 / 0.45);
+  background: rgb(116 236 255 / 0.12);
+}
+
+.documents .tools button.quiet {
+  border-color: transparent;
+  background: none;
+  opacity: 0.6;
+}
+
+.documents .tools button.quiet:hover {
+  opacity: 1;
+  color: #ffb4a8;
+}
+
+.documents .tools .problem {
+  color: #ffb4a8;
+  opacity: 1;
+}
+
+/* The text itself, set as a page to be read: a comfortable measure, and the line breaks it was written with. */
+.documents .sheet {
+  flex: 1;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0.4rem 0 0;
+  padding: 1.5rem 1.75rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.035);
+  color: inherit;
+  font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  font-size: 1.04rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.documents textarea.sheet {
+  min-height: 22rem;
+  resize: vertical;
+}
+
+.documents textarea.sheet:focus-visible,
+.documents article input.title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (min-width: 761px) {
+  .documents nav li[data-current] button {
+    border-color: rgb(116 236 255 / 0.3);
+    background: rgb(116 236 255 / 0.07);
+  }
+}
+
+/* On a narrow screen, one at a time: the list, then the document picked from it. */
+@media (max-width: 760px) {
+  .documents-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .documents nav {
+    border-right: 0;
+  }
+
+  .documents-body:not([data-reading]) article,
+  .documents-body[data-reading] nav {
+    display: none;
+  }
+
+  .documents article {
+    padding: 0.9rem 1rem 1rem;
+  }
+
+  .documents article .back {
+    display: block;
+  }
+
+  .documents .sheet {
+    padding: 1.1rem 1.1rem;
+  }
 }

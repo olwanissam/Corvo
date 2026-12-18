@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { describeItems, describeTopics, type Finding, type Mode, type Origin, type PageState, type ReplyEvent } from '../src/core/items.ts';
 import { describeReleases } from '../src/core/releases.ts';
 import { applications } from './applications.ts';
+import { documents } from './documents.ts';
 import { jobSearch } from './jobsearch.ts';
 import { describeCalendar } from './calendar.ts';
 import { stretch, type ReadFile } from './files.ts';
@@ -55,7 +56,7 @@ const conversation: Message[] = [];
 let conversationMode: Mode = 'assist';
 /** The model this conversation runs on. Picking the other one on the Usage screen starts a new conversation for the same reason. */
 let conversationModel = '';
-/** The idea from the To consider board that this conversation was begun to discuss, if it was. */
+/** The idea from the To consider board that this conversation is about, if it is about one: loaded by the user, or taken up as the talk turned to it. */
 let conversationAbout: string | null = null;
 /** When this conversation last sent the model a request. */
 let lastRequestAt = 0;
@@ -78,6 +79,9 @@ interface Running {
   exchange: Exchange;
 }
 let running: Running | null = null;
+
+/** Whether a message is being answered right now. */
+export const thinking = () => running !== null;
 
 /** Take a turn back out of the conversation, leaving it as it was before the turn began. */
 function takeBack(turn: Running) {
@@ -143,7 +147,7 @@ let toStart: string | null = null;
 const unstarted = (what: string) => ` What was to start once you had stopped speaking (${what}) was not started, because the reply was cut off before its end: press it again if it is still wanted.`;
 
 /** Tools that only look something up. Cut off, they have changed nothing, and may simply be called again. */
-const READS = new Set(['web_search', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications', 'get_idea']);
+const READS = new Set(['web_search', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications', 'get_idea', 'get_document']);
 
 const short = (value: unknown, most: number) => {
   const words = (typeof value === 'string' ? value : JSON.stringify(value ?? '')).replace(/\s+/g, ' ').trim();
@@ -205,7 +209,7 @@ export async function think(
   onText: (delta: string) => void,
   options: ThinkOptions = {},
 ) {
-  await Promise.all([store.ready, topics.ready, memory.ready, applications.ready, health.ready, habits.ready, thoughts.ready]);
+  await Promise.all([store.ready, topics.ready, memory.ready, applications.ready, documents.ready, health.ready, habits.ready, thoughts.ready]);
   while (options.wait && running) await running.finished;
   /* A turn still being written is stopped and taken back out; this message is told what it was. */
   let cut: Exchange | null = null;
@@ -218,8 +222,12 @@ export async function think(
   const mode: Mode = options.mode === 'discuss' ? 'discuss' : 'assist';
   const discussing = mode === 'discuss';
   const idle = lastRequestAt > 0 && Date.now() - lastRequestAt > IDLE_MS;
-  /* An idea loaded for discussion: the talk about it begins afresh, with its page in front of the model. */
-  const about = discussing ? thoughts.get(options.page?.about) : null;
+  /*
+   * The idea beside the character, in either mode. One the user loads from the
+   * board begins the talk about it afresh, with its page in front of the model;
+   * one the talk turned to (see `discussion` below) is this conversation's already.
+   */
+  const about = thoughts.get(options.page?.about);
   /* One model and one level of thought for the life of the conversation. */
   const model = currentModel();
   if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode || model !== conversationModel || (about && about.id !== conversationAbout)) conversation.length = 0;
@@ -232,14 +240,16 @@ export async function think(
   /* Talked about today, so not left alone. */
   if (about) thoughts.touch(about.id);
   /*
-   * The idea this discussion is about. One loaded from the board is there from
-   * the start. Otherwise the talk can turn out to be about one, when the model
-   * notes it or reads it (see `nowDiscussing` in tools.ts): the conversation
-   * then carries on as it is, the page is told to put that idea beside the
-   * character, and its next message names it as loaded.
+   * The idea this talk is about, in discussion mode or out of it. One loaded
+   * from the board is there from the start. Otherwise the talk can turn out to
+   * be about one, when the model notes it or reads it, and it can move from
+   * one idea to another when the model works on a different one (see
+   * `nowDiscussing` in tools.ts): the conversation then carries on as it is,
+   * the page is told to put that idea beside the character, and its next
+   * message names it as loaded.
    */
-  const discussion: { about: string | null; adopt?: (id: string) => void } = { about: about?.id ?? null };
-  if (discussing && !about && options.screen && options.onEvent) {
+  const discussion: { about: string | null; mode: boolean; adopt?: (id: string) => void } = { about: about?.id ?? null, mode: discussing };
+  if (options.screen && options.onEvent) {
     discussion.adopt = (id) => {
       conversationAbout = id;
       thoughts.touch(id);
@@ -280,7 +290,8 @@ export async function think(
   toStart = null;
   const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), starting ? recap() : '']);
   /* An idea left alone for weeks is named once, and not while something else is being thought through. */
-  const raise = discussing ? null : thoughts.due();
+  const busy = discussing || Boolean(about);
+  const raise = busy ? null : thoughts.due();
   /* The board of the user's own ideas, and the whole page of the one loaded for discussion while it is still there. */
   const considering = (naming = raise): Record<string, string> => ({
     consider: thoughts.describe(naming),
@@ -293,6 +304,7 @@ export async function think(
     weather: weatherNow,
     topics: describeTopics(topics.list()),
     applications: applications.describe(),
+    documents: documents.describe(),
     jobSearch: jobSearch.describe(),
     health: health.describe(),
     habits: habits.describe(),
@@ -351,6 +363,7 @@ export async function think(
     let ownMemory = false;
     /* Or the user's ideas. */
     let ownIdeas = false;
+    let ownDocuments = false;
 
     for (let step = 0; step < MAX_STEPS; step++) {
       lastRequestAt = Date.now();
@@ -421,6 +434,7 @@ export async function think(
 
       if (calls.some((call) => ['remember', 'update_memory', 'forget'].includes(call.name))) ownMemory = true;
       if (calls.some((call) => call.name === 'set_idea')) ownIdeas = true;
+      if (calls.some((call) => call.name === 'write_document' || call.name === 'remove_document')) ownDocuments = true;
       /* Tell the screen what is taking the time, when something will. */
       const slow = calls.map((call) => workingOn(call.name, call.input)).find(Boolean);
       if (slow) options.onEvent?.({ type: 'working', what: slow });
@@ -432,7 +446,8 @@ export async function think(
               heard: input,
               pages,
               wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
-              ...(discussing && { discussion }),
+              handed: ({ id }) => options.onEvent?.({ type: 'document', id }),
+              discussion,
               ...(options.screen &&
                 options.onEvent && {
                   control: (change) => options.onEvent?.({ type: 'control', ...change }),
@@ -465,7 +480,9 @@ export async function think(
     /* What it changed in its own memory it already knows from doing it, so that needs no second telling. */
     if (running === turn && ownMemory) shown.memory = memory.describe();
     /* Nor does what it wrote to the board or to the page of the idea in discussion. */
-    if (running === turn && ownIdeas) shown = { ...shown, ...considering(discussing ? null : thoughts.due()) };
+    /* Nor the line for a document it has just written. */
+    if (running === turn && ownDocuments) shown.documents = documents.describe();
+    if (running === turn && ownIdeas) shown = { ...shown, ...considering(busy ? null : thoughts.due()) };
     if (running === turn) toStart = exchange.did.filter((step) => !step.failed && WAITS.test(step.result)).map((step) => short(step.input, 80)).join('; ') || null;
   } catch (error) {
     /* Forget the failed turn so the next one starts from a consistent conversation, and shows again what this one was shown. */

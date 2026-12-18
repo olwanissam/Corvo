@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { ASSISTANT_NAME } from '../src/config.ts';
 import { dayKey, isDone, type Finding } from '../src/core/items.ts';
 import { applications } from './applications.ts';
+import { documents } from './documents.ts';
 import { resumeAsWord, resumeFileName } from './docx.ts';
 import { FileError, isPdf, lastFile, readWords, type ReadFile } from './files.ts';
 import { isStatement } from './ledger.ts';
@@ -26,6 +27,8 @@ import { transcribe } from './transcribe.ts';
 
 const FILE = fileURLToPath(new URL('../data/telegram.json', import.meta.url));
 const MAX_REPLY = 4000;
+/** A document that fits in one message with its title is sent as one; a longer one goes as a file. */
+const MESSAGE_ROOM = 3800;
 /**
  * Telegram cuts a long message into pieces of at most 4096 characters and
  * delivers them one after another. A piece this long is probably not the
@@ -197,6 +200,8 @@ export function startTelegram(): () => void {
     const pages: Finding[] = [];
     /* Applications a résumé or a note was written for while answering: id to which of the two. */
     const written = new Map<string, { resume: boolean; note: boolean }>();
+    /* Documents written or rewritten while answering, to send after the reply. */
+    const handed = new Set<string>();
     try {
       await think(heard, 'telegram', (delta) => (reply += delta), {
         voice,
@@ -208,6 +213,7 @@ export function startTelegram(): () => void {
             const before = written.get(event.id);
             written.set(event.id, { resume: event.resume || before?.resume === true, note: event.note || before?.note === true });
           }
+          if (event.type === 'document') handed.add(event.id);
           if (event.type !== 'found') return;
           for (const page of event.results) if (!pages.some((seen) => seen.url === page.url)) pages.push(page);
         },
@@ -221,6 +227,18 @@ export function startTelegram(): () => void {
     await send(chat, reply.trim() || 'Done.');
     if (pages.length > 0) {
       await send(chat, `Found online:\n${pages.slice(0, 6).map((page) => `• ${page.title}\n${page.url}`).join('\n')}`);
+    }
+    for (const id of handed) {
+      const paper = documents.get(id);
+      if (!paper) continue;
+      try {
+        /* One that fits in a message is read where it lands; a longer one goes as a text file. */
+        if (paper.title.length + paper.text.length + 2 <= MESSAGE_ROOM) await send(chat, `${paper.title}\n\n${paper.text}`);
+        else await sendFile(chat, `${paper.title.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Document'}.txt`, new TextEncoder().encode(paper.text), 'text/plain');
+      } catch (error) {
+        console.error('[telegram] handing over a document', error);
+        await send(chat, "I couldn't send that over just now. It is saved, and you can read it under Documents on the screen.");
+      }
     }
     for (const [id, parts] of written) {
       const application = applications.get(id);

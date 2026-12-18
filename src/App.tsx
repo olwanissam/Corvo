@@ -4,6 +4,7 @@ import { assistant } from './core/assistant';
 import { startModules } from './core/modules';
 import { attention } from './modules/attention';
 import { control } from './modules/control';
+import { opener } from './modules/opener';
 import { presence } from './modules/presence';
 import { reminders } from './modules/reminders';
 import { today } from './modules/today';
@@ -18,6 +19,7 @@ import { Habits } from './ui/Habits';
 import { Health } from './ui/Health';
 import { History } from './ui/History';
 import { Ideas } from './ui/Ideas';
+import { Documents } from './ui/Documents';
 import { Memory } from './ui/Memory';
 import { Releases } from './ui/Releases';
 import { SpeechBubble } from './ui/SpeechBubble';
@@ -30,7 +32,7 @@ import { speaker } from './voice/speaker';
 assistant.setVoice(speaker);
 
 /* New capabilities (email, diet, fitness) are added here. */
-const MODULES = [today, reminders, attention, presence, control];
+const MODULES = [today, reminders, attention, presence, control, opener];
 
 export function App() {
   useEffect(() => startModules(MODULES), []);
@@ -47,6 +49,7 @@ export function App() {
       <Applications />
       <Consider />
       <Ideas />
+      <Documents />
       <Releases />
       <Health />
       <Habits />

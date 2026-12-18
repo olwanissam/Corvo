@@ -12,7 +12,10 @@ import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
 import { history } from './transcript.ts';
 import { memory } from './memory.ts';
+import { MAX_DOCUMENT, documents } from './documents.ts';
 import { reflect, startReflection } from './reflect.ts';
+import { opener } from './opener.ts';
+import { thinking } from './mind.ts';
 import { startReminders } from './remind.ts';
 import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
@@ -55,6 +58,9 @@ startReminders();
  *   GET    /api/memories    what the assistant remembers about the user
  *   POST   /api/memories    { kind, text } add one
  *   DELETE /api/memories/:id forget one
+ *   GET    /api/documents   what the assistant has written out for the user, and the résumé on file
+ *   PATCH  /api/documents/:id { title, text } correct one
+ *   DELETE /api/documents/:id remove one
  *   POST   /api/reflect     review recent conversations and tidy the memory now
  *   GET    /api/applications            job applications, and the résumé on file
  *   PATCH  /api/applications/:id        { status, followUpOn, note }
@@ -178,12 +184,34 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       return send(res, 201, memory.add(kind, text));
     }
   }
+  if (pathname === '/api/documents' && req.method === 'GET') {
+    await documents.ready;
+    return send(res, 200, documents.all());
+  }
+  if (pathname.startsWith('/api/documents/')) {
+    await documents.ready;
+    const id = pathname.slice('/api/documents/'.length);
+    if (req.method === 'DELETE') return documents.remove(id) ? send(res, 200, {}) : fail(res, 404, 'No such document.');
+    if (req.method === 'PATCH') {
+      const body = (await readJson(req)) as Record<string, unknown>;
+      const title = typeof body.title === 'string' ? body.title : undefined;
+      const text = typeof body.text === 'string' ? body.text : undefined;
+      if (text !== undefined && !text.trim()) return fail(res, 400, 'A document needs some text. Remove it instead.');
+      if (text !== undefined && text.length > MAX_DOCUMENT) return fail(res, 400, `A document holds ${MAX_DOCUMENT.toLocaleString('en-US')} characters at most.`);
+      const changed = documents.change(id, { ...(title !== undefined && { title }), ...(text !== undefined && { text }) });
+      return changed ? send(res, 200, changed) : fail(res, 404, 'No such document.');
+    }
+  }
+
   if (pathname.startsWith('/api/memories/') && req.method === 'DELETE') {
     await memory.ready;
     return memory.remove(pathname.slice('/api/memories/'.length)) ? send(res, 200, {}) : fail(res, 404, 'No such memory.');
   }
 
   if (pathname === '/api/reflect' && req.method === 'POST') return send(res, 200, await reflect());
+
+  /* The user has come back to the page: a line to open with, or null, which is the usual answer. */
+  if (pathname === '/api/opener' && req.method === 'POST') return send(res, 200, { say: thinking() ? null : await opener() });
 
   if (pathname === '/api/applications' && req.method === 'GET') {
     await applications.ready;
@@ -430,6 +458,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stop = store.onChange((change) => res.write(`data: ${JSON.stringify(change)}\n\n`));
   const stopTopics = topics.onChange(() => res.write('event: topics\ndata: {}\n\n'));
   const stopMemory = memory.onChange(() => res.write('event: memories\ndata: {}\n\n'));
+  const stopDocuments = documents.onChange(() => res.write('event: documents\ndata: {}\n\n'));
   const stopThoughts = thoughts.onChange(() => res.write('event: thoughts\ndata: {}\n\n'));
   const jobsChanged = () => res.write('event: jobs\ndata: {}\n\n');
   const stopJobs = [applications.onChange(jobsChanged), jobSearch.onChange(jobsChanged)];
@@ -442,6 +471,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stop();
     stopTopics();
     stopMemory();
+    stopDocuments();
     stopThoughts();
     stopJobs.forEach((stop) => stop());
     stopActivity();

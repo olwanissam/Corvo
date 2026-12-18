@@ -263,6 +263,8 @@ async function run(): Promise<SearchResult> {
   if (!brief) throw new JobSearchError('There is nothing to search for yet. Say what kind of jobs to look for first.');
   const today = dayKey();
   const tries = state.triedOn === today ? (state.tries ?? 0) + 1 : 1;
+  /* A search has already reported today: one run again by hand says so on the phone only when it has something new. */
+  const again = state.ranOn === today;
   save({ ...state, triedOn: today, tries });
 
   /* Finds nobody acted on make way for new ones. */
@@ -342,7 +344,7 @@ async function run(): Promise<SearchResult> {
   const message = announce(found, dropped.length, today);
   let told = false;
   try {
-    told = await tellOnTelegram(message);
+    told = again && found.length === 0 ? false : await tellOnTelegram(message);
   } catch (error) {
     console.error('[jobsearch] not sent on Telegram:', error instanceof Error ? error.message : error);
   }
@@ -384,7 +386,7 @@ export const jobSearch = {
     save(state);
     if (jobSearch.describe() !== before) {
       const what = patch.brief !== undefined ? 'Changed what the morning job search looks for' : patch.on !== undefined ? `Switched the morning job search ${state.on ? 'on' : 'off'}` : `Set the morning job search to ${state.weekdays ? 'Monday to Friday' : 'every day'} at ${clock(state.hour)}`;
-      activity.note({ area: 'setting', text: what });
+      activity.note({ where: { screen: 'jobs' }, area: 'setting', text: what });
     }
     return jobSearch.get();
   },

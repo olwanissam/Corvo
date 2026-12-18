@@ -1,6 +1,8 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { APPLICATION_STATUSES, KINDS, SCREENS, dayKey, isClock, isDay, isDone, type Application, type ApplicationStatus, type Finding, type Kind, type Origin, type PageState, type Screen, type ScreenControl } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
+import { MAX_DOCUMENT, RESUME_ID, documents, sizeInWords } from './documents.ts';
+import type { Paper } from '../src/core/items.ts';
 import { jobSearch, searchJobs } from './jobsearch.ts';
 import { lastFile, passages, stretch } from './files.ts';
 import { WriterError, writeApplication } from './writer.ts';
@@ -400,6 +402,31 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
     },
   },
   {
+    name: 'write_document',
+    description:
+      "Write something out in full for the user and keep it on the Documents screen, where they read it, correct it, copy it and download it: a letter, a motivation or cover letter that is not for a job application, an essay, a statement, a plan, a long message to send, anything they will paste or send somewhere or that is longer than a few spoken sentences. This is the only way anything you write is kept: there are no other files, downloads or exports of yours, so never say you saved, exported or drafted a text unless this call made it. Give a title that says what it is and for whom, and the whole text as plain text: paragraphs separated by a blank line, no Markdown, no placeholders in brackets unless a fact is truly missing, and then say which in your reply. With id, it replaces that document with a new version, for which you give the whole new text (the earlier one can be brought back with Undo); do that when they ask for changes, and write a second document only when they want both kept. The result gives the real length in characters and words: when a limit was asked for and the text is outside it, write it again before you answer. The document opens on their screen by itself, and on Telegram it is sent to them, so do not read it out or repeat it: say in a sentence or two what it covers, its real length when a limit matters, and anything you could not confirm.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The document to replace with a new version. Leave out to write a new one.' },
+        title: { type: 'string', description: 'What it is and for whom, such as "Motivation letter, Example University MSc in Data Science". Needed for a new document; with id, only to rename it.' },
+        text: { type: 'string', description: 'The whole text. Needed for a new document; with id, the whole new version, or leave out to only rename.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_document',
+    description:
+      'Read one of the documents on the Documents screen in full, by its id from the current state. Call it before changing a document, quoting from it or answering about what it says, unless you wrote that very text earlier in this conversation and the state does not show it changed since: the user corrects documents on the screen themselves.',
+    input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
+  },
+  {
+    name: 'remove_document',
+    description: 'Remove a document from the Documents screen, when the user asks for it to be deleted. It can be brought back with Undo.',
+    input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
+  },
+  {
     name: 'read_file',
     description:
       "Look further into the file the user last sent, when it was too long to show whole. A file reaches you a stretch at a time, and the note under each stretch says where the next one starts. Call it only when the user's question needs a part you have not seen. When you are after something specific, search for it with `find` rather than reading stretch after stretch: you get every passage that contains those words, with where each one sits, and can then read around one with `from`. Try another wording when a search finds nothing, since a contract says 'terminate' where a person says 'end'.",
@@ -589,7 +616,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'get_idea',
     description:
-      "Read from the user's To consider board. With an id, one idea's whole page: what it is, why it matters, the open questions, the decisions, the thoughts added in passing, its plan by phase and the ideas related to it. Call it before answering about an idea, adding to its page or planning it, unless that page is already in the current state because it is the idea in discussion. In discussion mode with no idea in discussion yet, reading one makes it that idea, which is how you pick up an idea the user starts thinking through. Without an id, every idea in a line each, the dropped ones included.",
+      "Read from the user's To consider board. With an id, one idea's whole page: what it is, why it matters, the open questions, the decisions, the thoughts added in passing, its plan by phase and the ideas related to it. Call it before answering about an idea, adding to its page or planning it, unless that page is already in the current state because it is the idea in discussion. With no idea in discussion yet, reading one makes it that idea and puts its page beside you, which is how you pick up an idea the user starts thinking through. Without an id, every idea in a line each, the dropped ones included.",
     input_schema: { type: 'object', properties: { id: { type: 'string' } }, additionalProperties: false },
   },
   {
@@ -603,12 +630,12 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), usage (what the model has cost), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), usage (what the model has cost), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
           description:
-            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic, or an idea of theirs to load for discussion (discuss), a memory (memory), an idea of theirs (consider), one of your own (ideas), a job application (jobs), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). ' +
+            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic, or an idea of theirs to load for discussion (discuss), a memory (memory), an idea of theirs (consider), one of your own (ideas), a job application (jobs), a document, which opens it for reading, or resume for the résumé on file (documents), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). ' +
             `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
             'A release note (news) and a past conversation (history) have ids too; a tour lists them, and so does the error for an id that is not there. Leave out to just open the screen.',
         },
@@ -693,6 +720,8 @@ export interface Turn {
   pages: Finding[];
   /** Called when a résumé or note was written for an application, so the channel can hand it over. */
   wrote?: (application: Application, parts: { resume: boolean; note: boolean }) => void;
+  /** Called when a document was written or rewritten, so a channel with no screen can hand it over. */
+  handed?: (paper: Paper) => void;
   /** Changes what is on the page the message came from, or its sound. Absent when it came from somewhere with no page. */
   control?: (change: ScreenControl) => void;
   /** Has that page do something and waits for it to say what happened. */
@@ -700,11 +729,11 @@ export interface Turn {
   /** What that page said about itself, when it did. */
   page?: PageState;
   /**
-   * In discussion mode: the idea the discussion is about, if it is about one.
-   * `adopt` makes an idea that one when none is, on the page as well; it is
-   * absent when there is no page to show it on.
+   * The idea the talk is about, if it is about one, and whether the
+   * conversation is in discussion mode. `adopt` makes an idea that one, on
+   * the page as well; it is absent when there is no page to show it on.
    */
-  discussion?: { about: string | null; adopt?: (id: string) => void };
+  discussion?: { about: string | null; mode?: boolean; adopt?: (id: string) => void };
 }
 
 type Outcome = { content: string; is_error?: boolean };
@@ -771,6 +800,7 @@ const SCREEN_NAMES: Record<Screen, string> = {
   activity: 'The Activity screen is open',
   memory: 'The Memory screen is open',
   jobs: 'The Jobs screen is open',
+  documents: 'The Documents screen is open',
   consider: 'The To consider board is open',
   ideas: `The screen of your own ideas, which the user sees as ${ASSISTANT_NAME}'s ideas, is open`,
   health: 'The Health screen is open',
@@ -814,8 +844,8 @@ async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Ou
       }
       if (thought) {
         turn.control({ open: 'discuss', id: thought.id, asked: args.asked === true });
-        /* In a discussion that had no idea yet, the talk so far carries on, now about this one. */
-        const carried = nowDiscussing(turn, thought.id);
+        /* Already in discussion mode, the talk so far carries on, now about this one. From everyday talk the mode changes, and with it the conversation. */
+        const carried = turn.discussion?.mode ? nowDiscussing(turn, thought.id, 'changed') : '';
         if (carried) return { content: `The idea ${JSON.stringify(clip(thought.title, 80))} is loaded.${carried}` };
         return { content: `Discussion mode is on with the idea ${JSON.stringify(clip(thought.title, 80))} loaded: its page is beside you on the screen, and you are shown it with their next message, which starts the discussion.${args.asked === true ? '' : ' If the user was in the middle of something on another screen, they were shown a notice with a Show button instead.'}` };
       }
@@ -826,6 +856,11 @@ async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Ou
       /* Ideas are memories of one kind, with a screen of their own. */
       screen = entry.kind === 'feature' ? 'ideas' : 'memory';
       shown = `${entry.kind === 'feature' ? 'your idea' : 'the memory'} ${JSON.stringify(clip(entry.text, 80))}`;
+    } else if (screen === 'documents') {
+      await documents.ready;
+      const paper = documents.all().find((entry) => entry.id === id);
+      if (!paper) return problem(`No document has the id ${JSON.stringify(id)}. ${documentIds()}`);
+      shown = `${paper.kept ? 'their résumé on file' : `the document ${JSON.stringify(clip(paper.title, 80))}`} open for reading`;
     } else if (screen === 'jobs') {
       const application = applications.list().find((entry) => entry.id === id);
       if (!application) return problem(`No application has the id ${JSON.stringify(id)}. The ids in use are: ${applications.list().map((entry) => entry.id).join(', ') || 'none'}.`);
@@ -845,10 +880,42 @@ async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Ou
   turn.control({ open: screen, ...(id && { id }), asked });
   return {
     content:
-      `${SCREEN_NAMES[screen]}${shown ? `, with ${shown} highlighted` : ''}.` +
+      `${SCREEN_NAMES[screen]}${shown ? `, with ${shown}${screen === 'documents' ? '' : ' highlighted'}` : ''}.` +
       (asked ? '' : ' If the user was in the middle of something on another screen, they were shown a notice with a Show button instead of being taken there.') +
       (screen === 'discuss' ? ' Their next message starts the discussion.' : ''),
   };
+}
+
+const documentIds = () => {
+  const all = documents.list();
+  return all.length === 0 ? 'There are no documents yet.' : `The documents: ${all.map((paper) => `${paper.id} (${JSON.stringify(clip(paper.title, 60))})`).join(', ')}.`;
+};
+
+/** Write a document out, or put a new version in the place of one, and put it in front of the user. */
+async function writeDocument(args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
+  await documents.ready;
+  const id = text(args.id);
+  const title = text(args.title);
+  const words = typeof args.text === 'string' ? args.text.trim() : '';
+  if (words.length > MAX_DOCUMENT) return problem(`That is ${words.length.toLocaleString('en-US')} characters. A document holds ${MAX_DOCUMENT.toLocaleString('en-US')} at most: write it in parts, as documents of their own. Nothing was saved.`);
+  let paper: Paper | null;
+  if (id) {
+    if (!documents.get(id)) return problem(`No document has the id ${JSON.stringify(id)}. ${documentIds()} Leave id out to write a new one.`);
+    if (!title && !words) return problem('Give the new text, a new title, or both. Nothing was changed.');
+    paper = documents.change(id, { ...(title && { title }), ...(words && { text: words }) });
+  } else {
+    if (!title) return problem('A new document needs a title that says what it is and for whom. Nothing was saved.');
+    if (!words) return problem('A new document needs its text. Nothing was saved.');
+    paper = documents.write(title, words);
+  }
+  if (!paper) return problem('That document is no longer there. Nothing was saved.');
+  /* It is there to be read, so it is put in front of them: on the page it opens, and elsewhere the channel hands it over. */
+  turn.control?.({ open: 'documents', id: paper.id, asked: false });
+  turn.handed?.(paper);
+  const reach = turn.control
+    ? 'It has opened on their screen, on the Documents screen; had they been busy on another screen, they were given a notice with a Show button instead.'
+    : 'It is being sent to them on Telegram after your reply, and it is on the Documents screen of the app.';
+  return { content: `${id ? (words ? 'Replaced with the new version' : 'Renamed') : 'Written'}: [${paper.id}] ${JSON.stringify(paper.title)}, ${sizeInWords(paper.text)}. ${reach} Do not repeat its text in your reply.` };
 }
 
 /** Log what the user said about their body, all of it in one go. */
@@ -900,6 +967,14 @@ async function rows(screen: Toured): Promise<Row[]> {
     return MEMORY_KINDS.filter((kind) => kind !== 'feature').flatMap((kind) =>
       memory.list().filter((entry) => entry.kind === kind).map((entry) => ({ id: entry.id, name: `the memory ${JSON.stringify(clip(entry.text, 80))}`, about: `${kind}: ${clip(entry.text, 200)}` })),
     );
+  }
+  if (screen === 'documents') {
+    await documents.ready;
+    return documents.all().map((paper) => ({
+      id: paper.id,
+      name: paper.kept ? 'their résumé on file' : `the document ${JSON.stringify(clip(paper.title, 80))}`,
+      about: `${paper.kept ? 'Their résumé on file' : clip(paper.title, 120)}: ${sizeInWords(paper.text)}, last changed ${paper.updatedAt.slice(0, 10)}. It begins: ${clip(paper.text.replace(/\s+/g, ' '), 160)}`,
+    }));
   }
   if (screen === 'jobs') {
     const all = applications.list();
@@ -1076,22 +1151,26 @@ function setSound(args: Record<string, unknown>, turn: Turn): Outcome {
 }
 
 /**
- * A discussion with no idea loaded turns out to be about one: the model has
- * just noted it, or read or changed it. That idea becomes the one in
- * discussion, on the page too, and the model is told so. Returns what to add
- * to the tool's result, which is nothing when the discussion already has its
- * idea or this is not a discussion.
+ * The talk turns out to be about one of the user's ideas: the model has just
+ * noted it, or read or changed it. That idea becomes the one in discussion,
+ * on the page too, and the model is told so. With none beside the character
+ * any of the three does it. With one there already, only work on a different
+ * idea moves the talk to it: reading another for comparison, or noting a new
+ * one in passing, leaves the talk where it is. Returns what to add to the
+ * tool's result, which is nothing when nothing changed or there is no page.
  */
-function nowDiscussing(turn: Turn, id: string): string {
+function nowDiscussing(turn: Turn, id: string, by: 'read' | 'noted' | 'changed'): string {
   const talk = turn.discussion;
   const thought = thoughts.get(id);
-  if (!talk?.adopt || talk.about || !thought || thought.stage === 'dropped') return '';
+  if (!talk?.adopt || !thought || thought.stage === 'dropped' || talk.about === thought.id) return '';
+  if (talk.about && by !== 'changed') return '';
+  const moved = Boolean(talk.about);
   talk.about = thought.id;
   talk.adopt(thought.id);
   return (
-    `\n\nThis discussion is now about this idea: its page has appeared beside you on the user's screen, and from their next message it comes with the state under "In discussion". ` +
+    `\n\n${moved ? 'The talk has moved to this idea: its page has taken the place of the other one' : 'The talk is now about this idea: its page has appeared'} beside you on the user's screen, and from their next message it comes with the state under "In discussion". ` +
     'From here on keep that page yourself as the two of you talk, in the same turn as your reply and without being asked: what it is and why it matters as soon as they are clear, each open question as it comes up, each decision as it is made. ' +
-    'What you look up for it on the web and save to dig into is tied to it by itself.'
+    'What you look up for it on the web and save to dig into is tied to it by itself, so save that without asking.'
   );
 }
 
@@ -1099,7 +1178,7 @@ function nowDiscussing(turn: Turn, id: string): string {
 function setIdea(name: string, args: Record<string, unknown>, turn: Turn): Outcome {
   const { origin } = turn;
   const id = text(args.id);
-  if (name === 'get_idea') return { content: id ? thoughts.page(id) + nowDiscussing(turn, id) : thoughts.detail() };
+  if (name === 'get_idea') return { content: id ? thoughts.page(id) + nowDiscussing(turn, id, 'read') : thoughts.detail() };
   if (args.remove === true) {
     const removed = id ? thoughts.remove(id) : null;
     if (!removed) return problem(`No idea has the id ${JSON.stringify(args.id)}. The current state lists them with their ids.`);
@@ -1140,7 +1219,7 @@ function setIdea(name: string, args: Record<string, unknown>, turn: Turn): Outco
       `${thought.what ? 'what it is is written' : 'what it is is not written yet'}, ${thought.why ? 'why it matters is written' : 'why it matters is not'}, ` +
       `${thought.questions.length} open ${thought.questions.length === 1 ? 'question' : 'questions'}, ${thought.decisions.length} ${thought.decisions.length === 1 ? 'decision' : 'decisions'}, ${thought.notes.length} loose ${thought.notes.length === 1 ? 'thought' : 'thoughts'}` +
       `${thought.tasks.length ? `, ${done} of ${thought.tasks.length} tasks done` : ''}${tied ? `, ${tied} saved ${tied === 1 ? 'topic' : 'topics'} tied to it` : ''}.${planned}` +
-      nowDiscussing(turn, thought.id),
+      nowDiscussing(turn, thought.id, id ? 'changed' : 'noted'),
   };
 }
 
@@ -1295,7 +1374,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
       if (name === 'set_weather_location') {
         if (typeof args.place !== 'string' || !args.place.trim()) return problem('Name a place.');
         const place = await moveHome(args.place);
-        activity.note({ area: 'setting', text: `Set the weather to follow ${place.name}` });
+        activity.note({ where: { screen: 'today', id: 'today-date' }, area: 'setting', text: `Set the weather to follow ${place.name}` });
         return { content: `The weather now follows ${place.name}. ${JSON.stringify(await weatherFor())}` };
       }
       return { content: JSON.stringify(await weatherFor(typeof args.place === 'string' && args.place.trim() ? args.place : undefined)) };
@@ -1357,6 +1436,23 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     const kept = resume.get();
     if (!kept) return problem('No résumé is on file. Ask the user to send it as a PDF or Word file, attached on the screen or on Telegram, or to paste it, then save it with save_resume.');
     return { content: `Last changed ${kept.updatedAt.slice(0, 10)}.\n\n${kept.text}` };
+  }
+
+  if (name === 'write_document') return writeDocument(args, turn);
+
+  if (name === 'get_document' || name === 'remove_document') {
+    await documents.ready;
+    const id = text(args.id) ?? '';
+    const paper = documents.get(id);
+    if (!paper) {
+      if (id === RESUME_ID) return problem(name === 'get_document' ? 'The résumé is read with get_resume.' : 'The résumé on file is not removed here: it is replaced with save_resume.');
+      return problem(`No document has the id ${JSON.stringify(id)}. ${documentIds()}`);
+    }
+    if (name === 'remove_document') {
+      documents.remove(id);
+      return { content: `Removed the document ${JSON.stringify(paper.title)}. It can be brought back with Undo, on the notice or on the Activity screen.` };
+    }
+    return { content: `${JSON.stringify(paper.title)}, ${sizeInWords(paper.text)}, last changed ${paper.updatedAt.slice(0, 16).replace('T', ' ')} UTC.\n\n${paper.text}` };
   }
 
   if (name === 'read_file') {

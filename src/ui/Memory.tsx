@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import { MEMORY_KINDS, type Memory as Entry, type MemoryKind } from '../core/items';
+import { serverEvents } from '../core/knowledge';
 import { session } from '../core/session';
 import { Fold, useLingering, usePresence } from './motion';
 
@@ -59,9 +60,15 @@ export function Memory() {
   useEffect(() => {
     if (!open) return;
     void load();
+    /* What is remembered while the screen is open shows on it at once. */
+    const onNews = () => void load();
+    serverEvents.addEventListener('memories', onNews);
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && session.showMemory(false);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      serverEvents.removeEventListener('memories', onNews);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open]);
 
   if (!shown) return null;

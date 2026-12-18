@@ -32,10 +32,10 @@ export function Discussing({ thought, all, saved, leaving }: { thought: Thought;
     void spotlight(thought.id);
   };
   return (
-    <section className="findings discussing" data-panel="discussing" aria-label="Idea in discussion" data-leaving={leaving || undefined}>
+    <section className="findings discussing" data-panel="discussing" data-about={thought.id} aria-label="Idea in discussion" data-leaving={leaving || undefined}>
       <h2>
         <span>In discussion</span>
-        <button aria-label="Put the idea away" title="Put the idea away and carry on discussing without it" onClick={() => session.discuss(null)}>
+        <button aria-label="Put the idea away" title="Put the idea away and carry on talking without it" onClick={() => session.discuss(null)}>
           ×
         </button>
       </h2>

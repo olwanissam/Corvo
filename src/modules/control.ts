@@ -19,6 +19,8 @@ const SPOT_MS = 4500;
 /** How long to wait for a screen to draw the thing to highlight. */
 const FIND_TRIES = 100;
 const FIND_EVERY_MS = 50;
+/** An idea the talk turned to in everyday conversation is put away when the talk has been left this long: the server starts a new conversation then, too. */
+const TALK_OVER_MS = 55 * 60_000;
 /** After a reply that put something on the screen, how long the microphone stays open through silence: the user is reading. */
 const READING_MS = 45_000;
 
@@ -30,6 +32,7 @@ const NAMES: Record<Screen, string> = {
   activity: 'the Activity screen',
   memory: 'the Memory screen',
   jobs: 'the Jobs screen',
+  documents: 'the Documents screen',
   consider: 'the To consider board',
   ideas: `${ASSISTANT_NAME}'s ideas`,
   health: 'the Health screen',
@@ -81,7 +84,7 @@ export async function spotlight(id: string) {
 /** Whether one of the Menu's screens is the one open. The day's cards and the main page are put in place again every time. */
 function isOpen(screen: Screen): boolean {
   const open = session.getState();
-  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, memory: open.memory, jobs: open.jobs, consider: open.consider, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, usage: open.usage, voice: open.voice, news: open.news };
+  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, memory: open.memory, jobs: open.jobs, documents: open.documents, consider: open.consider, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, usage: open.usage, voice: open.voice, news: open.news };
   return flags[screen] === true;
 }
 
@@ -124,6 +127,8 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false) {
     session.showConsider(true);
   }
   else if (open === 'ideas') session.showIdeas(true);
+  /* A document that is pointed at is opened for reading. */
+  else if (open === 'documents') session.showDocuments(true, id ?? null);
   else if (open === 'health') session.showHealth(true);
   else if (open === 'habits') session.showHabits(true);
   else if (open === 'guitar') session.showGuitar(true);
@@ -149,6 +154,8 @@ export const control: AssistantModule = {
   id: 'control',
   start() {
     let sentAt = 0;
+    /* When the last message went, by the clock. */
+    let talkedAt = 0;
     let touchedAt = 0;
     let listenAfter = false;
     /* Between a message going and its reply ending. */
@@ -164,14 +171,19 @@ export const control: AssistantModule = {
     signs.forEach((sign) => window.addEventListener(sign, touched, { capture: true, passive: true }));
 
     const disconnect = controls.connect({
-      page: () => ({
-        voice: speaker.isEnabled(),
-        hears: canListen,
-        wake: !wake.available ? 'none' : voiceSettings.get().wake ? 'on' : 'off',
-        ...(session.getState().mode === 'discuss' && session.getState().about && { about: session.getState().about! }),
-      }),
+      page() {
+        /* An idea taken up in passing does not outlast the talk it belonged to. */
+        if (session.getState().mode === 'assist' && session.getState().about && talkedAt > 0 && Date.now() - talkedAt > TALK_OVER_MS) session.discuss(null);
+        return {
+          voice: speaker.isEnabled(),
+          hears: canListen,
+          wake: !wake.available ? 'none' : voiceSettings.get().wake ? 'on' : 'off',
+          ...(session.getState().about && { about: session.getState().about! }),
+        };
+      },
 
       sent() {
+        talkedAt = Date.now();
         sentAt = performance.now();
         replying = true;
         listenAfter = false;
@@ -182,8 +194,11 @@ export const control: AssistantModule = {
       },
 
       apply(change) {
-        /* The talk turned out to be about one of the user's ideas: it is loaded as if they had picked it, and the conversation carries on. */
-        if (change.discussing && session.getState().mode === 'discuss') session.discuss(change.discussing);
+        /* The talk turned out to be about one of the user's ideas: its page goes beside the character, where the day's cards would be, and the conversation carries on in the mode it is in. */
+        if (change.discussing) {
+          board.close();
+          session.adopt(change.discussing);
+        }
         if (change.wake !== undefined && wake.available) voiceSettings.set({ wake: change.wake });
         if (change.voice !== undefined) speaker.setEnabled(change.voice);
         if (change.microphone === false) {

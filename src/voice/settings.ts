@@ -12,6 +12,12 @@ export interface VoiceSettings {
   delay: number;
   /** Listen for the wake word while the page is open, so a conversation can start without a click. */
   wake: boolean;
+  /** The assistant may speak first when the user comes back to the page after hours away. */
+  first: boolean;
+  /** On standby the character passes the time: a cigarette, a coffee, a yawn. */
+  standby: boolean;
+  /** A wait for an answer is filled with a "hmm" or a "let me see" instead of silence. */
+  fill: boolean;
 }
 
 export const PAUSES = [
@@ -23,7 +29,7 @@ export const PAUSES = [
 export const MAX_DELAY_MS = 1000;
 
 const STORAGE_KEY = 'companion.voiceSettings';
-const DEFAULTS: VoiceSettings = { talk: 'tap', pause: 1800, interrupt: true, delay: 0, wake: false };
+const DEFAULTS: VoiceSettings = { talk: 'tap', pause: 1800, interrupt: true, delay: 0, wake: false, first: true, standby: true, fill: true };
 
 function load(): VoiceSettings {
   try {
@@ -34,6 +40,9 @@ function load(): VoiceSettings {
       interrupt: typeof kept.interrupt === 'boolean' ? kept.interrupt : DEFAULTS.interrupt,
       delay: typeof kept.delay === 'number' && kept.delay >= 0 ? Math.min(MAX_DELAY_MS, Math.round(kept.delay)) : DEFAULTS.delay,
       wake: kept.wake === true,
+      first: typeof kept.first === 'boolean' ? kept.first : DEFAULTS.first,
+      standby: typeof kept.standby === 'boolean' ? kept.standby : DEFAULTS.standby,
+      fill: typeof kept.fill === 'boolean' ? kept.fill : DEFAULTS.fill,
     };
   } catch {
     return DEFAULTS;

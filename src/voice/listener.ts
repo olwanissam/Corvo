@@ -58,6 +58,16 @@ export const canListen = Engine !== undefined;
 const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 /** A message ending on one of these has more coming: the speaker is thinking, not finished. */
 const UNFINISHED = /(?:,|\b(?:and|but|or|so|because|then|that|which|who|to|of|for|with|the|a|an|my|your|is|are|was|if|when|while|like|um|uh|er)|(?:\s|^)(?:و|ثم|لكن|أو|لأن|في|من|على|إلى|يعني))$/i;
+/**
+ * So has one whose last stretch only sets a scene, with no stop after it:
+ * "and suppose that I can start right away". The point of it, usually a
+ * question, is still to come. A whole sentence built that way ("if it rains,
+ * remind me") waits the same extra moment, which is the smaller harm.
+ */
+const SETTING_UP =
+  /(?:^|[.;!?]\s*|\b(?:and|but|so|then|now|okay|ok|well)\s+)(?:so\s+)?(?:even if|if|suppose|supposing|let'?s say|let us say|say that|assuming|imagine|unless|given that|in case)\b[^.;!?]*$/i;
+/** Whether what has been said so far sounds as if more is coming. */
+export const moreComing = (said: string) => UNFINISHED.test(said) || SETTING_UP.test(said);
 /** How much longer to wait after such an ending. */
 const UNFINISHED_FACTOR = 1.6;
 /** While a voice can still be heard, the wait is extended in steps of this, up to the limit. */
@@ -139,7 +149,7 @@ export function listen(options: ListenOptions): Listening {
       /* Nothing yet. The recogniser gives up on silence by itself, except after `begin()`, which sets its own limit. */
       return;
     }
-    const patience = options.pause * (UNFINISHED.test(said()) ? UNFINISHED_FACTOR : 1);
+    const patience = options.pause * (moreComing(said()) ? UNFINISHED_FACTOR : 1);
     const check = () => {
       const quietFor = Date.now() - lastWordAt;
       /* Still making sound, with the words not there yet: give it longer, within reason. */

@@ -47,6 +47,8 @@ export function Toasts() {
       )}
       {rows.map(({ item: toast, leaving }) => {
         const undoable = toast.entries.filter((entry) => entry.undoable).length;
+        /* Where the first change that still stands is. */
+        const place = toast.entries.find((entry) => entry.where && !entry.undoneAt)?.where;
         return (
           <Fold
             as="div"
@@ -83,6 +85,17 @@ export function Toasts() {
             </button>
             {toast.outcome !== 'undone' && (
               <div className="toast-actions">
+                {place && toast.outcome !== 'undoing' && (
+                  <button
+                    title="Go to where this is"
+                    onClick={() => {
+                      activityLog.dismiss(toast.key);
+                      controls.show({ open: place.screen, ...(place.id && { id: place.id }), asked: true });
+                    }}
+                  >
+                    Show
+                  </button>
+                )}
                 {undoable > 0 && (
                   <button disabled={toast.outcome === 'undoing'} onClick={() => void activityLog.undoToast(toast.key)}>
                     {toast.outcome === 'undoing' ? 'Undoing…' : undoable > 1 ? `Undo all ${undoable}` : 'Undo'}

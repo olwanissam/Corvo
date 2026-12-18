@@ -58,6 +58,8 @@ export const controls = {
   page: () => hands?.page(),
   sent: () => hands?.sent(),
   done: (answered: boolean) => hands?.done(answered),
+  /** Take the user somewhere because they pressed for it. */
+  show: (change: ScreenControl) => hands?.show(change),
 
   getOffer: () => offer,
   offer: setOffer,

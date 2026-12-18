@@ -118,7 +118,7 @@ export const store = {
   ): Item {
     const item: Item = { id: randomBytes(4).toString('hex'), ...input };
     save([...store.list(), item], { kind: item.kind, origin });
-    activity.note({ area: 'item', by: origin, text: `Added ${named(item)}${when(item) ? `, ${when(item)}` : ''}`, undo: { how: 'item-added', id: item.id } });
+    activity.note({ where: { screen: 'today', id: item.id }, area: 'item', by: origin, text: `Added ${named(item)}${when(item) ? `, ${when(item)}` : ''}`, undo: { how: 'item-added', id: item.id } });
     return item;
   },
 
@@ -132,7 +132,7 @@ export const store = {
     if (text) {
       /* What the changed fields held before; a field that was not set goes back to not set. */
       const before = Object.fromEntries(Object.keys(patch).map((key) => [key, current[key as keyof Item] ?? null]));
-      activity.note({ area: 'item', by: origin, text, undo: { how: 'item-changed', id, before } });
+      activity.note({ where: { screen: 'today', id: id }, area: 'item', by: origin, text, undo: { how: 'item-changed', id, before } });
     }
     return next;
   },
@@ -141,7 +141,7 @@ export const store = {
     const current = items.get().find((item) => item.id === id);
     if (!current) return null;
     save(store.list().filter((item) => item.id !== id), { kind: current.kind, origin });
-    activity.note({ area: 'item', by: origin, text: `Removed ${named(current)}`, undo: { how: 'item-removed', item: current } });
+    activity.note({ where: { screen: 'today', id: `today-${current.kind}` }, area: 'item', by: origin, text: `Removed ${named(current)}`, undo: { how: 'item-removed', item: current } });
     return current;
   },
 
@@ -150,7 +150,7 @@ export const store = {
     const current = items.get().find((other) => other.id === item.id);
     if (current) return current;
     save([...store.list(), item], { kind: item.kind, origin });
-    activity.note({ area: 'item', by: origin, text: `Put back ${named(item)}` });
+    activity.note({ where: { screen: 'today', id: item.id }, area: 'item', by: origin, text: `Put back ${named(item)}` });
     return item;
   },
 

@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Activity, ActivityArea, Actor } from '../src/core/items.ts';
+import type { Activity, ActivityArea, Actor, Where } from '../src/core/items.ts';
 
 /**
  * The record of every change made to what the assistant keeps: who made it
@@ -95,7 +95,7 @@ export const activity = {
   },
 
   /** Record a change. `by` is used only when no work is in progress; without it the change is the user's, on the screen. */
-  note(change: { area: ActivityArea; text: string; undo?: Undo; by?: Actor }) {
+  note(change: { area: ActivityArea; text: string; undo?: Undo; by?: Actor; where?: Where }) {
     const current = work.getStore();
     if (current?.silent) return;
     const entry: Stored = {
@@ -105,6 +105,7 @@ export const activity = {
       area: change.area,
       text: change.text,
       ...(current && { batch: current.batch }),
+      ...(change.where && { where: change.where }),
       ...(change.undo && { undo: change.undo }),
     };
     log.push(entry);

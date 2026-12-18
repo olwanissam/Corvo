@@ -193,7 +193,7 @@ export const habits = {
     const habit: Habit = { id: newId(), ...checked(raw), since: dayKey() };
     save({ ...state, habits: [...state.habits, habit] });
     seen.delete(habit.item ?? '');
-    activity.note({ area: 'habit', text: `Started tracking the habit ${habit.name}, ${habit.source === 'own' ? aWeek(habit.target) : `from ${fromLog(habit)} in the health log`}`, undo: { how: 'habit-added', id: habit.id } });
+    activity.note({ where: { screen: 'habits', id: `habit-${habit.id}` }, area: 'habit', text: `Started tracking the habit ${habit.name}, ${habit.source === 'own' ? aWeek(habit.target) : `from ${fromLog(habit)} in the health log`}`, undo: { how: 'habit-added', id: habit.id } });
     noteTicks();
     return habit;
   },
@@ -213,7 +213,7 @@ export const habits = {
     save({ ...state, habits: state.habits.map((other) => (other.id === id ? habit : other)) });
     /* A newly tied reminder that is already ticked today counts from now. */
     if (habit.item !== before.item && habit.item) seen.delete(habit.item);
-    activity.note({ area: 'habit', text: `Changed the habit ${before.name}: ${said.join('; ')}`, undo: { how: 'habit-changed', before } });
+    activity.note({ where: { screen: 'habits', id: `habit-${before.id}` }, area: 'habit', text: `Changed the habit ${before.name}: ${said.join('; ')}`, undo: { how: 'habit-changed', before } });
     noteTicks();
     return need(id);
   },
@@ -224,7 +224,7 @@ export const habits = {
     const { [id]: days = [], ...done } = state.done;
     const at = state.habits.indexOf(habit);
     save({ habits: state.habits.filter((other) => other.id !== id), done });
-    activity.note({ area: 'habit', text: `Stopped tracking the habit ${habit.name}`, undo: { how: 'habit-removed', habit, days, at } });
+    activity.note({ where: { screen: 'habits' }, area: 'habit', text: `Stopped tracking the habit ${habit.name}`, undo: { how: 'habit-removed', habit, days, at } });
     return habit;
   },
 
@@ -247,7 +247,7 @@ export const habits = {
       if ((state.done[id] ?? []).includes(day) === done) return stands(need(id));
     }
     save(withDay(state, id, day, done));
-    activity.note({ area: 'habit', text: done ? `Marked ${habit.name} as done ${onDay(day)}` : `Marked ${habit.name} as not done ${onDay(day)}`, undo: { how: 'habit-day', id, day, was: !done } });
+    activity.note({ where: { screen: 'habits', id: `habit-${habit.id}` }, area: 'habit', text: done ? `Marked ${habit.name} as done ${onDay(day)}` : `Marked ${habit.name} as not done ${onDay(day)}`, undo: { how: 'habit-day', id, day, was: !done } });
     return stands(habit);
   },
 
@@ -263,7 +263,7 @@ export const habits = {
       const before = worn[0];
       const habit: Habit = { ...before, practice: 'guitar' };
       save({ ...state, habits: state.habits.map((other) => (other.id === habit.id ? habit : other)) });
-      activity.note({ area: 'habit', text: `${habit.name} now counts practice on the Guitar screen`, undo: { how: 'habit-changed', before } });
+      activity.note({ where: { screen: 'habits', id: `habit-${habit.id}` }, area: 'habit', text: `${habit.name} now counts practice on the Guitar screen`, undo: { how: 'habit-changed', before } });
       counting = [habit];
     }
     let next = state;

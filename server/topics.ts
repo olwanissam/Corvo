@@ -60,7 +60,7 @@ export const topics = {
   add(input: { title: string; note: string; results: Finding[] }): Topic {
     const topic: Topic = { id: randomBytes(4).toString('hex'), savedAt: new Date().toISOString(), ...input };
     save([...list.get(), topic]);
-    activity.note({ area: 'topic', text: `Saved "${clip(topic.title, 100)}" to dig into later`, undo: { how: 'topic-added', id: topic.id } });
+    activity.note({ where: { screen: 'discuss', id: topic.id }, area: 'topic', text: `Saved "${clip(topic.title, 100)}" to dig into later`, undo: { how: 'topic-added', id: topic.id } });
     return topic;
   },
 
@@ -71,7 +71,7 @@ export const topics = {
     const next: Topic = { ...current, doneOn: done ? dayKey() : undefined };
     save(list.get().map((topic) => (topic.id === id ? next : topic)));
     if (Boolean(current.doneOn) !== done) {
-      activity.note({ area: 'topic', text: `Marked "${clip(current.title, 100)}" as ${done ? 'read' : 'waiting again'}`, undo: { how: 'topic-marked', id, done: !done } });
+      activity.note({ where: { screen: 'discuss', id: id }, area: 'topic', text: `Marked "${clip(current.title, 100)}" as ${done ? 'read' : 'waiting again'}`, undo: { how: 'topic-marked', id, done: !done } });
     }
     return next;
   },
@@ -80,7 +80,7 @@ export const topics = {
     const current = list.get().find((topic) => topic.id === id);
     if (!current) return null;
     save(list.get().filter((topic) => topic.id !== id));
-    activity.note({ area: 'topic', text: `Removed the saved topic "${clip(current.title, 100)}"` });
+    activity.note({ where: { screen: 'discuss' }, area: 'topic', text: `Removed the saved topic "${clip(current.title, 100)}"` });
     return current;
   },
 

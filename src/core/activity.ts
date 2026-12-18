@@ -1,14 +1,19 @@
 import { ASSISTANT_NAME } from '../config';
 import { worthToast, type Activity, type Actor } from './items';
 import { serverEvents } from './knowledge';
+import { comesInFront, flash } from './sight';
 
 /**
  * The browser's view of the activity log, and the toasts raised from it.
  *
- * The server sends every change as it is recorded. Those that happen out of
- * sight (see `worthToast`) are shown as a toast: one per reply, search or
- * review, however many changes it made, with an Undo for the ones that can
- * be taken back. Everything, toast or not, is on the Activity screen.
+ * The server sends every change as it is recorded, and every one that is
+ * not the user's own is shown. What the assistant changes in a reply is lit
+ * up where it stands when it is in front of the user (see `sight.ts`).
+ * Everything else, and whatever arrives from Telegram, the job search or
+ * the nightly review, is shown as a toast: one per reply, search or review,
+ * however many changes it made, with a Show that goes to where the change
+ * is and an Undo for the ones that can be taken back. Everything, toast or
+ * not, is on the Activity screen.
  */
 
 export type { Activity, Actor } from './items';
@@ -111,6 +116,20 @@ function raise(entry: Activity) {
   saw(entry.at);
 }
 
+/** Replies whose first change has been lit: only that one moves the page and the character's eyes. */
+const led: string[] = [];
+
+/** Show one change the assistant made in a reply: lit where it stands when that is in sight, as a toast when it is not. */
+async function show(entry: Activity) {
+  const element = entry.where?.id ? await comesInFront(entry.where.id) : null;
+  if (!element) return raise(entry);
+  const key = entry.batch ?? entry.id;
+  flash(element, !led.includes(key));
+  if (!led.includes(key)) led.push(key);
+  if (led.length > 20) led.shift();
+  saw(entry.at);
+}
+
 async function fetchPage(before?: string): Promise<Activity[] | null> {
   try {
     const response = await fetch(`/api/activity${before ? `?before=${encodeURIComponent(before)}` : ''}`);
@@ -135,7 +154,8 @@ serverEvents.addEventListener('activity', (event) => {
   if (news.entry) {
     const entry = news.entry;
     if (state.entries) set({ entries: [entry, ...state.entries] });
-    if (worthToast(entry)) raise(entry);
+    if (entry.by === 'assistant') void show(entry);
+    else if (entry.by !== 'screen') raise(entry);
   }
   if (news.undone) {
     const undone = news.undone;

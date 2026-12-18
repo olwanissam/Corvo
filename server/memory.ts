@@ -74,6 +74,7 @@ export const memory = {
     activity.note({
       area: 'memory',
       text: kind === 'feature' ? `Noted an idea worth building: ${quoted(entry)}` : kind === 'journal' ? `Wrote in the journal: ${quoted(entry)}` : `Remembered: ${quoted(entry)}`,
+      where: { screen: kind === 'feature' ? 'ideas' : 'memory', id: entry.id },
       undo: { how: 'memory-added', id: entry.id },
     });
     return entry;
@@ -85,7 +86,7 @@ export const memory = {
     const next: Memory = { ...current, ...patch, updatedAt: new Date().toISOString() };
     save(list.get().map((entry) => (entry.id === id ? next : entry)));
     if (next.text !== current.text || next.kind !== current.kind) {
-      activity.note({ area: 'memory', text: `Changed a memory to: ${quoted(next)}`, undo: { how: 'memory-changed', before: current } });
+      activity.note({ where: { screen: next.kind === 'feature' ? 'ideas' : 'memory', id: next.id }, area: 'memory', text: `Changed a memory to: ${quoted(next)}`, undo: { how: 'memory-changed', before: current } });
     }
     return next;
   },
@@ -94,7 +95,7 @@ export const memory = {
     const current = list.get().find((entry) => entry.id === id);
     if (!current) return null;
     save(list.get().filter((entry) => entry.id !== id));
-    activity.note({ area: 'memory', text: `${current.kind === 'feature' ? 'Dropped the idea' : 'Forgot'}: ${quoted(current)}`, undo: { how: 'memory-removed', entry: current } });
+    activity.note({ where: { screen: current.kind === 'feature' ? 'ideas' : 'memory' }, area: 'memory', text: `${current.kind === 'feature' ? 'Dropped the idea' : 'Forgot'}: ${quoted(current)}`, undo: { how: 'memory-removed', entry: current } });
     return current;
   },
 
