@@ -16,6 +16,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-18',
+    title: 'Cards you can fold and move',
+    changes: [
+      { kind: 'new', text: 'The cards on the Today board fold. Press the name of Calendar, Medication, Tasks or Reminders and the card folds down to its heading, which still says how many are left, so the card under it comes into view. Press the name again to open it. You can also ask Corvo to fold one or open it.' },
+      { kind: 'new', text: 'The cards can be moved. Drag one by its heading, or by the dots at the end of it, and drop it where the line shows: higher or lower in its column, or across on the other side of Corvo. The date card moves too. With the keyboard, the arrow keys move a card while its dots have the focus, and Escape puts a card you are carrying back.' },
+      { kind: 'new', text: 'What you folded and where you put each card is kept in this browser, so the board looks the same the next time you open it. When Corvo points out a task or a reminder inside a folded card, the card opens to show it.' },
+    ],
+  },
+  {
     date: '2026-12-17',
     title: 'Passing the time',
     changes: [

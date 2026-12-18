@@ -1,5 +1,5 @@
 import { assistant } from '../core/assistant';
-import { board } from '../core/board';
+import { board, type CardId } from '../core/board';
 import { controls } from '../core/control';
 import type { Screen, ScreenControl } from '../core/items';
 import type { AssistantModule } from '../core/modules';
@@ -64,9 +64,13 @@ export async function spotlight(id: string) {
   }
   /* Not on screen: its card is switched off, or a filter hides it. The screen is open all the same. */
   if (!element) return;
-  /* Something folded away is unfolded, along with whatever it sits inside. */
+  /* Something folded away is unfolded, along with whatever it sits inside: a card of the day's board too, when the thing is in it and is not the card itself. */
   for (let node: HTMLElement | null = element; node; node = node.parentElement) {
     if (node instanceof HTMLDetailsElement) node.open = true;
+    if (node !== element && node.matches('.card[data-folded]')) {
+      board.fold(node.dataset.card as CardId, false);
+      await sleep(FIND_EVERY_MS);
+    }
   }
   element.scrollIntoView({ block: 'center', behavior: 'smooth' });
   element.setAttribute('data-spot', 'true');

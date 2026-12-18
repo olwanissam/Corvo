@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type Ref } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type Ref } from 'react';
 import { ASSISTANT_NAME } from '../config';
-import { ALL_CARDS, board, type CardId } from '../core/board';
+import { ALL_CARDS, SIDES, board, type CardId, type Side } from '../core/board';
 import { calendar, clockOf, eventsOn } from '../core/calendar';
 import { weather } from '../core/weather';
 import { TASK_GROUPS, isDone, isLater, knowledge, listOf, repeatLabel, taskGroup, tasksByName, type Item, type Kind } from '../core/knowledge';
@@ -14,6 +14,7 @@ import { vitality } from '../core/vitality';
 import { session } from '../core/session';
 import { topics } from '../core/topics';
 import { brief } from '../modules/today';
+import { fold, glide, grab, nudged, standing } from './arrange';
 import { Fold, useFold, useLingering, usePresence } from './motion';
 
 const LISTS: Record<Kind, { title: string; empty: string; add: string; timed: boolean }> = {
@@ -26,7 +27,7 @@ const CARD_NAMES: Record<CardId, string> = { date: 'Date', calendar: 'Calendar',
 
 /** The cards showing what the assistant knows, and the button that brings them up. */
 export function Board() {
-  const { open, revealed, active, hidden } = useSyncExternalStore(board.subscribe, board.getState);
+  const { open, revealed, active, hidden, layout, folded } = useSyncExternalStore(board.subscribe, board.getState);
   const shows = (id: CardId) => revealed.includes(id) && !hidden.includes(id);
   const { mode, fresh, unseen } = useSyncExternalStore(session.subscribe, session.getState);
   const waitingIdeas = useSyncExternalStore(ideas.subscribe, ideas.getAll).length;
@@ -37,7 +38,25 @@ export function Board() {
   const allItems = useSyncExternalStore(knowledge.subscribe, knowledge.getItems);
   const vitalityNow = healthNow ? vitality(healthNow, listOf('medication', allItems)).score : null;
   /* Each card is a named part of the screen, which the assistant can point at or take the user through. */
-  const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id, 'data-id': `today-${id}`, 'data-region': '' });
+  const card = (id: CardId) => ({ 'data-card': id, 'data-active': active === id, 'data-id': `today-${id}`, 'data-region': '', 'data-folded': folded.includes(id) || undefined });
+  /* A card that was moved glides from where it stood to where it stands now, and so do those that made room for it. */
+  const cards = useRef<HTMLDivElement>(null);
+  const gliding = useRef<{ card: CardId; from: Map<CardId, DOMRect>; focus: boolean } | null>(null);
+  const arrange = (id: CardId, side: Side, before: CardId | null, focus = false) => {
+    gliding.current = { card: id, from: standing(cards.current), focus };
+    if (!board.move(id, side, before)) gliding.current = null;
+  };
+  useLayoutEffect(() => {
+    const moved = gliding.current;
+    gliding.current = null;
+    if (!moved || !cards.current) return;
+    glide(cards.current, moved.from);
+    /* Moved with the keyboard, it keeps the keyboard. */
+    if (moved.focus) cards.current.querySelector<HTMLElement>(`[data-card="${moved.card}"] .grip`)?.focus();
+  }, [layout]);
+  const handle = (id: CardId): Handle => ({ id, folded: folded.includes(id), arrange });
+  const drawn = (id: CardId, motion: CardMotion) =>
+    id === 'date' ? <DateCard handle={handle(id)} {...card(id)} {...motion} /> : id === 'calendar' ? <CalendarCard handle={handle(id)} {...card(id)} {...motion} /> : <ListCard kind={id} handle={handle(id)} {...card(id)} {...motion} />;
   const [menu, setMenu] = useState(false);
   const more = useRef<HTMLDivElement>(null);
   /* The menu and the cards stay a moment while they go, so they can be seen going. */
@@ -148,16 +167,17 @@ export function Board() {
         )}
       </div>
       {boardPresence.shown && (
-        <div className="board" data-leaving={boardPresence.leaving || undefined}>
-          <div className="board-col">
-            <Slot when={shows('date')} grow={settled.current}>{(motion) => <DateCard {...card('date')} {...motion} />}</Slot>
-            <Slot when={shows('calendar')} grow={settled.current}>{(motion) => <CalendarCard {...card('calendar')} {...motion} />}</Slot>
-            <Slot when={shows('medication')} grow={settled.current}>{(motion) => <ListCard kind="medication" {...card('medication')} {...motion} />}</Slot>
-          </div>
-          <div className="board-col">
-            <Slot when={shows('task')} grow={settled.current}>{(motion) => <ListCard kind="task" {...card('task')} {...motion} />}</Slot>
-            <Slot when={shows('reminder')} grow={settled.current}>{(motion) => <ListCard kind="reminder" {...card('reminder')} {...motion} />}</Slot>
-          </div>
+        <div className="board" ref={cards} data-leaving={boardPresence.leaving || undefined}>
+          {SIDES.map((side) => (
+            <div className="board-col" data-side={side} key={side}>
+              {layout[side].map((id) => (
+                /* A card carried across to the other column arrives by gliding, not by growing in. */
+                <Slot key={id} when={shows(id)} grow={settled.current && gliding.current?.card !== id}>
+                  {(motion) => drawn(id, motion)}
+                </Slot>
+              ))}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -190,7 +210,67 @@ function Folding({ grow, leaving, children }: { grow: boolean; leaving: boolean;
   return children({ ref, ...(leaving && { 'data-leaving': true as const }) });
 }
 
-function DateCard(props: object) {
+/** What a card needs to be folded and moved. */
+interface Handle {
+  id: CardId;
+  folded: boolean;
+  arrange: (id: CardId, side: Side, before: CardId | null, focus?: boolean) => void;
+}
+
+/** What a card is picked up by. With the keyboard, the arrow keys move the card instead. */
+function Grip({ handle: { id, arrange }, title }: { handle: Handle; title: string }) {
+  return (
+    <span
+      className="grip"
+      role="button"
+      tabIndex={0}
+      aria-label={`Move ${title}`}
+      title="Drag to move this card. With the keyboard: the arrow keys."
+      onKeyDown={(event) => {
+        if (!event.key.startsWith('Arrow')) return;
+        event.preventDefault();
+        const held = event.currentTarget.closest<HTMLElement>('.card');
+        const drop = held && nudged(held, event.key);
+        if (drop) arrange(id, drop.side, drop.before, true);
+      }}
+    >
+      <svg viewBox="0 0 10 16" aria-hidden="true">
+        <circle cx="2.5" cy="3" r="1.4" />
+        <circle cx="7.5" cy="3" r="1.4" />
+        <circle cx="2.5" cy="8" r="1.4" />
+        <circle cx="7.5" cy="8" r="1.4" />
+        <circle cx="2.5" cy="13" r="1.4" />
+        <circle cx="7.5" cy="13" r="1.4" />
+      </svg>
+    </span>
+  );
+}
+
+/** A card's heading: pressing its name folds the card down to this line or opens it again, and dragging it moves the card. */
+function Head({ handle, title, children }: { handle: Handle; title: string; children?: ReactNode }) {
+  const { id, folded, arrange } = handle;
+  return (
+    <h2 onPointerDown={(event) => grab(event, (drop) => arrange(id, drop.side, drop.before))}>
+      <button
+        className="fold"
+        data-control={`fold-${id}`}
+        aria-pressed={folded}
+        aria-label={`Fold ${title} away`}
+        title={folded ? `Open ${title} again` : `Fold ${title} down to its heading`}
+        onClick={(event) => fold(event.currentTarget.closest<HTMLElement>('.card'), () => board.fold(id))}
+      >
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2.5 4.25 6 7.75l3.5-3.5" />
+        </svg>
+        {title}
+      </button>
+      {children}
+      <Grip handle={handle} title={title} />
+    </h2>
+  );
+}
+
+function DateCard({ handle, ...props }: { handle: Handle }) {
   const [now, setNow] = useState(() => new Date());
   const sky = useSyncExternalStore(weather.subscribe, weather.getState);
   useEffect(() => {
@@ -199,7 +279,8 @@ function DateCard(props: object) {
   }, []);
 
   return (
-    <section className="card date-card" aria-label="Today" {...props}>
+    <section className="card date-card" aria-label="Today" {...props} onPointerDown={(event) => grab(event, (drop) => handle.arrange(handle.id, drop.side, drop.before))}>
+      <Grip handle={handle} title="the date" />
       <div>
         <strong>{now.toLocaleDateString('en-GB', { weekday: 'long' })}</strong>
         <span>{now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
@@ -221,7 +302,7 @@ function DateCard(props: object) {
 }
 
 /** Today's events from the user's calendar, then tomorrow's. Absent until a calendar is connected. */
-function CalendarCard(props: object) {
+function CalendarCard({ handle, ...props }: { handle: Handle }) {
   const { connected, events } = useSyncExternalStore(calendar.subscribe, calendar.getState);
   if (!connected) return null;
 
@@ -234,10 +315,9 @@ function CalendarCard(props: object) {
 
   return (
     <section className="card" data-kind="calendar" aria-label="Calendar" {...props}>
-      <h2>
-        Calendar
+      <Head handle={handle} title="Calendar">
         <span>{today.length ? `${today.length} today` : 'clear today'}</span>
-      </h2>
+      </Head>
       {today.length === 0 ? (
         <p className="empty">Nothing on your calendar today.</p>
       ) : (
@@ -278,7 +358,7 @@ const dayLabel = (day: string) =>
 /** How the task list is ordered, remembered in this browser. */
 const ORDER_KEY = 'companion.taskOrder';
 
-function ListCard({ kind, ...props }: { kind: Kind }) {
+function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
   const all = useSyncExternalStore(knowledge.subscribe, knowledge.getItems);
   const [byName, setByName] = useState(() => localStorage.getItem(ORDER_KEY) === 'name');
   const dated = kind === 'task' && !byName;
@@ -315,15 +395,14 @@ function ListCard({ kind, ...props }: { kind: Kind }) {
 
   return (
     <section className="card" data-kind={kind} aria-label={title} {...props}>
-      <h2>
-        {title}
+      <Head handle={handle} title={title}>
         {kind === 'task' && items.length > 1 && (
           <button className="order" aria-pressed={byName} data-control="tasks-order" aria-label="Sort tasks by name" title={byName ? 'Sorted by name. Press for by date.' : 'Sorted by date. Press for by name.'} onClick={reorder}>
             A–Z
           </button>
         )}
         {items.length > 0 && <span>{left ? `${left} left` : 'all done'}</span>}
-      </h2>
+      </Head>
 
       {rows.length === 0 ? (
         <p className="empty">{empty}</p>

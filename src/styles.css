@@ -746,6 +746,128 @@ body {
   text-transform: none;
 }
 
+/*
+ * Arranging the cards. A card's name folds it down to its heading and opens
+ * it again; the heading, or the grip at its end, is what it is picked up by.
+ */
+.card h2 {
+  column-gap: 0.4rem;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.card h2 button.fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: -0.2rem auto -0.2rem -0.3rem;
+  padding: 0.2rem 0.4rem 0.2rem 0.3rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.card h2 button.fold:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.card h2 button.fold svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.card[data-folded] h2 button.fold svg {
+  transform: rotate(-90deg);
+}
+
+/* While it folds down, what is in it stays drawn, so that it is seen going. */
+.card[data-folded]:not([data-folding]) > :not(h2) {
+  display: none;
+}
+
+.card[data-folded]:not([data-folding]) h2 {
+  margin-bottom: 0;
+}
+
+.card .grip {
+  display: inline-flex;
+  align-self: center;
+  margin: -0.3rem -0.45rem -0.3rem 0;
+  padding: 0.3rem 0.45rem;
+  border-radius: 0.4rem;
+  color: rgb(241 246 251 / 0.32);
+  cursor: grab;
+  /* A finger on the grip moves the card, not the page. */
+  touch-action: none;
+}
+
+.card .grip:hover,
+.card .grip:focus-visible {
+  color: rgb(241 246 251 / 0.9);
+}
+
+.card .grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.card .grip svg {
+  width: 0.5rem;
+  height: 0.8rem;
+  fill: currentColor;
+}
+
+.card[data-dragging] {
+  position: relative;
+  z-index: 30;
+  border-color: var(--accent);
+  background: rgb(10 19 34 / 0.93);
+  box-shadow: 0 26px 60px rgb(2 6 16 / 0.7);
+  pointer-events: none;
+  transition: none;
+}
+
+/* A card in hand may leave its column, and a row of cards stops catching on each card as it creeps along. */
+body[data-arranging] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body[data-arranging] * {
+  cursor: grabbing !important;
+}
+
+body[data-arranging] .board {
+  scroll-snap-type: none;
+}
+
+body[data-arranging] .board-col {
+  overflow: visible;
+}
+
+/* Where the card in hand would land. */
+.drop-line {
+  position: fixed;
+  z-index: 40;
+  display: none;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 14px rgb(116 236 255 / 0.75);
+  pointer-events: none;
+}
+
 .card[data-kind='calendar'] h2 {
   color: #b9a7ff;
 }
@@ -787,7 +909,7 @@ body {
 /* By date or by name. */
 .card h2 button.order {
   margin-left: auto;
-  margin-right: 0.6rem;
+  margin-right: 0.3rem;
   padding: 0.05rem 0.45rem;
   border: 1px solid rgb(241 246 251 / 0.25);
   border-radius: 999px;
@@ -821,6 +943,10 @@ body {
 }
 
 .date-card {
+  position: relative;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -831,6 +957,16 @@ body {
 .date-card strong,
 .date-card span {
   display: block;
+}
+
+.date-card .grip {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.35rem;
+  display: inline-flex;
+  margin: 0;
+  padding: 0.25rem 0.35rem;
+  color: rgb(241 246 251 / 0.32);
 }
 
 .date-card strong {
@@ -1055,12 +1191,19 @@ body {
     overflow-y: auto;
     scroll-snap-align: start;
   }
+
+  /* Folded, a card is only as wide as its heading, so the one after it comes into view. */
+  .card[data-folded]:not([data-folding]) {
+    flex-basis: auto;
+    min-width: 10.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .findings,
   .findings[aria-busy='true'] h2 span,
-  .card {
+  .card,
+  .card h2 button.fold svg {
     animation: none;
     transition: none;
   }
@@ -1378,6 +1521,10 @@ body {
     min-height: 4.2rem;
     overflow-y: auto;
     scrollbar-width: thin;
+  }
+
+  .board-col .card[data-kind][data-folded] {
+    min-height: 0;
   }
 }
 
