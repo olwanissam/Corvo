@@ -3878,7 +3878,7 @@ body[data-arranging] .board-col {
   font-size: 0.9rem;
 }
 
-/* A column for each week, Monday at the top; the first column and the first row are the lettering. */
+/* A column for each week, its first day at the top; the first column and the first row are the lettering. */
 .calendar {
   display: grid;
   grid-template-rows: 1rem repeat(7, 1.35rem);

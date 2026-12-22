@@ -7,6 +7,7 @@ import { knowledge } from '../core/knowledge';
 import { habitPartId } from '../core/sections';
 import { session } from '../core/session';
 import { CALENDAR_WEEKS, habitCalendar, habitNow, type HabitNow } from '../core/strength';
+import { WEEK_DAYS } from '../core/vitality';
 import { spotlight } from '../modules/control';
 import { usePresence } from './motion';
 
@@ -124,7 +125,7 @@ export function HabitRings() {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
- * The last weeks, a column each from Monday down to Sunday. A habit with
+ * The last weeks, a column each from the week's first day down to its last. A habit with
  * days of its own can have any day up to today switched by pressing it,
  * which is how days from before it was tracked are filled in.
  */
@@ -134,7 +135,7 @@ function Calendar({ now, today, mark }: { now: HabitNow; today: string; mark?: (
   return (
     <div className="calendar" role="group" aria-label={`The last ${CALENDAR_WEEKS} weeks: done on ${days(count)}`}>
       <span />
-      {['M', '', 'W', '', 'F', '', 'S'].map((letter, index) => (
+      {WEEK_DAYS.map((name, index) => (index % 2 === 0 ? name[0] : '')).map((letter, index) => (
         <span key={index} className="weekday" aria-hidden="true">
           {letter}
         </span>

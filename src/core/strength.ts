@@ -80,7 +80,7 @@ export interface HabitNow {
   /** Against a week ago; null until there is more than a week to go on. */
   trend: Trend | null;
   doneToday: boolean;
-  /** This week, from Monday: the days done, and which of the seven today is. */
+  /** This week, from the day the week starts on (see `WEEK_STARTS`): the days done, and which of the seven today is. */
   week: { done: number; days: boolean[]; today: number };
 }
 
@@ -114,7 +114,7 @@ export function habitNow(habit: Habit, habits: Habits, health: Health | null, to
 /** One day on the calendar: done, not done, or outside what counts (before the habit was tracked, or still to come). */
 export type CalendarDay = { day: string; state: 'done' | 'open' | 'out' };
 
-/** The last `CALENDAR_WEEKS` weeks ending with this one, a week at a time from Monday. */
+/** The last `CALENDAR_WEEKS` weeks ending with this one, a week at a time from its first day. */
 export function habitCalendar(now: HabitNow, today = dayKey()): CalendarDay[][] {
   const first = dayAfter(weekStart(today), -7 * (CALENDAR_WEEKS - 1));
   return Array.from({ length: CALENDAR_WEEKS }, (_, week) =>

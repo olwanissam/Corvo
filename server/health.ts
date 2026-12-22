@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MUSCLES, dayKey, isDay, type Health, type HealthEntry, type HealthProfile, type Muscle } from '../src/core/items.ts';
-import { GLOW_DAYS, RUN_KMH, adherence, bmiWord, cardioDayWords, cardioDays, dayAfter, entryWords, gymWeek, muscleGlow, vitality, vitalityWord, weightNow } from '../src/core/vitality.ts';
+import { GLOW_DAYS, RUN_KMH, WEEK_DAYS, adherence, bmiWord, cardioDayWords, cardioDays, dayAfter, entryWords, gymWeek, muscleGlow, vitality, vitalityWord, weightNow } from '../src/core/vitality.ts';
 import type { PARTS } from '../src/core/sections.ts';
 import { activity } from './activity.ts';
 import { store } from './store.ts';
@@ -210,7 +210,7 @@ export const health = {
     const active = cardioDays(state);
     const recent = [...state.entries].reverse().slice(0, 12);
     const glow = Object.entries(muscleGlow(state, today)).sort((a, b) => b[1] - a[1]);
-    const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].filter((_, index) => week.days[index]);
+    const weekdays = WEEK_DAYS.filter((_, index) => week.days[index]);
     return {
       'health-vitality': `Vitality: ${score.score === null ? 'not enough logged to say' : `${score.score} of 100 (${vitalityWord(score.score).toLowerCase()})`}. ${score.parts.map((part) => `${part.label} ${part.score ?? 'n/a'}: ${part.why}`).join(' ')}`,
       'health-profile': [
@@ -220,7 +220,7 @@ export const health = {
           : 'Weight: none logged.',
       ].join('\n'),
       'health-medications': `Medications over the last two weeks: ${adherence(state, medications()).map((entry) => `${entry.name} ${entry.taken} of ${entry.of} days`).join('; ') || 'none on the board'}.`,
-      'health-training': `Training this week (from Monday): ${week.done} of ${week.target} days${weekdays.length ? `, on ${weekdays.join(', ')}` : ''}.`,
+      'health-training': `Training this week (from ${WEEK_DAYS[0]}): ${week.done} of ${week.target} days${weekdays.length ? `, on ${weekdays.join(', ')}` : ''}.`,
       'health-cardio': active.length
         ? `Cardio, each day added up (a run is ${RUN_KMH} km/h or faster; anything slower, or with no speed, is a walk): ${active.length} ${active.length === 1 ? 'day' : 'days'} logged; the first, ${active[0].day}: ${cardioDayWords(active[0])}${active.length > 1 ? `; the latest, ${active.at(-1)!.day}: ${cardioDayWords(active.at(-1)!)}` : ''}.`
         : 'Cardio: none logged.',

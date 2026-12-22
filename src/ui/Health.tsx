@@ -4,7 +4,7 @@ import { health } from '../core/health';
 import { dayKey, type Health as HealthData, type HealthProfile } from '../core/items';
 import { knowledge, listOf } from '../core/knowledge';
 import { session } from '../core/session';
-import { ADHERENCE_DAYS, adherence, bmiWord, cardioDays, cardioDayWords, dayAfter, entriesOf, entryWords, gymWeek, muscleGlow, vitality, vitalityWord, weightNow, type CardioDay } from '../core/vitality';
+import { ADHERENCE_DAYS, WEEK_DAYS, adherence, bmiWord, cardioDays, cardioDayWords, dayAfter, entriesOf, entryWords, gymWeek, muscleGlow, vitality, vitalityWord, weightNow, type CardioDay } from '../core/vitality';
 import { BodyMap } from './BodyMap';
 import { usePresence } from './motion';
 
@@ -12,7 +12,6 @@ const shortDay = (day: string) => new Date(`${day}T12:00`).toLocaleDateString('e
 const longDay = (day: string, today: string) =>
   day === today ? 'Today' : day === dayAfter(today, -1) ? 'Yesterday' : new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const WEEK_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 /** The most days of cardio the charts show: the first, which everything is measured against, and the latest ones. */
 const DAYS_SHOWN = 12;
 
@@ -359,7 +358,7 @@ export function Health() {
                   </div>
                   <ol className="week">
                     {week.days.map((trained, index) => (
-                      <li key={index} data-trained={trained || undefined} data-today={index === week.today || undefined} title={`${WEEK_NAMES[index]}: ${trained ? 'trained' : index > week.today ? 'still to come' : 'no training logged'}`}>
+                      <li key={index} data-trained={trained || undefined} data-today={index === week.today || undefined} title={`${WEEK_DAYS[index]}: ${trained ? 'trained' : index > week.today ? 'still to come' : 'no training logged'}`}>
                         <i />
                         {WEEK[index]}
                       </li>

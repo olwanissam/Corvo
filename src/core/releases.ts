@@ -17,6 +17,13 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-22',
+    title: 'The week starts on Saturday',
+    changes: [
+      { kind: 'fixed', text: 'Corvo counted a week from Monday, so a gym session on Saturday or Sunday was put at the end of the week before, and "this week" came out wrong. A week now runs Saturday to Friday everywhere it is counted: training days on the Health screen, each habit\'s days this week, the habit calendars, and what Corvo is told when he reads your health or habits. Nothing you logged has changed, only which week each day is counted in.' },
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'A gallery',
     changes: [
       { kind: 'new', text: 'There is a Gallery in the Menu, under "Life and practice". Press "Add a photo", pick one, and write a caption or a few lines about the day. Each photo is dated the moment you post it, and the gallery runs by date, newest first, under the month it belongs to. Press a photo to see it large with everything you wrote; from there you can change the words, step to the one before or after, or delete it.' },

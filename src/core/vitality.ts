@@ -1,4 +1,4 @@
-import { dayKey, type Health, type HealthEntry, type Item, type Muscle } from './items.ts';
+import { WEEKDAYS, dayKey, type Health, type HealthEntry, type Item, type Muscle } from './items.ts';
 
 /**
  * The arithmetic behind the Health screen: the week's training, how
@@ -27,8 +27,16 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 export const entriesOf = <K extends HealthEntry['kind']>(health: Health, kind: K) =>
   (health.entries.filter((entry) => entry.kind === kind) as Of<K>[]).sort((a, b) => a.day.localeCompare(b.day));
 
-/** The week is counted from Monday. */
-export const weekStart = (day: string) => dayAfter(day, -((noon(day).getDay() + 6) % 7));
+/**
+ * The day the week starts on, 0 for Sunday to 6 for Saturday. Saturday: the
+ * user's week runs Saturday to Friday, so a training week, a habit's week and
+ * the calendars are all counted from there. Change this one number to move it.
+ */
+export const WEEK_STARTS = 6;
+/** The seven days by name, in the order the week runs. */
+export const WEEK_DAYS = Array.from({ length: 7 }, (_, index) => WEEKDAYS[(WEEK_STARTS + index) % 7]);
+/** The first day of the week `day` is in. */
+export const weekStart = (day: string) => dayAfter(day, -((noon(day).getDay() - WEEK_STARTS + 7) % 7));
 
 /** This week's training: which of its seven days had a workout, against the target. */
 export function gymWeek(health: Health, today = dayKey()) {
