@@ -16,6 +16,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-22',
+    title: 'Pounds at the day\'s rate',
+    changes: [
+      { kind: 'fixed', text: 'Amounts in Egyptian pounds were converted at about 5 to the dollar, roughly a tenth of the real rate. The only pound rate on record was one worked out from a single bank statement row, and nothing had ever fetched a real one. Corvo now gets the day\'s rates the first time your finances are read each day, from the free service the expense tracker\'s own "Fetch latest" button uses, and stores them where that app reads them, so both show the same figures.' },
+      { kind: 'improved', text: 'It covers pounds, shekels and the currency of any account you have, and any other currency you name when recording a payment. A rate you type into the expense tracker yourself still comes first. If the service cannot be reached, the last rate stored is used, and Corvo is told where each rate came from and its date, so he can say when one is doubtful.' },
+    ],
+  },
+  {
     date: '2026-12-18',
     title: 'Done means off the list',
     changes: [

@@ -91,7 +91,7 @@ export interface Tracker {
     account: Account,
     txs: { account_id: string; date: string; amount: number; balance_after: number | null; created_at: string }[],
   ): { balance: number; asOf: string | null; method: string };
-  pickRates(rows: RateRow[]): Record<string, { quote: string; rate: number }>;
+  pickRates(rows: RateRow[]): Record<string, { quote: string; rate: number; source: RateRow['source']; date: string }>;
   suggestTransfers<T extends { id: string; account_id: string; date: string; amount: number; transfer_id: string | null }>(
     rows: T[],
     pool: T[],

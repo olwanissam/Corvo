@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { dayKey } from '../src/core/items.ts';
 import { ASSISTANT_NAME } from '../src/config.ts';
 import { check, cloud, missingCloudSettings, type Cloud } from './cloud.ts';
+import { freshRates, type RateStore } from './rates.ts';
 import { tracker, type Account, type Category, type ParsedStatement, type RateRow, type Rule, type Tracker } from './tracker.ts';
 
 /**
@@ -58,14 +59,36 @@ const accountsOf = async (db: Cloud) => check(await db.from('accounts').select('
 const categoriesOf = async (db: Cloud) =>
   check(await db.from('categories').select('id, name, is_transfer').order('sort_order')) as Category[];
 
-/** Units of each currency per one US dollar, chosen the way the expense tracker chooses them. */
-async function ratesOf(db: Cloud, lib: Tracker): Promise<Record<string, number>> {
-  const rows = check(
+/** Where a rate came from, in words the model can pass on. */
+const RATE_FROM: Record<RateRow['source'], string> = {
+  manual: 'entered by hand in the expense tracker',
+  api: 'the live rate',
+  derived: 'worked out from a bank statement row, so it may be well off',
+};
+
+/**
+ * Units of each currency per one US dollar, chosen the way the expense
+ * tracker chooses them, and where each came from. The day's live rates are
+ * fetched first when they are not stored yet; `also` names currencies an
+ * answer needs beyond those of the user's accounts.
+ */
+export async function ratesOf(db: Cloud, lib: Tracker, also: string[] = []) {
+  const stored = check(
     await db.from('exchange_rates').select('*').order('date', { ascending: false }).limit(1000),
   ) as RateRow[];
+  const store: RateStore = {
+    currencies: async () => (await accountsOf(db)).filter((account) => account.is_active).map((account) => account.currency),
+    async save(rows) {
+      check(await db.from('exchange_rates').upsert(rows, { onConflict: 'user_id,date,quote,source' }));
+    },
+  };
   const table: Record<string, number> = { USD: 1 };
-  for (const chosen of Object.values(lib.pickRates(rows))) table[chosen.quote] = chosen.rate;
-  return table;
+  const from: Record<string, string> = {};
+  for (const chosen of Object.values(lib.pickRates(await freshRates(stored, store, also)))) {
+    table[chosen.quote] = chosen.rate;
+    from[chosen.quote] = `${RATE_FROM[chosen.source]}, dated ${chosen.date}`;
+  }
+  return { table, from };
 }
 
 interface Sortable {
@@ -174,7 +197,7 @@ export async function categorizeOpen(month?: string) {
 /** Balances, net worth, and income and spending by month, all in US dollars. */
 export async function overview(month = monthOf(dayKey())) {
   const { db, lib } = await open();
-  const [accounts, categories, rates, txs] = await Promise.all([
+  const [accounts, categories, { table: rates, from: ratesFrom }, txs] = await Promise.all([
     accountsOf(db),
     categoriesOf(db),
     ratesOf(db, lib),
@@ -216,6 +239,7 @@ export async function overview(month = monthOf(dayKey())) {
   return {
     all_amounts_in: 'USD unless a currency is given',
     units_per_usd: rates,
+    rates_from: ratesFrom,
     currencies_without_a_rate: [...new Set(active.map((account) => account.currency))].filter((currency) => !rates[currency]),
     accounts: balances,
     net_worth: cents(balances.reduce((sum, row) => sum + (Number.isFinite(row.in_usd) ? row.in_usd : 0), 0)),
@@ -335,7 +359,7 @@ export async function addEntry(entry: Entry) {
   let amount = Math.abs(entry.amount);
   let original: { original_amount: number; original_currency: string } | undefined;
   if (currency && currency !== account.currency) {
-    const rates = await ratesOf(db, lib);
+    const { table: rates } = await ratesOf(db, lib, [currency, account.currency]);
     if (!rates[currency] || !rates[account.currency]) {
       throw new LedgerError(`There is no exchange rate to convert ${currency} into ${account.currency}. Ask for the amount in ${account.currency}.`);
     }
