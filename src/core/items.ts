@@ -48,9 +48,23 @@ export interface Paper {
   from?: string;
 }
 
+/** A photo in the gallery, with what the user wrote about it. The picture itself is at /api/photos/<id>/image, its thumbnail at .../thumb. See server/photos.ts. */
+export interface Photo {
+  id: string;
+  /** A caption, or a few lines of journal. May be empty. */
+  caption: string;
+  /** ISO timestamp of the moment it was posted, which is its date in the gallery. */
+  postedAt: string;
+  /** When what is written about it was last changed. */
+  editedAt: string;
+  /** The size of the kept copy in pixels, so the page can leave it the right room before it loads. */
+  width: number;
+  height: number;
+}
+
 /** Who made a change: the assistant answering on the screen or on Telegram, the user on the screen, the morning job search, or the nightly review. */
 export type Actor = 'assistant' | 'telegram' | 'screen' | 'search' | 'review';
-export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit' | 'guitar' | 'thought' | 'document';
+export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit' | 'guitar' | 'thought' | 'document' | 'photo';
 
 /** A place on the page: one of its screens, and one thing on that screen. */
 export interface Where {
@@ -425,9 +439,10 @@ export type ReplyEvent =
  * discussion mode with its saved topics, and the rest the screens in the Menu.
  * `consider` is the board of the user's own ideas; `ideas` the abilities the
  * assistant would like built for it; `documents` what it has written for the
- * user to read and send.
+ * user to read and send; `gallery` the user's photos and what they wrote
+ * about each.
  */
-export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'usage', 'voice', 'news'] as const;
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'gallery', 'usage', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;

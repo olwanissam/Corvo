@@ -20,6 +20,7 @@ import { Health } from './ui/Health';
 import { History } from './ui/History';
 import { Ideas } from './ui/Ideas';
 import { Documents } from './ui/Documents';
+import { Gallery } from './ui/Gallery';
 import { Memory } from './ui/Memory';
 import { Releases } from './ui/Releases';
 import { SpeechBubble } from './ui/SpeechBubble';
@@ -50,6 +51,7 @@ export function App() {
       <Consider />
       <Ideas />
       <Documents />
+      <Gallery />
       <Releases />
       <Health />
       <Habits />

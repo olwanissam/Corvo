@@ -5800,3 +5800,246 @@ body[data-arranging] .board-col {
     padding: 1.1rem 1.1rem;
   }
 }
+
+/*
+ * The gallery: photos by month, the newest first, each with the day it was
+ * posted and what was written about it.
+ */
+.gallery .history-panel {
+  width: min(62rem, 100%);
+}
+
+.gallery .spacer {
+  flex: 1;
+}
+
+.gallery header small {
+  opacity: 0.55;
+}
+
+.gallery header button.add {
+  width: auto;
+  height: auto;
+  padding: 0.45rem 1rem;
+  border: 1px solid rgb(116 236 255 / 0.45);
+  border-radius: 999px;
+  background: rgb(116 236 255 / 0.12);
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.3;
+  opacity: 1;
+}
+
+.gallery header button.add:hover:not(:disabled) {
+  background: rgb(116 236 255 / 0.2);
+}
+
+.gallery button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Squares of one size, as many to a row as fit. */
+.gallery .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.9rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery .tiles button {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0.8rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gallery .tiles img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 0.06);
+  object-fit: cover;
+  transition: filter 0.15s ease;
+}
+
+.gallery .tiles button:hover img {
+  filter: brightness(1.12);
+}
+
+.gallery .tiles time {
+  margin-top: 0.15rem;
+  font-size: 0.76rem;
+  opacity: 0.55;
+}
+
+/* Two lines of what was written; the rest is read with the photo open. */
+.gallery .tiles span {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.gallery .tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.gallery .tools button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.gallery .tools button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.gallery .tools button.main {
+  border-color: rgb(116 236 255 / 0.45);
+  background: rgb(116 236 255 / 0.12);
+}
+
+.gallery .tools button.quiet {
+  border-color: transparent;
+  background: none;
+  opacity: 0.6;
+}
+
+.gallery .tools button.quiet:hover {
+  opacity: 1;
+  color: #ffb4a8;
+}
+
+.gallery .tools button.danger {
+  border-color: rgb(255 180 168 / 0.5);
+  background: rgb(255 180 168 / 0.12);
+  color: #ffb4a8;
+}
+
+.gallery .tools small {
+  opacity: 0.6;
+}
+
+.gallery .problem {
+  max-width: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  color: #ffb4a8;
+  font-size: 0.9rem;
+  opacity: 1;
+}
+
+.gallery textarea {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 0.05);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.gallery textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A photo picked and being written about, before it is posted. */
+.gallery .compose {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+  margin: 0.75rem 0 1rem;
+  padding: 0.85rem;
+  border: 1px solid rgb(116 236 255 / 0.3);
+  border-radius: 1rem;
+  background: rgb(116 236 255 / 0.05);
+}
+
+.gallery .compose img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 0.7rem;
+  object-fit: cover;
+}
+
+.gallery .compose .tools {
+  margin-top: 0.5rem;
+}
+
+/* One photo, large, with the whole of what was written. */
+.gallery .photo {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
+  padding-top: 0.6rem;
+}
+
+.gallery .photo > .tools {
+  width: 100%;
+}
+
+.gallery .photo img {
+  justify-self: center;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(32rem, 52dvh);
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.gallery .photo time {
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
+
+.gallery .photo .words {
+  max-width: 44rem;
+  margin: 0;
+  padding: 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-aspect-ratio: 3/2) {
+  .gallery .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 0.7rem 0.5rem;
+  }
+
+  .gallery .compose {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 0.6rem;
+    padding: 0.6rem;
+  }
+
+  .gallery header {
+    gap: 0.5rem;
+  }
+}

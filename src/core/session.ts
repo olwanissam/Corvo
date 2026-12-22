@@ -31,6 +31,8 @@ export interface SessionState {
   jobs: boolean;
   /** An application the assistant has just written a résumé or note for, until the user has looked. */
   fresh: string | null;
+  /** The Gallery is open. */
+  gallery: boolean;
   /** The Documents screen is open. */
   documents: boolean;
   /** The document picked there to read, or none: the latest is then the one on the page. */
@@ -81,6 +83,7 @@ let state: SessionState = {
   consider: false,
   considerView: 'list',
   ideas: false,
+  gallery: false,
   documents: false,
   document: null,
   news: false,
@@ -211,6 +214,10 @@ export const session = {
     set({ document: id });
   },
 
+  showGallery(open: boolean) {
+    set({ gallery: open });
+  },
+
   showNews(open: boolean) {
     set({ news: open });
   },
@@ -241,7 +248,7 @@ export const session = {
 
   /** Close every screen that covers the character, as when it is called by name. */
   closeScreens() {
-    set({ history: false, memory: false, jobs: false, fresh: null, consider: false, ideas: false, documents: false, health: false, habits: false, guitar: false, news: false, usage: false, voice: false, activity: false });
+    set({ history: false, memory: false, jobs: false, fresh: null, consider: false, ideas: false, documents: false, gallery: false, health: false, habits: false, guitar: false, news: false, usage: false, voice: false, activity: false });
   },
 
   /** The user has the release notes in front of them. */

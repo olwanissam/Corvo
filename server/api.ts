@@ -7,12 +7,13 @@ import { calendarConnected, upcoming } from './calendar.ts';
 import { weatherFor } from './weather.ts';
 import { handleSpeak, hostedVoice, voiceSpeed } from './speech.ts';
 import { handleChat, handleFile } from './chat.ts';
-import { fail, readJson, send } from './http.ts';
+import { BodyTooLarge, fail, readBytes, readJson, send } from './http.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
 import { history } from './transcript.ts';
 import { memory } from './memory.ts';
 import { MAX_DOCUMENT, documents } from './documents.ts';
+import { MAX_CAPTION, MAX_IMAGE_BYTES, MAX_THUMB_BYTES, photos } from './photos.ts';
 import { reflect, startReflection } from './reflect.ts';
 import { opener } from './opener.ts';
 import { thinking } from './mind.ts';
@@ -61,6 +62,11 @@ startReminders();
  *   GET    /api/documents   what the assistant has written out for the user, and the résumé on file
  *   PATCH  /api/documents/:id { title, text } correct one
  *   DELETE /api/documents/:id remove one
+ *   GET    /api/photos      the gallery, the newest first
+ *   POST   /api/photos      { image, thumb, caption, width, height } post one; the two pictures in base64, already made small by the page
+ *   PATCH  /api/photos/:id  { caption } change what is written about one
+ *   DELETE /api/photos/:id  remove one, with its files
+ *   GET    /api/photos/:id/image, /api/photos/:id/thumb  the picture itself, and its thumbnail
  *   POST   /api/reflect     review recent conversations and tidy the memory now
  *   GET    /api/applications            job applications, and the résumé on file
  *   PATCH  /api/applications/:id        { status, followUpOn, note }
@@ -182,6 +188,47 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       if (!text) return fail(res, 400, 'A memory needs some text.');
       const kind = (MEMORY_KINDS as readonly unknown[]).includes(body.kind) ? (body.kind as MemoryKind) : 'about';
       return send(res, 201, memory.add(kind, text));
+    }
+  }
+  if (pathname === '/api/photos' && req.method === 'GET') {
+    await photos.ready;
+    return send(res, 200, photos.list());
+  }
+  if (pathname === '/api/photos' && req.method === 'POST') {
+    await photos.ready;
+    let body: Record<string, unknown>;
+    try {
+      /* Base64 is a third larger than what it carries, and the caption comes with it. */
+      body = JSON.parse((await readBytes(req, Math.ceil(((MAX_IMAGE_BYTES + MAX_THUMB_BYTES) * 4) / 3) + MAX_CAPTION * 6 + 2000)).toString('utf8')) as Record<string, unknown>;
+    } catch (error) {
+      return error instanceof BodyTooLarge ? fail(res, 413, 'That photo is too large to keep.') : fail(res, 400, 'That could not be read as a photo.');
+    }
+    const bytes = (value: unknown) => (typeof value === 'string' ? Buffer.from(value, 'base64') : Buffer.alloc(0));
+    const caption = typeof body.caption === 'string' ? body.caption : '';
+    if (caption.length > MAX_CAPTION) return fail(res, 400, `What is written about a photo can be ${MAX_CAPTION.toLocaleString('en-US')} characters at most.`);
+    const kept = photos.add({ image: bytes(body.image), thumb: bytes(body.thumb), caption, width: Number(body.width), height: Number(body.height) });
+    return typeof kept === 'string' ? fail(res, 400, kept) : send(res, 201, kept);
+  }
+  const picture = /^\/api\/photos\/([0-9a-f]+)\/(image|thumb)$/.exec(pathname);
+  if (picture && req.method === 'GET') {
+    await photos.ready;
+    const file = await photos.file(picture[1], picture[2] as 'image' | 'thumb');
+    if (!file) return fail(res, 404, 'No such photo.');
+    /* A photo never changes once posted, so the browser need not ask for it twice. Private: it is behind the sign-in. */
+    res.writeHead(200, { 'Content-Type': file.type, 'Content-Length': file.bytes.length, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+    res.end(file.bytes);
+    return true;
+  }
+  if (/^\/api\/photos\/[0-9a-f]+$/.test(pathname)) {
+    await photos.ready;
+    const id = pathname.slice('/api/photos/'.length);
+    if (req.method === 'DELETE') return photos.remove(id) ? send(res, 200, {}) : fail(res, 404, 'No such photo.');
+    if (req.method === 'PATCH') {
+      const body = (await readJson(req)) as Record<string, unknown>;
+      if (typeof body.caption !== 'string') return fail(res, 400, 'Give the caption.');
+      if (body.caption.length > MAX_CAPTION) return fail(res, 400, `What is written about a photo can be ${MAX_CAPTION.toLocaleString('en-US')} characters at most.`);
+      const changed = photos.change(id, body.caption);
+      return changed ? send(res, 200, changed) : fail(res, 404, 'No such photo.');
     }
   }
   if (pathname === '/api/documents' && req.method === 'GET') {
@@ -459,6 +506,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stopTopics = topics.onChange(() => res.write('event: topics\ndata: {}\n\n'));
   const stopMemory = memory.onChange(() => res.write('event: memories\ndata: {}\n\n'));
   const stopDocuments = documents.onChange(() => res.write('event: documents\ndata: {}\n\n'));
+  const stopPhotos = photos.onChange(() => res.write('event: photos\ndata: {}\n\n'));
   const stopThoughts = thoughts.onChange(() => res.write('event: thoughts\ndata: {}\n\n'));
   const jobsChanged = () => res.write('event: jobs\ndata: {}\n\n');
   const stopJobs = [applications.onChange(jobsChanged), jobSearch.onChange(jobsChanged)];
@@ -472,6 +520,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stopTopics();
     stopMemory();
     stopDocuments();
+    stopPhotos();
     stopThoughts();
     stopJobs.forEach((stop) => stop());
     stopActivity();

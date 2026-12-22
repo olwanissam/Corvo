@@ -17,6 +17,24 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-22',
+    title: 'A gallery',
+    changes: [
+      { kind: 'new', text: 'There is a Gallery in the Menu, under "Life and practice". Press "Add a photo", pick one, and write a caption or a few lines about the day. Each photo is dated the moment you post it, and the gallery runs by date, newest first, under the month it belongs to. Press a photo to see it large with everything you wrote; from there you can change the words, step to the one before or after, or delete it.' },
+      { kind: 'new', text: 'Photos are made small before they leave your phone or computer: a copy 1600 pixels on its longer side and a thumbnail for the grid, in place of the original, which is never uploaded and weighs many times as much. Shrinking a photo also drops what the camera wrote into the file, such as where it was taken.' },
+      { kind: 'new', text: 'Captions and their dates go into the database, and the pictures into a private storage folder beside it that only your account can read. This needs one new file run in the Supabase SQL editor, supabase/migrations/0007_photos.sql. Until it is run, the gallery works and is kept on the computer running Corvo.' },
+      { kind: 'new', text: 'Corvo can open the Gallery when asked. He does not see the photos or read what you wrote about them.' },
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'Sign in with Google',
+    changes: [
+      { kind: 'new', text: 'Corvo can be opened with your Google account in place of a password. The sign-in page shows Google\'s own button, and only the one account you name in the settings gets in: any other Google account is turned away, and so is the old password. A browser stays signed in for 30 days, as before.' },
+      { kind: 'new', text: 'It takes two lines in the .env file: a client ID you create once, free, in the Google Cloud console, and the address of the account allowed in. Until both are there, signing in works as it did. The steps are in .env.example.' },
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'Pounds at the day\'s rate',
     changes: [
       { kind: 'fixed', text: 'Amounts in Egyptian pounds were converted at about 5 to the dollar, roughly a tenth of the real rate. The only pound rate on record was one worked out from a single bank statement row, and nothing had ever fetched a real one. Corvo now gets the day\'s rates the first time your finances are read each day, from the free service the expense tracker\'s own "Fetch latest" button uses, and stores them where that app reads them, so both show the same figures.' },

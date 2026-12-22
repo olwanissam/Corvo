@@ -94,11 +94,12 @@ export function Board() {
       ],
     },
     {
-      title: 'Health and practice',
+      title: 'Life and practice',
       screens: [
         { name: 'Health', hint: 'Vitality, training, cardio, weight and medications', badge: '', open: () => session.showHealth(true) },
         { name: 'Habits', hint: 'How strong each habit is, and the days it was done', badge: '', open: () => session.showHabits(true) },
         { name: 'Guitar', hint: 'A tuner, a chord check and practice drills that listen as you play', badge: '', open: () => session.showGuitar(true) },
+        { name: 'Gallery', hint: 'Your photos, each with a caption or a few lines, by the day you posted it', badge: '', open: () => session.showGallery(true) },
       ],
     },
     {
@@ -146,7 +147,7 @@ export function Board() {
             {waiting > 0 && <span aria-label={`${waiting} saved to dig into`}>{waiting}</span>}
           </button>
           <div className="more" ref={more}>
-            <button aria-haspopup="menu" aria-expanded={menu} data-control="menu" title={`Every other screen: your work and ideas, health and practice, what ${ASSISTANT_NAME} keeps, and the app itself`} onClick={() => setMenu(!menu)}>
+            <button aria-haspopup="menu" aria-expanded={menu} data-control="menu" title={`Every other screen: your work and ideas, your health, practice and photos, what ${ASSISTANT_NAME} keeps, and the app itself`} onClick={() => setMenu(!menu)}>
               Menu
               {attention > 0 && <span aria-label={`${attention} new`}>{attention}</span>}
             </button>
