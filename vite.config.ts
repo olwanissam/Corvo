@@ -4,8 +4,8 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 
-/* The dev server reloads this file when server code changes; stop the old Telegram listener first. */
-const shared = globalThis as { stopCompanionTelegram?: () => void };
+/* The dev server reloads this file when server code changes; stop the old Telegram listener first, and call off an announcement of what is new that the old copy had not yet made. */
+const shared = globalThis as { stopCompanionTelegram?: () => void; stopCompanionNews?: () => void };
 
 /**
  * Serves the API from the dev server, so `npm run dev` is the whole app.
@@ -59,6 +59,9 @@ const api: Plugin = {
     const { startTelegram } = await import('./server/telegram.ts');
     shared.stopCompanionTelegram?.();
     shared.stopCompanionTelegram = startTelegram();
+    const { startNews } = await import('./server/news.ts');
+    shared.stopCompanionNews?.();
+    shared.stopCompanionNews = startNews();
   },
   async configurePreviewServer(server) {
     server.middlewares.use(await middleware());

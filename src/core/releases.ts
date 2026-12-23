@@ -17,6 +17,27 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-22',
+    title: 'One medication, several doses',
+    changes: [
+      { kind: 'new', text: 'A medication taken more than once a day, such as eye drops in the morning and at night, can be one entry with a dose at each time. Its row on the Medication card shows its name once and a tick for each dose, and each is ticked off by itself. The card counts what is left in doses.' },
+      { kind: 'new', text: 'To make one: press the + on a medication\'s row and give the time of the other dose, or tell Corvo ("the eye drops are at eight in the morning and ten at night"). He can also turn two entries you already have into one. A dose is taken off with the small × beside it, which shows when you point at the dose; down to one dose, it is an ordinary once-a-day medication again.' },
+      { kind: 'new', text: 'Each dose is reminded at its own time, spoken on the page and sent on Telegram, and the Done button under a Telegram reminder ticks that dose alone. Telling Corvo "I took the night drops" does the same.' },
+      { kind: 'new', text: 'A day counts as taken in the Health figures, and for a habit tied to the medication, once every dose of that day is ticked.' },
+      { kind: 'new', text: 'It needs one new file run in the Supabase SQL editor, supabase/migrations/0008_doses.sql. Run it before making the first such medication: until it is run, a list with a several-dose medication in it cannot be saved to the cloud and is kept on the computer running Corvo.' },
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'Photos and updates over Telegram',
+    changes: [
+      { kind: 'new', text: 'Send Corvo a photo on Telegram and it goes straight into your Gallery, dated the moment it arrives, with whatever you wrote under it as its caption. You do not need to open the app. He answers to say it is in, with a "Remove it" button in case it was not meant for the gallery.' },
+      { kind: 'new', text: 'To add or change the words afterwards, reply to the photo or to his message about it: what you write becomes the caption. A photo sent with nothing written is added all the same, and he asks for a caption by reply.' },
+      { kind: 'new', text: 'Telegram makes a photo small on the way, and that small copy is the one kept, so nothing needs resizing. Send it as a photo, not as a file: a file arrives whole, and he will ask for it again as a photo. Several photos sent together are added one by one, and only the first carries the caption. No model is asked for any of this, so posting a photo costs nothing.' },
+      { kind: 'new', text: 'When something is added to Corvo or changed in him, he tells you on Telegram what it is, in the words of these notes. The message comes from the running app once the change is live in it, not when the change is written, and each entry is sent once.' },
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'The week starts on Saturday',
     changes: [
       { kind: 'fixed', text: 'Corvo counted a week from Monday, so a gym session on Saturday or Sunday was put at the end of the week before, and "this week" came out wrong. A week now runs Saturday to Friday everywhere it is counted: training days on the Health screen, each habit\'s days this week, the habit calendars, and what Corvo is told when he reads your health or habits. Nothing you logged has changed, only which week each day is counted in.' },

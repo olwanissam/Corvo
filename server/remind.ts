@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dayKey, minutesLate, type Item } from '../src/core/items.ts';
+import { dayKey, minutesLate, moments, type Item, type Moment } from '../src/core/items.ts';
 import { store } from './store.ts';
 import { tellOnTelegram } from './telegram.ts';
 
@@ -10,6 +10,8 @@ import { tellOnTelegram } from './telegram.ts';
  * reminder comes due, but only while it is open. This sends the same thing
  * to the user's Telegram chat at its time, with a Done button, so it
  * arrives whether a page is open or not. No request to the model is made.
+ * A medication taken several times a day is sent at each dose's time, and
+ * the button under each ticks that dose alone.
  *
  * It can only send while this server is running. One that came due while
  * it was off is still sent when it starts, up to an hour late and said as
@@ -23,7 +25,7 @@ const LATE_LIMIT_MIN = 60;
 /** Up to this late it is said as the present. */
 const ON_TIME_MIN = 5;
 
-/** What has been sent: an item's id, and the day and time it was sent for. A time moved later in the day is sent again. */
+/** What has been sent: an item's id (with the dose's time after an @, for one dose of several), and the day and time it was sent for. A time moved later in the day is sent again. */
 type Sent = Record<string, string>;
 
 function load(): Sent {
@@ -57,27 +59,28 @@ const sending = new Set<string>();
  * sent. `tell` resolves false when there is no Telegram chat to send to, in
  * which case nothing is marked and the next check tries again.
  */
-export async function remindCheck(tell: typeof tellOnTelegram = tellOnTelegram, now = new Date()): Promise<Item[]> {
+export async function remindCheck(tell: typeof tellOnTelegram = tellOnTelegram, now = new Date()): Promise<Moment[]> {
   await store.ready;
   const today = dayKey(now);
   const sent = load();
-  const told: Item[] = [];
+  const told: Moment[] = [];
   /* Written as each one goes, from the file as it then stands, so that a slow send does not undo a later one's mark. Earlier days are dropped. */
   const mark = (id: string, stamp: string) => save(Object.fromEntries(Object.entries({ ...load(), [id]: stamp }).filter(([, kept]) => kept.startsWith(today))));
-  for (const item of store.list()) {
+  for (const item of store.list().flatMap(moments)) {
     const late = minutesLate(item, now);
     const stamp = `${today} ${item.time}`;
-    if (late === null || late > LATE_LIMIT_MIN || sent[item.id] === stamp || sending.has(item.id)) continue;
-    sending.add(item.id);
+    const key = item.dose ? `${item.id}@${item.dose}` : item.id;
+    if (late === null || late > LATE_LIMIT_MIN || sent[key] === stamp || sending.has(key)) continue;
+    sending.add(key);
     try {
-      if (await tell(reminderText(item, late), { done: `${item.id}:${today}` })) {
-        mark(item.id, stamp);
+      if (await tell(reminderText(item, late), { done: `${item.id}:${today}${item.dose ? `:${item.dose}` : ''}` })) {
+        mark(key, stamp);
         told.push(item);
       }
     } catch (error) {
       console.error('[remind]', error instanceof Error ? error.message : error);
     } finally {
-      sending.delete(item.id);
+      sending.delete(key);
     }
   }
   return told;

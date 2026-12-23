@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { APPLICATION_STATUSES, KINDS, SCREENS, dayKey, isClock, isDay, isDone, type Application, type ApplicationStatus, type Finding, type Kind, type Origin, type PageState, type Screen, type ScreenControl } from '../src/core/items.ts';
+import { APPLICATION_STATUSES, KINDS, SCREENS, clockTimes, dayKey, dosesOf, isClock, isDay, isDone, timesInWords, withDoseTimes, type Application, type ApplicationStatus, type Finding, type Kind, type Origin, type PageState, type Screen, type ScreenControl } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
 import { MAX_DOCUMENT, RESUME_ID, documents, sizeInWords } from './documents.ts';
 import type { Paper } from '../src/core/items.ts';
@@ -55,7 +55,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         },
         time: {
           type: ['string', 'null'],
-          description: "Time of day in 24-hour HH:MM, such as '09:00', or null when the user gave none. Tasks have no time.",
+          description: "Time of day in 24-hour HH:MM, such as '09:00', or null when the user gave none. Tasks have no time. A medication taken more than once a day is one item, not several: give all its times separated by commas, such as '08:00, 22:00', and each becomes a dose that is ticked off by itself.",
         },
         date: {
           type: ['string', 'null'],
@@ -75,7 +75,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'update_item',
     description:
-      "Change an item you already track, identified by the id shown in square brackets in the current state. Use it to tick something off when the user says they did it or took it (done: true), to undo that (done: false), or to change its wording, time or importance. Pass null for every field that should stay as it is.",
+      "Change an item you already track, identified by the id shown in square brackets in the current state. Use it to tick something off when the user says they did it or took it (done: true), to undo that (done: false), or to change its wording, time or importance. Pass null for every field that should stay as it is. A medication listed with several doses a day is ticked one dose at a time: say which with `dose`.",
     strict: true,
     input_schema: {
       type: 'object',
@@ -84,7 +84,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         text: { type: ['string', 'null'] },
         time: {
           type: ['string', 'null'],
-          description: "24-hour HH:MM to set the time, an empty string to remove it, null to leave it unchanged.",
+          description: "24-hour HH:MM to set the time, an empty string to remove it, null to leave it unchanged. For a medication, several times separated by commas ('08:00, 22:00') make it one item with a dose at each; a single time makes it once a day again.",
         },
         date: {
           type: ['string', 'null'],
@@ -97,8 +97,12 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         },
         important: { type: ['boolean', 'null'] },
         done: { type: ['boolean', 'null'] },
+        dose: {
+          type: ['string', 'null'],
+          description: "Only for a medication with several doses a day: the HH:MM of the dose that `done` is about, as listed in the current state. Null for anything else, and null with `done` when the user means every dose of the day.",
+        },
       },
-      required: ['id', 'text', 'time', 'date', 'repeat', 'important', 'done'],
+      required: ['id', 'text', 'time', 'date', 'repeat', 'important', 'done', 'dose'],
       additionalProperties: false,
     },
   },
@@ -630,7 +634,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add the photos there themselves), usage (what the model has cost), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), usage (what the model has cost), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
@@ -774,6 +778,19 @@ export function workingOn(name: string, input: unknown): string | null {
 }
 
 /** Run one tool call. The input comes from the model, so every field is checked before use. */
+/**
+ * The times in what a medication's `time` was given as: null when it is one
+ * time or none, the times when it is several ("08:00, 22:00"), and 'bad'
+ * when it is several and one of them is not a time.
+ */
+function timesGiven(value: unknown): string[] | 'bad' | null {
+  if (typeof value !== 'string' || !/[,;]|\band\b/.test(value)) return null;
+  const parts = value.split(/[,;]|\band\b/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2) return null;
+  if (!parts.every(isClock)) return 'bad';
+  return clockTimes(parts).length > 1 ? clockTimes(parts) : null;
+}
+
 export async function runTool(name: string, input: unknown, turn: Turn): Promise<Outcome> {
   const args = (input ?? {}) as Record<string, unknown>;
   try {
@@ -1287,15 +1304,19 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
   if (name === 'add_item') {
     const text = typeof args.text === 'string' ? args.text.trim() : '';
     if (!KINDS.includes(args.kind as Kind) || !text) return problem('add_item needs a kind and a non-empty text.');
-    if (args.time != null && !isClock(args.time)) return problem('time must be 24-hour HH:MM, or null.');
-    if (args.date != null && !isDay(args.date)) return problem('date must be YYYY-MM-DD, or null.');
     const kind = args.kind as Kind;
+    /* A medication taken more than once a day comes with its times in one string. */
+    const times = kind === 'medication' ? timesGiven(args.time) : null;
+    if (times === 'bad') return problem("Each time must be 24-hour HH:MM, with commas between several, such as '08:00, 22:00'.");
+    if (!times && args.time != null && !isClock(args.time)) return problem('time must be 24-hour HH:MM, or null.');
+    if (args.date != null && !isDay(args.date)) return problem('date must be YYYY-MM-DD, or null.');
     const repeat = kind !== 'medication' && (args.repeat === 'daily' || args.repeat === 'weekly') ? args.repeat : undefined;
     const item = store.add(
       {
         kind,
         text,
         time: kind !== 'task' && isClock(args.time) ? args.time : undefined,
+        ...(times && { times }),
         /* A repeating item has no single date; a weekly one keeps the weekday of the date given. */
         date: kind !== 'medication' && !repeat && isDay(args.date) && args.date !== dayKey() ? args.date : undefined,
         repeat,
@@ -1310,10 +1331,28 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
   if (name === 'update_item') {
     const patch: ItemPatch = {};
     if (typeof args.text === 'string' && args.text.trim()) patch.text = args.text.trim();
+    const current = store.list().find((item) => item.id === String(args.id));
+    const times = current?.kind === 'medication' ? timesGiven(args.time) : null;
+    if (times === 'bad') return problem("Each time must be 24-hour HH:MM, with commas between several, such as '08:00, 22:00'.");
     if (args.time === '') patch.time = undefined;
+    else if (times && current) patch.doses = withDoseTimes(current, times).doses;
     else if (args.time != null) {
       if (!isClock(args.time)) return problem('time must be 24-hour HH:MM, an empty string, or null.');
       patch.time = args.time;
+    }
+    /* One dose of several: ticked by itself, after whatever else was asked for. */
+    const dose = typeof args.dose === 'string' && args.dose.trim() ? args.dose.trim() : null;
+    if (dose && typeof args.done === 'boolean') {
+      const doses = current ? dosesOf(patch.doses ? { ...current, doses: patch.doses } : current).map((entry) => entry.time) : [];
+      if (!current) return unknownId(args.id);
+      if (doses.length === 0) return problem(`${JSON.stringify(current.text)} has no separate doses, so leave dose as null to tick it off.`);
+      if (!doses.includes(dose)) return problem(`${JSON.stringify(current.text)} has no dose at ${dose}. Its doses are at ${timesInWords(doses)}.`);
+      if (Object.keys(patch).length > 0 || typeof args.important === 'boolean') {
+        if (typeof args.important === 'boolean') patch.important = args.important;
+        store.update(current.id, patch, origin);
+      }
+      const ticked = store.tick(current.id, dose, args.done, origin);
+      return ticked ? { content: JSON.stringify(ticked) } : unknownId(args.id);
     }
     if (args.date === '') patch.date = undefined;
     else if (args.date != null) {

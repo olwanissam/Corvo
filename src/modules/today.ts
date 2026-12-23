@@ -2,6 +2,7 @@ import { assistant } from '../core/assistant';
 import { board, type CardId } from '../core/board';
 import { calendar, clockOf, eventsOn } from '../core/calendar';
 import { weather } from '../core/weather';
+import { dosesOf, moments, timesInWords } from '../core/items';
 import { isDone, isLater, knowledge, listOf, type Item } from '../core/knowledge';
 import type { AssistantModule } from '../core/modules';
 import { topics } from '../core/topics';
@@ -45,7 +46,8 @@ function lineFor(card: CardId): string | null {
   }
   const all = listOf(card).filter((item) => !isLater(item));
   if (all.length === 0) return null;
-  const open = all.filter((item) => !isDone(item));
+  /* A medication taken several times a day is still to take for as long as one of its doses is, and is said with the doses that are left. */
+  const open = all.filter((item) => !isDone(item)).map((item) => (dosesOf(item).length > 0 ? { ...item, time: timesInWords(moments(item).filter((dose) => !isDone(dose)).map((dose) => dose.time ?? '')) } : item));
 
   if (card === 'medication') {
     return open.length

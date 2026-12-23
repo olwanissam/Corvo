@@ -1,4 +1,4 @@
-import { dayKey, isDone, sortItems, type Change, type Item, type Kind } from './items';
+import { clockTimes, dayKey, isDone, settled, sortItems, withDoseTimes, type Change, type Item, type Kind } from './items';
 
 /**
  * The browser's view of what the assistant keeps track of. The server owns
@@ -144,7 +144,8 @@ export const knowledge = {
   toggleDone(id: string) {
     const doneOn = items.some((item) => item.id === id && isDone(item)) ? null : dayKey();
     edit(
-      items.map((item) => (item.id === id ? { ...item, doneOn: doneOn ?? undefined } : item)),
+      /* A medication with several doses is ticked, or unticked, dose and all. */
+      items.map((item) => (item.id === id ? settled({ ...item, doneOn: doneOn ?? undefined, ...(item.doses && { doses: item.doses.map((dose) => ({ ...dose, doneOn: doneOn ?? undefined })) }) }) : item)),
       `/api/items/${id}`,
       'PATCH',
       { doneOn },
@@ -161,13 +162,44 @@ export const knowledge = {
     );
   },
 
-  markAnnounced(id: string) {
+  /** Note that it has been spoken of today; with `dose`, that one dose of a medication taken several times a day. */
+  markAnnounced(id: string, dose?: string) {
     const announcedOn = dayKey();
+    if (dose) {
+      return edit(
+        items.map((item) => (item.id === id ? settled({ ...item, doses: item.doses?.map((entry) => (entry.time === dose ? { ...entry, announcedOn } : entry)) }) : item)),
+        `/api/items/${id}`,
+        'PATCH',
+        { dose, announced: true },
+      );
+    }
     edit(
       items.map((item) => (item.id === id ? { ...item, announcedOn } : item)),
       `/api/items/${id}`,
       'PATCH',
       { announcedOn },
+    );
+  },
+
+  /** Tick or untick one dose of a medication taken several times a day. */
+  toggleDose(id: string, dose: string) {
+    const done = !items.find((item) => item.id === id)?.doses?.some((entry) => entry.time === dose && entry.doneOn === dayKey());
+    edit(
+      items.map((item) => (item.id === id ? settled({ ...item, doses: item.doses?.map((entry) => (entry.time === dose ? { ...entry, doneOn: done ? dayKey() : undefined } : entry)) }) : item)),
+      `/api/items/${id}`,
+      'PATCH',
+      { dose, done },
+    );
+  },
+
+  /** Set the times a medication is taken at: one makes it once a day, two or more give it a dose at each. A time it already had keeps its tick. */
+  setDoseTimes(id: string, times: string[]) {
+    if (clockTimes(times).length === 0) return;
+    edit(
+      items.map((item) => (item.id === id ? withDoseTimes(item, times) : item)),
+      `/api/items/${id}`,
+      'PATCH',
+      { doses: clockTimes(times) },
     );
   },
 };

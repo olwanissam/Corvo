@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { APPLICATION_STATUSES, KINDS, isClock, isDay, type ApplicationStatus, type Kind } from '../src/core/items.ts';
+import { APPLICATION_STATUSES, KINDS, clockTimes, isClock, isDay, withDoseTimes, type ApplicationStatus, type Kind } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
 import { resumeAsWord, resumeFileName } from './docx.ts';
 import { JobSearchError, jobSearch, searchJobs, startJobSearch } from './jobsearch.ts';
@@ -42,8 +42,8 @@ startReminders();
  *   POST   /api/chat        talk to the assistant
  *   POST   /api/file        the same, with a file attached (a form: file, text, mode)
  *   GET    /api/items       everything it keeps track of
- *   POST   /api/items       add an item from a card
- *   PATCH  /api/items/:id   change one
+ *   POST   /api/items       add an item from a card; { times } for a medication taken more than once a day
+ *   PATCH  /api/items/:id   change one; { doses } sets a medication's dose times, { dose, done } ticks one dose, { dose, announced } notes it was spoken of
  *   DELETE /api/items/:id   remove one
  *   POST   /api/items/restore  put back one that was just removed
  *   GET    /api/topics      things saved to dig into later
@@ -137,6 +137,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
           kind: body.kind as Kind,
           text,
           time: isClock(body.time) ? body.time : undefined,
+          ...(body.kind === 'medication' && Array.isArray(body.times) && { times: clockTimes(body.times) }),
           repeat: body.kind !== 'medication' && body.repeat === 'daily' ? 'daily' : undefined,
           important: body.important === true ? true : undefined,
         },
@@ -168,6 +169,8 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
           ...(body.important === true && { important: true }),
           ...(isDay(body.doneOn) && { doneOn: body.doneOn }),
           ...(isDay(body.announcedOn) && { announcedOn: body.announcedOn }),
+          /* A medication's doses, as they stood: `settled` in the store drops whatever is not one. */
+          ...(kind === 'medication' && Array.isArray(body.doses) && { doses: (body.doses as Record<string, unknown>[]).filter((dose) => dose && isClock(dose.time)).map((dose) => ({ time: dose.time as string, ...(isDay(dose.doneOn) && { doneOn: dose.doneOn }), ...(isDay(dose.announcedOn) && { announcedOn: dose.announcedOn }) })) }),
         },
         'screen',
       ),
@@ -475,6 +478,21 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   const id = /^\/api\/items\/([\w-]+)$/.exec(pathname)?.[1];
   if (id && req.method === 'PATCH') {
     const body = (await readJson(req)) as Record<string, unknown>;
+    /* One dose of a medication taken several times a day: ticked, unticked, or noted as spoken of. */
+    if (isClock(body.dose)) {
+      const item = typeof body.done === 'boolean' ? store.tick(id, body.dose, body.done, 'screen') : body.announced === true ? store.announced(id, body.dose, 'screen') : null;
+      return item ? send(res, 200, item) : fail(res, 404, 'No such dose.');
+    }
+    /* The times of a medication's doses: one is its time, two or more make it a medication with doses. A time it already had keeps its tick. */
+    if (Array.isArray(body.doses)) {
+      const current = store.list().find((item) => item.id === id);
+      if (!current) return fail(res, 404, 'No such item.');
+      const times = clockTimes(body.doses);
+      if (current.kind !== 'medication' || times.length === 0) return fail(res, 400, 'Give the times of the doses of a medication.');
+      const next = withDoseTimes(current, times);
+      const item = store.update(id, next.doses ? { doses: next.doses } : { doses: undefined, time: next.time, doneOn: next.doneOn, announcedOn: next.announcedOn }, 'screen');
+      return item ? send(res, 200, item) : fail(res, 404, 'No such item.');
+    }
     const patch: ItemPatch = {};
     /* null clears a field; a missing key leaves it alone. */
     for (const key of ['text', 'time', 'date', 'doneOn', 'announcedOn'] as const) {

@@ -1,5 +1,6 @@
 import { board } from '../core/board';
 import { calendar, startOf } from '../core/calendar';
+import { moments } from '../core/items';
 import { clockKey, dayKey, isDone, isLater, knowledge } from '../core/knowledge';
 import type { AssistantModule } from '../core/modules';
 
@@ -31,7 +32,7 @@ export const reminders: AssistantModule = {
       if (mood === 'speaking' || mood === 'thinking' || mood === 'listening') return;
 
       const now = minutes(clockKey());
-      const due = knowledge.getItems().find((item) => {
+      const due = knowledge.getItems().flatMap(moments).find((item) => {
         if (item.kind === 'task' || !item.time || isDone(item) || isLater(item) || item.announcedOn === dayKey()) return false;
         const late = now - minutes(item.time);
         return late >= 0 && late <= LATE_LIMIT_MIN;
@@ -52,7 +53,7 @@ export const reminders: AssistantModule = {
         return;
       }
 
-      knowledge.markAnnounced(due.id);
+      knowledge.markAnnounced(due.id, due.dose);
       const done = board.peek(due.kind);
       assistant.react('surprised', 600);
       await assistant.say(

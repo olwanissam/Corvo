@@ -4,7 +4,7 @@ import { ALL_CARDS, SIDES, board, type CardId, type Side } from '../core/board';
 import { calendar, clockOf, eventsOn } from '../core/calendar';
 import { weather } from '../core/weather';
 import { TASK_GROUPS, isDone, isLater, knowledge, listOf, repeatLabel, taskGroup, tasksByName, type Item, type Kind } from '../core/knowledge';
-import { WEEKDAYS } from '../core/items';
+import { WEEKDAYS, dosesOf, moments } from '../core/items';
 import { ideas } from '../core/ideas';
 import { jobs } from '../core/jobs';
 import { activityLog } from '../core/activity';
@@ -406,7 +406,15 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
   const [text, setText] = useState('');
   const [time, setTime] = useState('');
   const [daily, setDaily] = useState(false);
-  const left = mine.filter((item) => !isDone(item) && !isLater(item)).length;
+  /* What is left is counted in doses: a medication taken twice a day with one dose taken has one left. */
+  const left = mine.flatMap(moments).filter((item) => !isDone(item) && !isLater(item)).length;
+  /* The medication a dose is being added to, and the time being picked for it. */
+  const [adding, setAdding] = useState<{ id: string; time: string } | null>(null);
+  const addDose = (item: Item) => {
+    if (adding?.id !== item.id || !adding.time) return;
+    knowledge.setDoseTimes(item.id, [...(dosesOf(item).length > 0 ? dosesOf(item).map((dose) => dose.time) : item.time ? [item.time] : []), adding.time]);
+    setAdding(null);
+  };
   const finished = kind === 'medication' ? 0 : mine.filter(isDone).length;
   /* With nothing done there is nothing to show, and the next thing ticked should leave like any other. */
   useEffect(() => {
@@ -468,15 +476,54 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
                   /* As it is now: a row on its way out is drawn ticked, where it stood while it was open. */
                   const item = now.get(placed.id) ?? placed;
                   return (
-                    <Fold key={item.id} entering={entering} leaving={leaving} data-id={item.id} data-done={isDone(item)}>
-                      <label>
-                        <input type="checkbox" checked={isDone(item)} onChange={() => tick(item)} />
-                        <span>
-                          {item.text}
-                          {/* On a line of its own, so a date never squeezes the text into a column of single words. */}
-                          {(item.time || dayOf(placed, section.id)) && <time>{[dayOf(placed, section.id), item.time].filter(Boolean).join(' ')}</time>}
-                        </span>
-                      </label>
+                    <Fold key={item.id} entering={entering} leaving={leaving} data-id={item.id} data-done={isDone(item)} data-doses={dosesOf(item).length || undefined}>
+                      {dosesOf(item).length > 0 ? (
+                        /* Taken more than once a day: its name once, and a tick for each dose at its time. */
+                        <div className="dosed" role="group" aria-label={`${item.text}, ${dosesOf(item).length} doses a day`}>
+                          <span>{item.text}</span>
+                          <ul className="doses">
+                            {moments(item).map((dose) => (
+                              <li key={dose.time} data-done={isDone(dose)}>
+                                <label>
+                                  <input type="checkbox" checked={isDone(dose)} onChange={() => knowledge.toggleDose(item.id, dose.dose!)} aria-label={`${item.text}, the ${dose.time} dose`} />
+                                  <time>{dose.time}</time>
+                                </label>
+                                <button className="drop" aria-label={`Remove the ${dose.time} dose of ${item.text}`} title="Remove this dose" onClick={() => knowledge.setDoseTimes(item.id, dosesOf(item).map((entry) => entry.time).filter((time) => time !== dose.time))}>
+                                  ×
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : (
+                        <label>
+                          <input type="checkbox" checked={isDone(item)} onChange={() => tick(item)} />
+                          <span>
+                            {item.text}
+                            {/* On a line of its own, so a date never squeezes the text into a column of single words. */}
+                            {(item.time || dayOf(placed, section.id)) && <time>{[dayOf(placed, section.id), item.time].filter(Boolean).join(' ')}</time>}
+                          </span>
+                        </label>
+                      )}
+                      {kind === 'medication' &&
+                        (adding?.id === item.id ? (
+                          <form
+                            className="dose-add"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              addDose(item);
+                            }}
+                          >
+                            <input type="time" value={adding.time} onChange={(event) => setAdding({ id: item.id, time: event.target.value })} aria-label={`Time of another dose of ${item.text}`} autoFocus onKeyDown={(event) => event.key === 'Escape' && setAdding(null)} />
+                            <button type="submit" disabled={!adding.time} aria-label="Add this dose" title="Add this dose">
+                              ✓
+                            </button>
+                          </form>
+                        ) : (
+                          <button className="dose-more" aria-label={`Add another dose of ${item.text}`} title="Taken more than once a day? Add another dose at its own time." onClick={() => setAdding({ id: item.id, time: '' })}>
+                            +
+                          </button>
+                        ))}
                       {kind !== 'medication' && (
                         <button
                           className="repeat"

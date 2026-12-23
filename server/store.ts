@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { WEEKDAYS, dayKey, type Change, type Item, type Kind, type Origin, type Repeat } from '../src/core/items.ts';
+import { WEEKDAYS, clockTimes, dayKey, dosesOf, isClock, isDay, settled, timesInWords, type Change, type Dose, type Item, type Kind, type Origin, type Repeat } from '../src/core/items.ts';
 import { activity, clip } from './activity.ts';
 import { synced } from './synced.ts';
 
@@ -23,9 +23,20 @@ interface Row {
   /* Only sent once some item repeats, so the table works before migration 0003 has been run. */
   repeat?: string | null;
   weekday?: number | null;
+  /* Only sent once some medication has several doses, so the table works before migration 0008 has been run. */
+  doses?: unknown;
 }
 
 const anyRepeats = (): boolean => items.get().some((item) => item.repeat);
+const anyDoses = (): boolean => items.get().some((item) => item.doses);
+
+/** Doses as they come back from the table: whatever is not a time, or not a day, is left out. */
+function readDoses(value: unknown): Dose[] {
+  if (!Array.isArray(value)) return [];
+  return (value as Record<string, unknown>[])
+    .filter((dose) => dose && isClock(dose.time))
+    .map((dose) => ({ time: dose.time as string, ...(isDay(dose.doneOn) && { doneOn: dose.doneOn }), ...(isDay(dose.announcedOn) && { announcedOn: dose.announcedOn }) }));
+}
 
 const items = synced<Item, Row>({
   name: 'knowledge',
@@ -40,19 +51,22 @@ const items = synced<Item, Row>({
     done_on: item.doneOn ?? null,
     announced_on: item.announcedOn ?? null,
     ...(anyRepeats() && { repeat: item.repeat ?? null, weekday: item.weekday ?? null }),
+    ...(anyDoses() && { doses: item.doses ?? null }),
   }),
-  fromRow: (row) => ({
-    id: row.id,
-    kind: row.kind,
-    text: row.text,
-    ...(row.time && { time: row.time }),
-    ...(row.date && { date: row.date }),
-    ...(row.important && { important: true }),
-    ...(row.done_on && { doneOn: row.done_on }),
-    ...(row.announced_on && { announcedOn: row.announced_on }),
-    ...((row.repeat === 'daily' || row.repeat === 'weekly') && { repeat: row.repeat }),
-    ...(row.repeat === 'weekly' && typeof row.weekday === 'number' && { weekday: row.weekday }),
-  }),
+  fromRow: (row) =>
+    settled({
+      id: row.id,
+      kind: row.kind,
+      text: row.text,
+      ...(row.time && { time: row.time }),
+      ...(row.date && { date: row.date }),
+      ...(row.important && { important: true }),
+      ...(row.done_on && { doneOn: row.done_on }),
+      ...(row.announced_on && { announcedOn: row.announced_on }),
+      ...((row.repeat === 'daily' || row.repeat === 'weekly') && { repeat: row.repeat }),
+      ...(row.repeat === 'weekly' && typeof row.weekday === 'number' && { weekday: row.weekday }),
+      ...(readDoses(row.doses).length > 1 && { doses: readDoses(row.doses) }),
+    }),
 });
 
 function save(next: Item[], change: Change) {
@@ -60,7 +74,7 @@ function save(next: Item[], change: Change) {
   listeners.forEach((listener) => listener(change));
 }
 
-export type ItemPatch = Partial<Pick<Item, 'text' | 'time' | 'date' | 'repeat' | 'weekday' | 'important' | 'doneOn' | 'announcedOn'>>;
+export type ItemPatch = Partial<Pick<Item, 'text' | 'time' | 'date' | 'repeat' | 'weekday' | 'important' | 'doneOn' | 'announcedOn' | 'doses'>>;
 
 /* For the activity log. */
 const named = (item: Item) => `the ${item.kind} "${clip(item.text, 100)}"`;
@@ -72,7 +86,7 @@ function when(item: Item) {
     item.repeat === 'daily' && 'every day',
     item.repeat === 'weekly' && `every ${WEEKDAYS[item.weekday ?? 0]}`,
     item.date && `on ${niceDay(item.date)}`,
-    item.time && `at ${item.time}`,
+    dosesOf(item).length > 0 ? `at ${timesInWords(dosesOf(item).map((dose) => dose.time))}` : item.time && `at ${item.time}`,
   ]
     .filter(Boolean)
     .join(' ');
@@ -82,7 +96,12 @@ function when(item: Item) {
 function describeChange(before: Item, after: Item) {
   const said: string[] = [];
   if (before.text !== after.text) said.push(`Reworded ${named(before)} to "${clip(after.text, 100)}"`);
-  if (before.doneOn !== after.doneOn) {
+  /* The doses whose tick changed, among those the medication had before and still has. One dose, or some of them, is said dose by dose; all of them at once is the medication as a whole. */
+  const was = new Map(dosesOf(before).map((dose) => [dose.time, dose.doneOn]));
+  const ticked = dosesOf(after).filter((dose) => was.has(dose.time) && was.get(dose.time) !== dose.doneOn);
+  if (ticked.length > 0 && ticked.length < dosesOf(after).length) {
+    for (const dose of ticked) said.push(`${dose.doneOn === dayKey() ? 'Marked as taken' : 'Marked as not taken'} the ${dose.time} dose of ${named(after)}`);
+  } else if (before.doneOn !== after.doneOn) {
     const done = after.doneOn === dayKey();
     said.push(`${after.kind === 'medication' ? (done ? 'Marked as taken' : 'Marked as not taken') : done ? 'Ticked off' : 'Unticked'} ${named(after)}`);
   }
@@ -112,29 +131,56 @@ export const store = {
     return items.get().filter((item) => item.kind === 'medication' || item.repeat || !item.doneOn || item.doneOn === today);
   },
 
+  /** `times`, for a medication taken more than once a day: a dose at each. One time alone is the item's time. */
   add(
-    input: { kind: Kind; text: string; time?: string; date?: string; repeat?: Repeat; weekday?: number; important?: boolean },
+    input: { kind: Kind; text: string; time?: string; times?: string[]; date?: string; repeat?: Repeat; weekday?: number; important?: boolean },
     origin: Origin,
   ): Item {
-    const item: Item = { id: randomBytes(4).toString('hex'), ...input };
+    const { times, ...rest } = input;
+    const item: Item = settled({ id: randomBytes(4).toString('hex'), ...rest, ...(rest.kind === 'medication' && times && { doses: clockTimes(times).map((time) => ({ time })) }) });
     save([...store.list(), item], { kind: item.kind, origin });
     activity.note({ where: { screen: 'today', id: item.id }, area: 'item', by: origin, text: `Added ${named(item)}${when(item) ? `, ${when(item)}` : ''}`, undo: { how: 'item-added', id: item.id } });
     return item;
   },
 
-  /** Apply a patch; a key set to undefined clears that field. Returns null when the id is unknown. */
+  /**
+   * Apply a patch; a key set to undefined clears that field. Returns null
+   * when the id is unknown. For a medication with several doses, `doses`
+   * says exactly how they stand; without it, `doneOn` ticks or unticks every
+   * dose at once, and a single `time` makes it one dose a day again.
+   */
   update(id: string, patch: ItemPatch, origin: Origin): Item | null {
     const current = items.get().find((item) => item.id === id);
     if (!current) return null;
-    const next = { ...current, ...patch };
+    const merged = { ...current, ...patch };
+    if (current.doses && !('doses' in patch)) {
+      if ('time' in patch) merged.doses = patch.time ? [{ time: patch.time, doneOn: current.doneOn }] : [];
+      else if ('doneOn' in patch) merged.doses = current.doses.map((dose) => ({ ...dose, doneOn: patch.doneOn }));
+    }
+    const next = settled(merged);
     save(store.list().map((item) => (item.id === id ? next : item)), { kind: next.kind, origin });
     const text = describeChange(current, next);
     if (text) {
-      /* What the changed fields held before; a field that was not set goes back to not set. */
-      const before = Object.fromEntries(Object.keys(patch).map((key) => [key, current[key as keyof Item] ?? null]));
+      /* What the changed fields held before; a field that was not set goes back to not set. With doses on either side, they and what follows from them go back together. */
+      const keys = [...new Set([...Object.keys(patch), ...(current.doses || next.doses ? ['doses', 'time', 'doneOn', 'announcedOn'] : [])])];
+      const before = Object.fromEntries(keys.map((key) => [key, current[key as keyof Item] ?? null]));
       activity.note({ where: { screen: 'today', id: id }, area: 'item', by: origin, text, undo: { how: 'item-changed', id, before } });
     }
     return next;
+  },
+
+  /** Tick or untick one dose of a medication taken several times a day, by its time. Null when there is no such medication or dose. */
+  tick(id: string, dose: string, done: boolean, origin: Origin): Item | null {
+    const current = items.get().find((item) => item.id === id);
+    if (!current || !dosesOf(current).some((entry) => entry.time === dose)) return null;
+    return store.update(id, { doses: dosesOf(current).map((entry) => (entry.time === dose ? { ...entry, doneOn: done ? dayKey() : undefined } : entry)) }, origin);
+  },
+
+  /** Note that one dose has been spoken up about today. */
+  announced(id: string, dose: string, origin: Origin): Item | null {
+    const current = items.get().find((item) => item.id === id);
+    if (!current || !dosesOf(current).some((entry) => entry.time === dose)) return null;
+    return store.update(id, { doses: dosesOf(current).map((entry) => (entry.time === dose ? { ...entry, announcedOn: dayKey() } : entry)) }, origin);
   },
 
   remove(id: string, origin: Origin): Item | null {
@@ -149,6 +195,7 @@ export const store = {
   restore(item: Item, origin: Origin): Item {
     const current = items.get().find((other) => other.id === item.id);
     if (current) return current;
+    item = settled(item);
     save([...store.list(), item], { kind: item.kind, origin });
     activity.note({ where: { screen: 'today', id: item.id }, area: 'item', by: origin, text: `Put back ${named(item)}` });
     return item;

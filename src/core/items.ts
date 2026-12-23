@@ -12,12 +12,29 @@ export const KINDS: Kind[] = ['medication', 'task', 'reminder'];
 /** Where a change came from: a card on screen, the assistant itself, or Telegram. */
 export type Origin = 'screen' | 'assistant' | 'telegram';
 
+/** One dose of a medication that is taken more than once a day. */
+export interface Dose {
+  /** "HH:MM", 24-hour. */
+  time: string;
+  /** The day (YYYY-MM-DD) this dose was ticked off. */
+  doneOn?: string;
+  /** The day the assistant last spoke up about this dose. */
+  announcedOn?: string;
+}
+
 export interface Item {
   id: string;
   kind: Kind;
   text: string;
-  /** "HH:MM", 24-hour. Medications repeat daily at this time. */
+  /** "HH:MM", 24-hour. Medications repeat daily at this time. With `doses`, the time of the first. */
   time?: string;
+  /**
+   * A medication taken more than once a day: its doses, two or more, in the
+   * order of the clock, each ticked off by itself. The item's own `doneOn`
+   * then follows from them: it is done on a day once every dose is. See
+   * `settled`.
+   */
+  doses?: Dose[];
   /** The day (YYYY-MM-DD) a task or reminder is for. Without one it belongs to today, whenever today is. */
   date?: string;
   /**
@@ -520,6 +537,53 @@ export const isClock = (value: unknown): value is string =>
 
 export const isDone = (item: Item) => item.doneOn === dayKey();
 
+/** The doses of a medication taken more than once a day; none for anything else. */
+export const dosesOf = (item: Item): Dose[] => (item.kind === 'medication' && item.doses && item.doses.length > 1 ? item.doses : []);
+
+/** An item at one of the moments it comes due: itself, or a medication at one of its doses, with that dose's time and tick as its own. */
+export interface Moment extends Item {
+  /** The time of the dose this stands for, when the medication has several. */
+  dose?: string;
+}
+
+/** An item as the moments it comes due at: one, or one for each dose of a medication taken several times a day. */
+export function moments(item: Item): Moment[] {
+  const doses = dosesOf(item);
+  if (doses.length === 0) return [item];
+  return doses.map((dose) => ({ ...item, doses: undefined, time: dose.time, doneOn: dose.doneOn, announcedOn: dose.announcedOn, dose: dose.time }));
+}
+
+/** Times as given, in the order of the clock, each once. */
+export const clockTimes = (times: readonly unknown[]): string[] => [...new Set(times.filter(isClock))].sort();
+
+/** "08:00", "08:00 and 22:00", "08:00, 14:00 and 22:00". */
+export const timesInWords = (times: readonly string[]) => (times.length < 3 ? times.join(' and ') : `${times.slice(0, -1).join(', ')} and ${times.at(-1)}`);
+
+/**
+ * An item with its doses in order and what follows from them. Fewer than two
+ * doses is no list of doses at all: the one that is left becomes the item's
+ * own time and tick. With two or more, the item's time is the first dose's,
+ * and it counts as done on a day only when every dose was done that day,
+ * which is what the health figures and a habit tied to it go by.
+ */
+export function settled(item: Item): Item {
+  if (item.doses === undefined) return item;
+  const { doses: given, ...rest } = item;
+  const byTime = new Map<string, Dose>();
+  if (item.kind === 'medication') for (const dose of given) if (isClock(dose.time) && !byTime.has(dose.time)) byTime.set(dose.time, dose);
+  const doses = [...byTime.values()].sort((a, b) => a.time.localeCompare(b.time)).map((dose) => ({ time: dose.time, ...(dose.doneOn && { doneOn: dose.doneOn }), ...(dose.announcedOn && { announcedOn: dose.announcedOn }) }));
+  if (doses.length === 0) return rest;
+  if (doses.length === 1) return { ...rest, time: doses[0].time, doneOn: doses[0].doneOn, announcedOn: doses[0].announcedOn };
+  const day = doses[0].doneOn;
+  return { ...rest, doses, time: doses[0].time, doneOn: day && doses.every((dose) => dose.doneOn === day) ? day : undefined, announcedOn: undefined };
+}
+
+/** A medication's doses set to these times, keeping the tick of each time it already had. */
+export function withDoseTimes(item: Item, times: readonly string[]): Item {
+  const had = new Map((item.doses ?? (item.time ? [{ time: item.time, doneOn: item.doneOn, announcedOn: item.announcedOn }] : [])).map((dose) => [dose.time, dose]));
+  return settled({ ...item, doses: clockTimes(times).map((time) => had.get(time) ?? { time }) });
+}
+
 export const isDay = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
@@ -622,7 +686,9 @@ export function describeItems(items: Item[]) {
     if (list.length === 0) return `${title}: none recorded.`;
     const lines = list.map(
       (item) =>
-        `- [${item.id}] ${item.text}${item.repeat ? ` (repeats ${repeatLabel(item)})` : ''}${item.date ? ` on ${item.date}` : ''}${item.time ? ` at ${item.time}` : ''}${item.important ? ' (marked important)' : ''}: ${isDone(item) ? done : open}`,
+        dosesOf(item).length > 0
+          ? `- [${item.id}] ${item.text}, ${dosesOf(item).length} doses a day: ${moments(item).map((dose) => `${dose.time} ${isDone(dose) ? done : open}`).join('; ')}`
+          : `- [${item.id}] ${item.text}${item.repeat ? ` (repeats ${repeatLabel(item)})` : ''}${item.date ? ` on ${item.date}` : ''}${item.time ? ` at ${item.time}` : ''}${item.important ? ' (marked important)' : ''}: ${isDone(item) ? done : open}`,
     );
     return `${title}:\n${lines.join('\n')}`;
   };
