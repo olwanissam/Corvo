@@ -16,6 +16,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-23',
+    title: 'A wake word of your own is listened for',
+    changes: [
+      { kind: 'fixed', text: 'A wake word model of your own, put in the .wake folder and named in the settings file, was ignored when Corvo ran the way it runs day to day, so he went on answering to "Hey Jarvis". The two settings are now read there too. Reload the page after a restart for it to pick up the new phrase.' },
+    ],
+  },
+  {
     date: '2026-12-22',
     title: 'One medication, several doses',
     changes: [

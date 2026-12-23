@@ -76,7 +76,7 @@ const api: Plugin = {
 
 export default defineConfig(({ mode }) => {
   /* Server-side secrets from .env; nothing here reaches the browser bundle. */
-  const secrets = loadEnv(mode, process.cwd(), ['ANTHROPIC_', 'TELEGRAM_', 'WHISPER_', 'SUPABASE_', 'VITE_SUPABASE_', 'EXPENSE_', 'CALENDAR_', 'TIMEZONE', 'WEATHER_', 'ELEVENLABS_', 'LOCAL_VOICE', 'PIPER_', 'VOICE_', 'ACCESS_', 'GOOGLE_', 'MODEL_', 'ALLOWED_HOSTS']);
+  const secrets = loadEnv(mode, process.cwd(), ['ANTHROPIC_', 'TELEGRAM_', 'WHISPER_', 'SUPABASE_', 'VITE_SUPABASE_', 'EXPENSE_', 'CALENDAR_', 'TIMEZONE', 'WEATHER_', 'ELEVENLABS_', 'LOCAL_VOICE', 'PIPER_', 'VOICE_', 'ACCESS_', 'GOOGLE_', 'MODEL_', 'ALLOWED_HOSTS', 'WAKE_']);
   for (const [name, value] of Object.entries(secrets)) process.env[name] ??= value;
 
   /*
