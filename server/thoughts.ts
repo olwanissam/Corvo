@@ -8,9 +8,11 @@ import {
   describeThought,
   describeThoughts,
   dueToRaise,
+  isPaused,
   relatedTo,
   tasksDone,
   type Dated,
+  type Paused,
   type Thought,
   type ThoughtLink,
   type ThoughtStage,
@@ -30,13 +32,16 @@ import { topics } from './topics.ts';
  * are ticked off where every other task is. The idea keeps a note of each:
  * which phase it belongs to and the day it was done, since the board lets go
  * of a finished task the next day and the plan must still show it.
+ *
+ * Pausing an idea takes the open tasks of its plan off the board and keeps
+ * them with the idea, and picking it up again puts them back as they were.
  */
 
 interface Row {
   id: string;
   title: string;
   stage: string;
-  page: Pick<Thought, 'what' | 'why' | 'questions' | 'decisions' | 'notes' | 'phases' | 'tasks' | 'links' | 'reading'> & { dropped?: string };
+  page: Pick<Thought, 'what' | 'why' | 'questions' | 'decisions' | 'notes' | 'phases' | 'tasks' | 'links' | 'reading'> & { dropped?: string; paused?: Paused };
   created_at: string;
   touched_at: string;
   raised_on: string | null;
@@ -60,6 +65,7 @@ const list = synced<Thought, Row>({
       links: thought.links,
       ...(thought.reading?.length && { reading: thought.reading }),
       ...(thought.dropped && { dropped: thought.dropped }),
+      ...(thought.paused && { paused: thought.paused }),
     },
     created_at: thought.savedAt,
     touched_at: thought.touchedAt,
@@ -79,6 +85,7 @@ const list = synced<Thought, Row>({
     links: row.page?.links ?? [],
     ...(row.page?.reading?.length && { reading: row.page.reading }),
     ...(row.page?.dropped && { dropped: row.page.dropped }),
+    ...(typeof row.page?.paused?.on === 'string' && { paused: row.page.paused }),
     savedAt: row.created_at,
     touchedAt: row.touched_at,
     ...(row.raised_on && { raisedOn: row.raised_on }),
@@ -153,9 +160,21 @@ activity.undoable('thought-removed', ({ thought }) => {
   save([...all(), back]);
 });
 activity.undoable('thought-changed', ({ before }) => {
-  const back = before as Thought;
-  if (!all().some((entry) => entry.id === back.id)) throw new Error('That idea is no longer there to change back.');
-  save(all().map((entry) => (entry.id === back.id ? back : entry)));
+  const { paused: _then, ...back } = before as Thought;
+  const now = all().find((entry) => entry.id === back.id);
+  if (!now) throw new Error('That idea is no longer there to change back.');
+  /* Whether it is paused, and the tasks kept for it, stay as they now are: those are taken back by picking it up or pausing it again. */
+  save(all().map((entry) => (entry.id === back.id ? { ...back, ...(now.paused && { paused: now.paused }) } : entry)));
+});
+activity.undoable('thought-paused', ({ id }) => {
+  if (!thoughts.get(id)?.paused) throw new Error('It has already been picked up again.');
+  thoughts.resume(id, 'screen');
+});
+activity.undoable('thought-resumed', ({ id, why }) => {
+  const current = thoughts.get(id);
+  if (!current) throw new Error('That idea is no longer there.');
+  if (current.paused) throw new Error('It is already paused again.');
+  thoughts.pause(id, why, 'screen');
 });
 
 let loaded = false;
@@ -171,7 +190,8 @@ function reconcile() {
   const now = new Date().toISOString();
   let changed = false;
   const next = all().map((thought) => {
-    if (thought.tasks.length === 0) return thought;
+    /* The open tasks of a paused idea are off the board on purpose, and kept with it. */
+    if (thought.tasks.length === 0 || thought.paused) return thought;
     let differs = false;
     let progressed = false;
     const tasks: ThoughtTask[] = [];
@@ -206,7 +226,10 @@ const ready = Promise.all([list.ready, store.ready]).then(() => {
 
 const STAGE_ORDER: ThoughtStage[] = ['project', 'shaped', 'exploring', 'seed', 'dropped'];
 /** As the board lists them: what is furthest along first, and within a stage the most lately touched. */
-const inOrder = () => [...all()].sort((a, b) => STAGE_ORDER.indexOf(a.stage) - STAGE_ORDER.indexOf(b.stage) || b.touchedAt.localeCompare(a.touchedAt));
+const rank = (thought: Thought) => (thought.stage === 'dropped' ? STAGE_ORDER.length : isPaused(thought) ? STAGE_ORDER.length - 1 : STAGE_ORDER.indexOf(thought.stage));
+const inOrder = () => [...all()].sort((a, b) => rank(a) - rank(b) || b.touchedAt.localeCompare(a.touchedAt));
+/** For the lines the assistant reads: that an idea is paused, since when and why. */
+const pausedNote = (thought: Thought) => (isPaused(thought) ? `, paused since ${thought.paused!.on}${thought.paused!.why ? ` (${thought.paused!.why})` : ''}` : '');
 
 function replace(next: Thought) {
   save(all().map((entry) => (entry.id === next.id ? next : entry)));
@@ -252,9 +275,16 @@ export const thoughts = {
    * `notes` and `phases` replace the whole list; `decided` and `note` add to
    * the decisions and the loose thoughts; `related` links it with other
    * ideas and `unrelated` takes links away; `reading` ties saved topics to
-   * it and `not_reading` unties them.
+   * it and `not_reading` unties them. `paused` true sets it aside for now,
+   * with `paused_because` as the reason, and false picks it up again.
    */
-  change(id: unknown, given: Record<string, unknown>): Thought {
+  change(id: unknown, given: Record<string, unknown>, origin: Origin = 'screen'): Thought {
+    /* A reason alone pauses it, or rewords the reason of one already paused. An empty one given for an idea that is not paused means nothing. */
+    if (typeof given.paused === 'boolean' || (typeof given.paused_because === 'string' && (given.paused_because.trim() !== '' || need(id).paused))) {
+      const { paused, paused_because: because, ...rest } = given;
+      if (Object.values(rest).some((value) => value !== undefined && value !== null)) thoughts.change(id, rest, origin);
+      return paused === false ? thoughts.resume(id, origin) : thoughts.pause(id, because, origin);
+    }
     const before = need(id);
     const next: Thought = { ...before };
     const said: string[] = [];
@@ -408,6 +438,7 @@ export const thoughts = {
   plan(id: unknown, given: unknown, origin: Origin): { thought: Thought; added: ThoughtTask[] } {
     const before = need(id);
     if (before.stage === 'dropped') throw new ThoughtError(`${named(before)} was dropped. Move it back to another stage first if it is wanted again.`.replace(/^t/, 'T'));
+    if (before.paused) throw new ThoughtError(`${named(before)} is paused, and the open tasks of its plan are off the user's tasks. Nothing was added. Pick it up again first, if the user wants it back, and then add to its plan.`.replace(/^t/, 'T'));
     const wanted = (Array.isArray(given) ? given : [given]) as { text?: unknown; phase?: unknown; date?: unknown }[];
     const fresh = wanted
       .map((entry) => ({ text: line(entry?.text, 'A task', 200), phase: line(entry?.phase, 'The phase', LIMITS.phase), date: isDay(entry?.date) && entry.date !== dayKey() ? entry.date : undefined }))
@@ -434,8 +465,58 @@ export const thoughts = {
     const before = need(id);
     const task = before.tasks.find((entry) => entry.id === taskId);
     if (!task) throw new ThoughtError(`No task of this idea's plan has the id ${JSON.stringify(taskId)}.`);
-    const next = replace({ ...before, tasks: before.tasks.filter((entry) => entry.id !== task.id), touchedAt: new Date().toISOString() });
+    /* A task kept for a paused idea is not on the board: it is let go of here. */
+    const held = before.paused?.held?.filter((item) => item.id !== task.id);
+    const { held: _had, ...since } = before.paused ?? { on: '' };
+    const next = replace({ ...before, tasks: before.tasks.filter((entry) => entry.id !== task.id), ...(before.paused && { paused: { ...since, ...(held?.length && { held }) } }), touchedAt: new Date().toISOString() });
     store.remove(task.id, origin);
+    return next;
+  },
+
+  /**
+   * Set an idea aside for now, without dropping it. It keeps its stage, and
+   * the open tasks of its plan leave the board and are kept with it. For one
+   * already paused, this rewords the reason.
+   */
+  pause(id: unknown, because: unknown, origin: Origin): Thought {
+    const before = need(id);
+    if (before.stage === 'dropped') throw new ThoughtError(`${named(before)} was dropped. Move it back to another stage first if it is only to be set aside.`.replace(/^t/, 'T'));
+    const why = line(because, 'The reason', LIMITS.line);
+    if (before.paused) {
+      if (why === undefined || why === (before.paused.why ?? '')) return before;
+      const { why: _was, ...rest } = before.paused;
+      const next = replace({ ...before, paused: { ...rest, ...(why && { why }) } });
+      activity.note({ where: { screen: 'consider', id: before.id }, area: 'thought', text: `${named(before)}: ${why ? `wrote why it is paused: ${clip(why, 100)}` : 'took out why it is paused'}`.replace(/^t/, 'T') });
+      return next;
+    }
+    const on = dayKey();
+    /* Marked as paused first, so that the plan is left alone while its tasks leave the board. */
+    replace({ ...before, paused: { on, ...(why && { why }) } });
+    const held = store.hold(before.tasks.filter((task) => !task.doneOn).map((task) => task.id), origin);
+    const next = replace({ ...need(id), paused: { on, ...(why && { why }), ...(held.length > 0 && { held }) }, touchedAt: new Date().toISOString() });
+    activity.note({
+      where: { screen: 'consider', id: before.id },
+      area: 'thought',
+      text: `Paused ${named(before)}${why ? `: ${clip(why, 100)}` : ''}${held.length > 0 ? `. ${held.length === 1 ? 'Its open task is' : `Its ${held.length} open tasks are`} off the Tasks card until it is picked up again` : ''}`,
+      undo: { how: 'thought-paused', id: before.id },
+    });
+    return next;
+  },
+
+  /** Pick a paused idea up again: it goes back among the others at its stage, and its tasks go back on the board as they were. */
+  resume(id: unknown, origin: Origin): Thought {
+    const before = need(id);
+    if (!before.paused) return before;
+    /* Still marked as paused while they go back, for the same reason. */
+    const back = store.release(before.paused.held ?? [], origin);
+    const { paused: was, ...rest } = need(id);
+    const next = replace({ ...rest, touchedAt: new Date().toISOString() });
+    activity.note({
+      where: { screen: 'consider', id: before.id },
+      area: 'thought',
+      text: `Picked ${named(before)} up again${back.length > 0 ? `. ${back.length === 1 ? 'Its task is' : `Its ${back.length} tasks are`} back on the Tasks card` : ''}`,
+      undo: { how: 'thought-resumed', id: before.id, why: was?.why ?? '' },
+    });
     return next;
   },
 
@@ -478,7 +559,7 @@ export const thoughts = {
         const phase = currentPhase(thought);
         const plan = thought.tasks.length ? `, ${tasksDone(thought)} of ${thought.tasks.length} tasks done${phase ? `, in the phase ${phase}` : ''}` : '';
         const related = relatedTo(thought, all());
-        return `[${thought.id}] ${thought.title}: ${thought.stage}${thought.stage === 'dropped' && thought.dropped ? ` (${thought.dropped})` : ''}${plan}; noted ${thought.savedAt.slice(0, 10)}, last touched ${thought.touchedAt.slice(0, 10)}${related.length ? `; related to ${related.map((entry) => entry.thought.title).join(', ')}` : ''}${thought.what ? `. ${clip(thought.what, 160)}` : thought.notes[0] ? `. ${clip(thought.notes[0].text, 160)}` : ''}`;
+        return `[${thought.id}] ${thought.title}: ${thought.stage}${thought.stage === 'dropped' && thought.dropped ? ` (${thought.dropped})` : ''}${pausedNote(thought)}${plan}; noted ${thought.savedAt.slice(0, 10)}, last touched ${thought.touchedAt.slice(0, 10)}${related.length ? `; related to ${related.map((entry) => entry.thought.title).join(', ')}` : ''}${thought.what ? `. ${clip(thought.what, 160)}` : thought.notes[0] ? `. ${clip(thought.notes[0].text, 160)}` : ''}`;
       })
       .join('\n');
   },
@@ -492,8 +573,8 @@ export const thoughts = {
       return {
         id: thought.id,
         name: named(thought),
-        about: `${thought.title}, ${thought.stage === 'project' ? 'a project' : thought.stage === 'seed' ? 'a seed' : thought.stage}${thought.stage === 'dropped' && thought.dropped ? ` because ${thought.dropped}` : ''}, last touched ${thought.touchedAt.slice(0, 10)}.${plan} ${clip(body, 220)}${thought.questions.length ? ` Open: ${clip(thought.questions[0], 120)}` : ''}`,
-        ...(thought.stage === 'dropped' && { aside: true as const }),
+        about: `${thought.title}, ${thought.stage === 'project' ? 'a project' : thought.stage === 'seed' ? 'a seed' : thought.stage}${thought.stage === 'dropped' && thought.dropped ? ` because ${thought.dropped}` : ''}${pausedNote(thought)}, last touched ${thought.touchedAt.slice(0, 10)}.${plan} ${clip(body, 220)}${thought.questions.length ? ` Open: ${clip(thought.questions[0], 120)}` : ''}`,
+        ...((thought.stage === 'dropped' || isPaused(thought)) && { aside: true as const }),
       };
     });
   },

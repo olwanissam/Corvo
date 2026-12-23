@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
-import { MAP_ROOM, STAGE_NAMES, THOUGHT_STAGES, currentPhase, mapLayout, pairs, relatedTo, standing, tasksDone, titleLines, type Spot, type Thought } from '../core/consider';
+import { MAP_ROOM, STAGE_NAMES, THOUGHT_STAGES, currentPhase, isPaused, mapLayout, pairs, relatedTo, standing, tasksDone, titleLines, type Spot, type Thought } from '../core/consider';
 import { discussIdea, thoughts } from '../core/thoughts';
 
 /** A screen too narrow or too tall for the wide map. */
@@ -101,6 +101,7 @@ export function IdeaMap({ all, about, onOpen }: { all: Thought[]; about: string 
               className="dot"
               data-idea={thought.id}
               data-stage={thought.stage}
+              data-paused={isPaused(thought) || undefined}
               data-picked={picked === thought.id || undefined}
               data-loaded={about === thought.id || undefined}
               role="button"

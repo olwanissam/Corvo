@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent, type SyntheticEvent } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import { board } from '../core/board';
-import { LIMITS, STAGE_HINTS, THOUGHT_STAGES, STAGE_NAMES, phasesOf, readingOf, relatedTo, standing, tasksDone, type Dated, type Thought, type ThoughtStage } from '../core/consider';
+import { LIMITS, PAUSED_HINT, PAUSED_NAME, STAGE_HINTS, THOUGHT_STAGES, STAGE_NAMES, isPaused, phasesOf, readingOf, relatedTo, standing, tasksDone, type Dated, type Thought, type ThoughtStage } from '../core/consider';
 import { dayKey } from '../core/items';
 import { knowledge } from '../core/knowledge';
 import { session } from '../core/session';
@@ -120,18 +120,22 @@ function Plan({ thought, report }: { thought: Thought; report: (problem: string 
           </ul>
         </div>
       ))}
-      <form onSubmit={submit}>
-        <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Add a step" aria-label="A step to add to the plan" maxLength={200} />
-        <input className="phase-name" value={phase} onChange={(event) => setPhase(event.target.value)} placeholder="Phase" aria-label="The phase the step belongs to" list={`phases-${thought.id}`} maxLength={LIMITS.phase} />
-        <datalist id={`phases-${thought.id}`}>
-          {phases.filter((part) => part.name).map((part) => (
-            <option key={part.name} value={part.name} />
-          ))}
-        </datalist>
-        <button type="submit" disabled={!text.trim()}>
-          Add
-        </button>
-      </form>
+      {thought.paused ? (
+        <p className="none">Paused: its open tasks are off your Tasks card, and come back when you pick it up again.</p>
+      ) : (
+        <form onSubmit={submit}>
+          <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Add a step" aria-label="A step to add to the plan" maxLength={200} />
+          <input className="phase-name" value={phase} onChange={(event) => setPhase(event.target.value)} placeholder="Phase" aria-label="The phase the step belongs to" list={`phases-${thought.id}`} maxLength={LIMITS.phase} />
+          <datalist id={`phases-${thought.id}`}>
+            {phases.filter((part) => part.name).map((part) => (
+              <option key={part.name} value={part.name} />
+            ))}
+          </datalist>
+          <button type="submit" disabled={!text.trim()}>
+            Add
+          </button>
+        </form>
+      )}
     </section>
   );
 }
@@ -228,7 +232,7 @@ function Idea({ thought, all, loaded, open, onToggle, entering, leaving }: { tho
   const save = async (patch: Record<string, unknown>) => setProblem(await thoughts.change(thought.id, patch));
   const today = dayKey();
   return (
-    <Fold as="details" entering={entering} leaving={leaving} data-id={thought.id} data-stage={thought.stage} data-loaded={loaded || undefined} open={open} onToggle={(event: SyntheticEvent<HTMLElement>) => onToggle(thought.id, (event.currentTarget as HTMLDetailsElement).open)}>
+    <Fold as="details" entering={entering} leaving={leaving} data-id={thought.id} data-stage={thought.stage} data-paused={isPaused(thought) || undefined} data-loaded={loaded || undefined} open={open} onToggle={(event: SyntheticEvent<HTMLElement>) => onToggle(thought.id, (event.currentTarget as HTMLDetailsElement).open)}>
       <summary>
         <strong>{thought.title}</strong>
         <span>
@@ -264,6 +268,17 @@ function Idea({ thought, all, loaded, open, onToggle, entering, leaving }: { tho
             <input key={thought.dropped ?? ''} defaultValue={thought.dropped ?? ''} placeholder="The reason, so it is not wondered about later" maxLength={LIMITS.line} onBlur={(event) => event.target.value.trim() !== (thought.dropped ?? '') && void save({ stage: 'dropped', dropped: event.target.value })} />
           </label>
         )}
+        {isPaused(thought) && (
+          <div className="paused">
+            <label className="passage">
+              <span>Paused since {shortDay(thought.paused!.on)}</span>
+              <input key={thought.paused!.why ?? ''} defaultValue={thought.paused!.why ?? ''} placeholder="Why, or what it is waiting for" maxLength={LIMITS.line} onBlur={(event) => event.target.value.trim() !== (thought.paused!.why ?? '') && void save({ paused_because: event.target.value })} />
+            </label>
+            <button type="button" title="Put it back among the others at its stage, and its tasks back on your Tasks card" onClick={() => void save({ paused: false })}>
+              Pick up again
+            </button>
+          </div>
+        )}
         <Passage label="What it is" value={thought.what} hint={`Not written yet. Say it in a sentence or two, or discuss it with ${ASSISTANT_NAME} and he writes it.`} onSave={(text) => void save({ what: text })} />
         <Passage label="Why it matters" value={thought.why} hint="Not written yet." onSave={(text) => void save({ why: text })} />
         <Lines title="Open questions" entries={thought.questions} make={(text) => text} add="Add a question" empty="None noted." onChange={(questions) => void save({ questions })} />
@@ -275,6 +290,11 @@ function Idea({ thought, all, loaded, open, onToggle, entering, leaving }: { tho
         <div className="ends">
           <small>Noted {shortDay(thought.savedAt)}</small>
           <span className="spacer" />
+          {thought.stage !== 'dropped' && !thought.paused && (
+            <button type="button" className="quiet" title="Set it aside for now without dropping it. It keeps its stage, and its open tasks leave your Tasks card until you pick it up again." onClick={() => void save({ paused: true })}>
+              Pause
+            </button>
+          )}
           <button type="button" className="quiet" title="Take it off the board for good. To let it go but keep why, set its stage to Dropped instead." onClick={() => void thoughts.remove(thought.id)}>
             Remove
           </button>
@@ -288,14 +308,14 @@ function Idea({ thought, all, loaded, open, onToggle, entering, leaving }: { tho
 }
 
 /** The ideas at one stage. The heading goes with the last of them. */
-function Stage({ title, stage, list, all, about, opened, onToggle }: { title: string; stage: ThoughtStage; list: Thought[]; all: Thought[]; about: string | null; opened: Set<string>; onToggle: (id: string, open: boolean) => void }) {
+function Stage({ title, hint, stage, list, all, about, opened, onToggle }: { title: string; hint: string; stage: ThoughtStage | 'paused'; list: Thought[]; all: Thought[]; about: string | null; opened: Set<string>; onToggle: (id: string, open: boolean) => void }) {
   const rows = useLingering(list, (thought) => thought.id);
   if (rows.length === 0) return null;
   return (
     <section data-stage={stage}>
       <h3>
         {title}
-        <small>{STAGE_HINTS[stage]}</small>
+        <small>{hint}</small>
       </h3>
       {rows.map(({ item, entering, leaving }) => (
         <Idea key={item.id} thought={item} all={all} loaded={about === item.id} open={opened.has(item.id)} onToggle={onToggle} entering={entering} leaving={leaving} />
@@ -343,7 +363,13 @@ export function Consider() {
     /* The server names the idea by its id, which means nothing on the screen. */
     setProblem(refused && /already on the board/.test(refused) ? 'That idea is already on the board. Open it to add to it.' : refused);
   };
-  const live = all.filter((thought) => thought.stage !== 'dropped').length;
+  const live = all.filter((thought) => thought.stage !== 'dropped' && !thought.paused).length;
+  /* The paused ones are listed apart, whatever their stage, above the dropped. */
+  const sections: { stage: ThoughtStage | 'paused'; title: string; hint: string; list: Thought[] }[] = [
+    ...GROUPS.filter((group) => group.stage !== 'dropped').map((group) => ({ ...group, hint: STAGE_HINTS[group.stage], list: all.filter((thought) => thought.stage === group.stage && !thought.paused) })),
+    { stage: 'paused', title: PAUSED_NAME, hint: PAUSED_HINT, list: all.filter(isPaused) },
+    { stage: 'dropped', title: 'Dropped', hint: STAGE_HINTS.dropped, list: all.filter((thought) => thought.stage === 'dropped') },
+  ];
 
   return (
     <div className="history consider" role="dialog" data-view={view} data-leaving={leaving || undefined} aria-modal="true" aria-label="To consider" onClick={() => session.showConsider(false)}>
@@ -379,12 +405,13 @@ export function Consider() {
               }}
             />
           )}
-          {view === 'list' && GROUPS.map((group) => (
+          {view === 'list' && sections.map((group) => (
             <Stage
               key={group.stage}
               title={group.title}
+              hint={group.hint}
               stage={group.stage}
-              list={all.filter((thought) => thought.stage === group.stage).sort((a, b) => b.touchedAt.localeCompare(a.touchedAt))}
+              list={[...group.list].sort((a, b) => b.touchedAt.localeCompare(a.touchedAt))}
               all={all}
               about={about}
               opened={opened}

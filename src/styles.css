@@ -6146,3 +6146,51 @@ body[data-arranging] .board-col {
   background: var(--accent);
   color: #06202a;
 }
+
+/* An idea set aside for now: listed apart, fainter, with what it waits for and a way back at the top of its page. */
+.consider details[data-paused] {
+  border-left-style: dashed;
+}
+
+.consider details[data-paused] > summary {
+  opacity: 0.7;
+}
+
+.consider .paused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px dashed rgb(255 255 255 / 0.22);
+  border-radius: 0.7rem;
+}
+
+.consider .paused .passage {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.consider .paused button {
+  flex: none;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.consider .paused button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.consider .map .dot[data-paused] {
+  opacity: 0.45;
+}
+
+.consider [data-stage='paused'] {
+  --stage: #ff9d8a;
+}

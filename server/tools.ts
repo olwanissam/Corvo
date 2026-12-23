@@ -582,7 +582,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'set_idea',
     description:
-      "Note or change one of the user's own ideas on their To consider board: something they might do one day, such as a business, a project, a trip or a thing to write. This is their board; an ability you would like built for you is a different thing and goes to remember with kind feature. Without id it notes a new idea as a seed: give a title of a few words and, as note, the line they said. With id it changes only what you give. note adds a passing thought to it, in their words. what and why are the two paragraphs of its page, what it is and why it matters: each replaces what was there, so give the whole of it, two or three plain sentences. questions replaces the whole list of what is still open, so include the ones that still stand and leave out the ones now answered. decided adds decisions, each a sentence that will still make sense months later; today's date is added for you. tasks turns it into a project: each becomes a task of the user's on the board, tied to this idea, and phase names the stage of the plan it belongs to (research, build, launch and the like) when there are more than a few; phases sets the order of those stages. related ties it to other ideas that bear on it, each with a few words on how; unrelated unties. reading ties saved topics to it by their ids, the panels of web findings you saved to dig into, so that they are listed on its page; not_reading unties. stage moves it between seed, exploring, shaped and project yourself only when the user says so; writing its page moves a seed to exploring, and giving it tasks makes it a project, without you. dropped_because drops it on purpose and keeps the reason. remove deletes it for good, for one noted by mistake. The result is how it now stands.",
+      "Note or change one of the user's own ideas on their To consider board: something they might do one day, such as a business, a project, a trip or a thing to write. This is their board; an ability you would like built for you is a different thing and goes to remember with kind feature. Without id it notes a new idea as a seed: give a title of a few words and, as note, the line they said. With id it changes only what you give. note adds a passing thought to it, in their words. what and why are the two paragraphs of its page, what it is and why it matters: each replaces what was there, so give the whole of it, two or three plain sentences. questions replaces the whole list of what is still open, so include the ones that still stand and leave out the ones now answered. decided adds decisions, each a sentence that will still make sense months later; today's date is added for you. tasks turns it into a project: each becomes a task of the user's on the board, tied to this idea, and phase names the stage of the plan it belongs to (research, build, launch and the like) when there are more than a few; phases sets the order of those stages. related ties it to other ideas that bear on it, each with a few words on how; unrelated unties. reading ties saved topics to it by their ids, the panels of web findings you saved to dig into, so that they are listed on its page; not_reading unties. stage moves it between seed, exploring, shaped and project yourself only when the user says so; writing its page moves a seed to exploring, and giving it tasks makes it a project, without you. dropped_because drops it on purpose and keeps the reason. paused true sets it aside for now without dropping it, when the user wants to park it and come back to it later, with paused_because as the reason or what it is waiting for: it keeps its stage, is listed apart as paused, and the open tasks of its plan leave the user's tasks until paused false picks it up again, which puts them back. remove deletes it for good, for one noted by mistake. The result is how it now stands.",
     input_schema: {
       type: 'object',
       properties: {
@@ -612,6 +612,8 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         not_reading: { type: 'array', items: { type: 'string' } },
         stage: { type: 'string', enum: THOUGHT_STAGES.filter((stage) => stage !== 'dropped') },
         dropped_because: { type: 'string' },
+        paused: { type: 'boolean' },
+        paused_because: { type: 'string' },
         remove: { type: 'boolean' },
       },
       additionalProperties: false,
@@ -1200,7 +1202,7 @@ function setIdea(name: string, args: Record<string, unknown>, turn: Turn): Outco
   if (args.remove === true) {
     const removed = id ? thoughts.remove(id) : null;
     if (!removed) return problem(`No idea has the id ${JSON.stringify(args.id)}. The current state lists them with their ids.`);
-    const open = removed.tasks.filter((task) => !task.doneOn).length;
+    const open = removed.paused ? 0 : removed.tasks.filter((task) => !task.doneOn).length;
     return { content: `Removed ${JSON.stringify(removed.title)} from the To consider board.${open > 0 ? ` Its ${open === 1 ? 'open task stays' : `${open} open tasks stay`} among the user's tasks.` : ''}` };
   }
   const given = {
@@ -1217,11 +1219,13 @@ function setIdea(name: string, args: Record<string, unknown>, turn: Turn): Outco
     not_reading: args.not_reading,
     stage: args.stage,
     dropped: args.dropped_because,
+    paused: args.paused,
+    paused_because: args.paused_because,
   };
   const tasks = Array.isArray(args.tasks) && args.tasks.length > 0 ? args.tasks : null;
-  let thought = id ? thoughts.change(id, given) : thoughts.add(given);
+  let thought = id ? thoughts.change(id, given, origin) : thoughts.add(given);
   /* A new idea can come with more than a title and a line. */
-  if (!id && Object.entries(given).some(([key, value]) => key !== 'title' && key !== 'note' && value != null)) thought = thoughts.change(thought.id, { ...given, title: undefined, note: undefined });
+  if (!id && Object.entries(given).some(([key, value]) => key !== 'title' && key !== 'note' && value != null)) thought = thoughts.change(thought.id, { ...given, title: undefined, note: undefined }, origin);
   let planned = '';
   if (tasks) {
     const made = thoughts.plan(thought.id, tasks, origin);
@@ -1233,7 +1237,8 @@ function setIdea(name: string, args: Record<string, unknown>, turn: Turn): Outco
   return {
     content:
       `${id ? 'Now' : 'Noted on the To consider board as'} [${thought.id}] ${thought.title}: ${thought.stage}` +
-      `${thought.stage === 'dropped' && thought.dropped ? ` (${thought.dropped})` : ''}; ` +
+      `${thought.stage === 'dropped' && thought.dropped ? ` (${thought.dropped})` : ''}` +
+      `${thought.paused && thought.stage !== 'dropped' ? `, paused since ${thought.paused.on}${thought.paused.why ? ` (${thought.paused.why})` : ''}${thought.paused.held?.length ? `, with ${thought.paused.held.length === 1 ? 'its open task' : `its ${thought.paused.held.length} open tasks`} off the user's tasks until it is picked up again` : ''}` : ''}; ` +
       `${thought.what ? 'what it is is written' : 'what it is is not written yet'}, ${thought.why ? 'why it matters is written' : 'why it matters is not'}, ` +
       `${thought.questions.length} open ${thought.questions.length === 1 ? 'question' : 'questions'}, ${thought.decisions.length} ${thought.decisions.length === 1 ? 'decision' : 'decisions'}, ${thought.notes.length} loose ${thought.notes.length === 1 ? 'thought' : 'thoughts'}` +
       `${thought.tasks.length ? `, ${done} of ${thought.tasks.length} tasks done` : ''}${tied ? `, ${tied} saved ${tied === 1 ? 'topic' : 'topics'} tied to it` : ''}.${planned}` +

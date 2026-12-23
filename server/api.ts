@@ -52,7 +52,7 @@ startReminders();
  *   DELETE /api/topics/:id  remove one
  *   GET    /api/thoughts    the user's own ideas, on the To consider board
  *   POST   /api/thoughts    { title, note } note a new one, as a seed
- *   PATCH  /api/thoughts/:id  { title, stage, what, why, questions, decisions, notes, note, phases, related, unrelated, reading, not_reading, taskPhase, dropped } change one
+ *   PATCH  /api/thoughts/:id  { title, stage, what, why, questions, decisions, notes, note, phases, related, unrelated, reading, not_reading, taskPhase, dropped, paused, paused_because } change one
  *   DELETE /api/thoughts/:id  remove one
  *   POST   /api/thoughts/:id/tasks      { text, phase, date } add a task to its plan, which also puts it on the board
  *   DELETE /api/thoughts/:id/tasks/:task  take a task out of its plan, and off the board
@@ -400,7 +400,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       if (pathname === '/api/thoughts' && req.method === 'GET') return send(res, 200, thoughts.list());
       if (pathname === '/api/thoughts' && req.method === 'POST') return send(res, 201, thoughts.add((await readJson(req)) as Record<string, unknown>));
       const [, id, tasks, task] = /^\/api\/thoughts\/([\w-]+)(?:(\/tasks)(?:\/([\w-]+))?)?$/.exec(pathname) ?? [];
-      if (id && !tasks && req.method === 'PATCH') return send(res, 200, thoughts.change(id, (await readJson(req)) as Record<string, unknown>));
+      if (id && !tasks && req.method === 'PATCH') return send(res, 200, thoughts.change(id, (await readJson(req)) as Record<string, unknown>, 'screen'));
       if (id && !tasks && req.method === 'DELETE') return thoughts.remove(id) ? send(res, 200, {}) : fail(res, 404, 'No such idea.');
       if (id && tasks && !task && req.method === 'POST') return send(res, 201, thoughts.plan(id, await readJson(req), 'screen').thought);
       if (id && tasks && task && req.method === 'DELETE') return send(res, 200, thoughts.unplan(id, task, 'screen'));

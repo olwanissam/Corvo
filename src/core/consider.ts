@@ -9,11 +9,15 @@
  * grouped into the phases of its plan, and those are ordinary tasks on the
  * board. Or it is dropped on purpose, and the reason is kept.
  *
+ * At any stage it can be paused: set aside for now without being dropped.
+ * It keeps its stage, is listed apart, and the open tasks of its plan leave
+ * the board until it is picked up again.
+ *
  * These are not the abilities the assistant would like built for it, which
  * are memories of kind `feature` with a screen of their own.
  */
 
-import { dayKey } from './items.ts';
+import { dayKey, type Item } from './items.ts';
 
 export const THOUGHT_STAGES = ['seed', 'exploring', 'shaped', 'project', 'dropped'] as const;
 export type ThoughtStage = (typeof THOUGHT_STAGES)[number];
@@ -60,6 +64,20 @@ export interface ThoughtLink {
   how: string;
 }
 
+/** An idea set aside for now. */
+export interface Paused {
+  /** The day it was set aside, YYYY-MM-DD. */
+  on: string;
+  /** Why, or what it is waiting for. */
+  why?: string;
+  /** The open tasks of its plan, as they were on the board, kept here until it is picked up again. */
+  held?: Item[];
+}
+
+/** The heading the paused ideas are listed under, and what it means. */
+export const PAUSED_NAME = 'Paused';
+export const PAUSED_HINT = 'Set aside for now, to pick up later';
+
 export interface Thought {
   id: string;
   title: string;
@@ -81,6 +99,8 @@ export interface Thought {
   reading?: string[];
   /** Why it was dropped. */
   dropped?: string;
+  /** Set when it has been set aside for now. A dropped idea is listed as dropped whether or not it was paused first. */
+  paused?: Paused;
   /** ISO timestamps: when it was noted, and when it was last added to, changed or talked about. */
   savedAt: string;
   touchedAt: string;
@@ -115,6 +135,9 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to.s
 
 /** How many whole days since an idea was last touched or brought up. */
 export const daysQuiet = (thought: Thought, today: string) => daysBetween(thought.raisedOn && thought.raisedOn > thought.touchedAt.slice(0, 10) ? thought.raisedOn : thought.touchedAt, today);
+
+/** Set aside for now, and not dropped. */
+export const isPaused = (thought: Thought) => Boolean(thought.paused) && thought.stage !== 'dropped';
 
 export const tasksDone = (thought: Thought) => thought.tasks.filter((task) => task.doneOn).length;
 
@@ -183,7 +206,7 @@ export function pairs(all: Thought[]): { from: string; to: string; how: string }
  * else the one left longest, unless another was brought up this week.
  */
 export function dueToRaise(all: Thought[], today: string): Thought | null {
-  const open = all.filter((thought) => thought.stage !== 'dropped' && !isFinished(thought));
+  const open = all.filter((thought) => thought.stage !== 'dropped' && !isPaused(thought) && !isFinished(thought));
   /* Still named for the rest of the day, unless it has been touched since. */
   const already = open.find((thought) => thought.raisedOn === today && daysQuiet({ ...thought, raisedOn: undefined }, today) >= STALE_DAYS);
   if (already) return already;
@@ -200,8 +223,9 @@ const progress = (thought: Thought) => {
 
 /** The board as a few lines, with ids, for the language model. `raise` is the idea to bring up for having been left alone. */
 export function describeThoughts(all: Thought[], raise: Thought | null, today: string) {
-  const open = all.filter((thought) => thought.stage !== 'dropped');
-  const dropped = all.length - open.length;
+  const open = all.filter((thought) => thought.stage !== 'dropped' && !isPaused(thought));
+  const paused = all.filter(isPaused);
+  const dropped = all.length - open.length - paused.length;
   if (all.length === 0) return 'To consider, the ideas of their own that the user keeps: none yet.';
   const lines = [...open]
     .sort((a, b) => b.touchedAt.localeCompare(a.touchedAt))
@@ -210,6 +234,11 @@ export function describeThoughts(all: Thought[], raise: Thought | null, today: s
   return (
     `To consider, the ideas of their own that the user keeps, most lately touched first:\n${lines.join('\n') || '(none open)'}` +
     (open.length > 40 ? `\n(and ${open.length - 40} more; get_idea lists them all)` : '') +
+    (paused.length > 0
+      ? `\nPaused, set aside by the user for now and not dropped. Do not bring these up or suggest work on them; the user says when one is picked up again:\n${paused
+          .map((thought) => `- [${thought.id}] ${thought.title} (${thought.stage}${progress(thought)}; paused since ${thought.paused!.on}${thought.paused!.why ? `: ${thought.paused!.why}` : ''})`)
+          .join('\n')}`
+      : '') +
     (dropped > 0 ? `\n${dropped} more ${dropped === 1 ? 'was' : 'were'} dropped on purpose; get_idea lists them.` : '') +
     (raise ? `\nLeft untouched for ${daysQuiet({ ...raise, raisedOn: undefined }, today)} days: [${raise.id}] ${raise.title}. Bring it up once, when there is a natural moment: ask whether to grow it or let it go.` : '')
   );
@@ -231,6 +260,12 @@ export function describeThought(thought: Thought, all: Thought[], saved: { id: s
   return [
     `[${thought.id}] ${thought.title}`,
     `Stage: ${thought.stage}${thought.stage === 'dropped' && thought.dropped ? `, because: ${thought.dropped}` : ''}. Noted ${thought.savedAt.slice(0, 10)}, last touched ${thought.touchedAt.slice(0, 10)}.`,
+    ...(isPaused(thought)
+      ? [
+          `Paused since ${thought.paused!.on}${thought.paused!.why ? `: ${thought.paused!.why}` : ''}. The user has set it aside for now` +
+            `${thought.paused!.held?.length ? `, and the ${thought.paused!.held.length === 1 ? 'open task of its plan is' : `${thought.paused!.held.length} open tasks of its plan are`} off their tasks until it is picked up again` : ''}.`,
+        ]
+      : []),
     `What it is: ${thought.what || '(not written yet)'}`,
     `Why it matters: ${thought.why || '(not written yet)'}`,
     `Open questions:${thought.questions.length ? `\n${thought.questions.map((question, index) => `${index + 1}. ${question}`).join('\n')}` : ' none noted.'}`,
@@ -372,5 +407,5 @@ export function ago(iso: string) {
 export function standing(thought: Thought) {
   const phase = currentPhase(thought);
   const plan = thought.tasks.length ? `${tasksDone(thought)} of ${thought.tasks.length} tasks done${isFinished(thought) ? '' : phase ? ` · ${phase}` : ''}` : '';
-  return [plan, `touched ${ago(thought.touchedAt)}`].filter(Boolean).join(' · ');
+  return [plan, isPaused(thought) ? `paused since ${shortDate(thought.paused!.on)}` : `touched ${ago(thought.touchedAt)}`].filter(Boolean).join(' · ');
 }

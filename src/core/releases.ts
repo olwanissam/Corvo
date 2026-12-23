@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-23',
+    title: 'Pausing an idea',
+    changes: [
+      { kind: 'new', text: 'An idea on the To consider board can be paused: set aside for now without being dropped. Open it and press Pause at the foot of its page, or tell Corvo ("set that one aside while I study"). It keeps its stage and everything on its page, and moves to a Paused part of the board, above the dropped ones.' },
+      { kind: 'new', text: 'Pausing a project takes the open tasks of its plan off your Tasks card, so that they stop asking for attention, and keeps them with the idea. "Pick up again" on its page, or telling Corvo, puts the idea back among the others and the tasks back as they were.' },
+      { kind: 'new', text: 'A paused idea can say why, or what it is waiting for, in the box at the top of its page. Corvo sees that it is paused and does not bring it up or suggest work on it until you do. On the map it is still shown, fainter.' },
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: 'A wake word of your own is listened for',
     changes: [
       { kind: 'fixed', text: 'A wake word model of your own, put in the .wake folder and named in the settings file, was ignored when Corvo ran the way it runs day to day, so he went on answering to "Hey Jarvis". The two settings are now read there too. Reload the page after a restart for it to pick up the new phrase.' },

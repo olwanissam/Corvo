@@ -192,6 +192,25 @@ export const store = {
   },
 
   /** Put back an item that was removed, as it was. Does nothing when it is still there. */
+  /**
+   * Take several off the board at once and hand them back, with no line in
+   * the log for each: for the tasks of an idea that is being paused, which
+   * is logged as one thing by whoever asked.
+   */
+  hold(ids: string[], origin: Origin): Item[] {
+    const held = items.get().filter((item) => ids.includes(item.id));
+    if (held.length === 0) return [];
+    save(store.list().filter((item) => !ids.includes(item.id)), { kind: held[0].kind, origin });
+    return held;
+  },
+
+  /** Put back what `hold` took, as it was. One that is on the board again already is left alone. */
+  release(held: Item[], origin: Origin): Item[] {
+    const back = held.filter((item) => !items.get().some((other) => other.id === item.id)).map((item) => settled(item));
+    if (back.length > 0) save([...store.list(), ...back], { kind: back[0].kind, origin });
+    return back;
+  },
+
   restore(item: Item, origin: Origin): Item {
     const current = items.get().find((other) => other.id === item.id);
     if (current) return current;
