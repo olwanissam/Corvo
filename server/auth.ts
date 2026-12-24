@@ -76,7 +76,7 @@ function local(req: IncomingMessage) {
 const caller = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim();
 const tries = new Map<string, { count: number; until: number }>();
 
-const page = (body: string) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${ASSISTANT_NAME}</title>
+const page = (body: string) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><title>${ASSISTANT_NAME}</title>
 <style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#0b1626;color:#f1f6fb;font:16px system-ui,sans-serif}
 form,main,p{width:min(20rem,calc(100vw - 3rem));display:grid;gap:.7rem;line-height:1.5}h1{margin:0;font-size:1.3rem}#google{min-height:44px;color-scheme:light}
 input,button{padding:.7rem .9rem;border-radius:.7rem;border:1px solid #ffffff33;background:#ffffff12;color:inherit;font:inherit}
@@ -168,8 +168,12 @@ async function googleLogin(req: IncomingMessage, res: ServerResponse) {
  * request itself (a refusal, the sign-in page, or signing in), false when
  * the request may go ahead.
  */
+/** The page's icon, which the sign-in page shows too, so it is given to anyone. */
+const ICONS = ['/favicon.svg', '/favicon-32.png', '/apple-touch-icon.png'];
+
 export function guard(req: IncomingMessage, res: ServerResponse): boolean {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+  if (req.method === 'GET' && ICONS.includes(pathname)) return false;
   const html = (status: number, body: string) => res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(body);
   const wantsPage = req.method === 'GET' && !pathname.startsWith('/api/') && (req.headers.accept ?? '').includes('text/html');
 

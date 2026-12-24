@@ -88,6 +88,8 @@ function attend(ear: Ear, quiet: boolean, hold = false) {
     quiet,
     voiced: ears.voiced,
     onInterim: (text) => taking === ear && set({ interim: text }),
+    /* Numbers only, never the words: how each spoken message ended, for the server's log. */
+    onTrace: (trace) => void fetch('/api/voice/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(trace), keepalive: true }).catch(() => {}),
     onEnd: (heard) => ended(ear, heard),
   });
 }

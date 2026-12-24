@@ -122,6 +122,14 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   if (pathname === '/api/chat') return handleChat(req, res);
   if (pathname === '/api/file') return handleFile(req, res);
   if (pathname === '/api/events' && req.method === 'GET') return events(req, res);
+  /* How a spoken message ended, in numbers: written to the log, where a message cut short can be looked up. */
+  if (pathname === '/api/voice/trace' && req.method === 'POST') {
+    const trace = (await readJson(req)) as Record<string, unknown>;
+    const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : -1);
+    const why = ['pause', 'limit', 'stop', 'engine', 'first'].includes(String(trace.why)) ? String(trace.why) : 'unknown';
+    console.log(`[voice] message ended: ${why}, ${number(trace.length)} characters, ${number(trace.sinceWord)} ms after the last word, voice ${number(trace.sinceVoice)} ms ago, waiting ${number(trace.patience)} ms, ${number(trace.restarts)} restarts, ${number(trace.revived)} revived${trace.phone === true ? ', phone' : ''}`);
+    return send(res, 200, {});
+  }
 
   if (pathname === '/api/items') {
     if (req.method === 'GET') {

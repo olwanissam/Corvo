@@ -224,6 +224,8 @@ The settings (what to look for, the hour, on or off) and the list of jobs alread
 
 `src/core/releases.ts` is the list behind the What's new screen, newest first. Every change that someone using Corvo would notice gets an entry at the top, in the same commit as the change, written in plain words and marked as new, improved or fixed. The page counts how many there were when you last looked, in the browser's local storage, and marks the button when there are more.
 
+Versions follow the same list. `version` in `package.json` went to 1.0.0 with the first release on GitHub. From there a commit that adds a feature raises the middle number, and one that only fixes or improves raises the last. Once a version is running in production its commit gets an annotated tag such as `v1.0.0`, and `.github/workflows/release.yml` publishes a GitHub release for every such tag, with the tag's message as its notes.
+
 ### Outside services
 
 | Service | Used for | Needed |
@@ -348,6 +350,8 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 53. **Checked, then deployed.** The app had been used from the development server, where a file saved is a file live, which is how it was built and no way to keep it once it had an address of its own on the internet. The service file was there already; what was missing was a way for a change to get to it. GitHub now checks every push, and the server looks once a minute for a commit that passed and takes it: pull, build, restart, and back to the last good one if it does not come up, with a message on Telegram either way. It is the server that asks, because the alternative, GitHub reaching in, needs an open port and a secret kept on GitHub, for a saving of under a minute.
 54. **A recycle bin.** The user removed several tasks from the Tasks card by mistake and asked that nothing be gone at once: kept for 7 days, then cleared. Most removals could already be undone from the Activity screen, but only by finding the right line among every other change, and the copy was kept for as long as the log held it. The bin is that same record given a screen and a limit: what was removed in the last 7 days and not put back, each with a Restore, and after 7 days the copy is deleted. Building it showed two gaps, both closed: a saved topic could not be brought back at all, and a task that was a step of a plan came back as a plain task, having lost its place in the plan the moment it left the board.
 
+55. **Heard from the first word.** The user reported two things from daily use: he often starts speaking with no voice coming out, most of all on a new device, and a spoken message is sometimes cut off while he is still talking. The first was the browser's rule that a page plays no sound until it is touched; the speaker knew the rule and let the words pass in writing, but said nothing about it, so it looked broken. It now shows why and waits for the touch (`speaker.isUnheard`, the wait in `next`). The second had its likeliest cause on phones, where the voice detector cannot run and the recogniser hears one stretch at a time: the time it took to start again ran down the pause. The listener now stops that clock while nothing can be heard and restarts it when the recogniser reports that it is listening (`onaudiostart`), keeps a message open while a voice was heard in the last 700 ms, and starts a stalled recogniser afresh. Since the cause could not be watched from here, each message's ending is logged in numbers (`/api/voice/trace`). The same change added the icon in `public/`, which the sign-in guard lets through.
+
 Still on the list from the first message: email and a diet tracker. Word-by-word highlighting as he speaks was asked for and set aside for now.
 
 ## Setup
@@ -389,9 +393,13 @@ The assistant speaks with the first of these that is available:
 Talking to it needs a browser with speech recognition (Chrome, Edge or Safari) and a page opened over HTTPS or on the machine itself, since browsers give no microphone to plain HTTP. How it listens is set on the Voice screen in the Menu, per browser:
 
 - **Hands free or hold to talk.** Hands free listens after one press and again after each reply. Hold to talk listens only while the microphone button, or Space with the button in focus, is held.
-- **How long a pause ends your message**, from one second to three and a half.
+- **How long a pause ends your message**, from one second to three and a half. A recogniser that stops and starts again in the middle of a message, as a phone's does at every breath, is deaf for a moment; that moment is not counted as your silence, and the pause runs from when it can hear again.
 - **Stop talking when I speak.** On a computer, with ElevenLabs or Piper as the voice or with the voice muted. Headphones are the safe choice. Through loudspeakers it depends on the browser's echo cancellation; if he stops himself, switch this off.
 - **Subtitle timing**, to hold the subtitles back when headphones play late.
+
+A browser plays no sound on a page until it has been clicked, tapped or typed in. If he has something to say before that, because he speaks first or was woken by voice, he shows "Tap or click anywhere so you can hear me" and holds his words for up to 12 seconds. At the touch he says them from the start, aloud; with no touch they pass in writing.
+
+When a spoken message ends, the page tells the server how: after how long a pause, whether a voice could still be heard, how often the recogniser had to be started again. Numbers only, never the words. They go to the log (`[voice] message ended: …`), where a message that was cut short can be looked up.
 
 - **Wake word.** On a computer. While the page is open, saying the phrase unmutes the assistant, closes whatever screen is open and starts it listening. A small light on the microphone button shows it is listening for the phrase.
 

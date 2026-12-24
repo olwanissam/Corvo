@@ -1,0 +1,31 @@
+# A version tag pushed here (v1.2.3) becomes a release on GitHub, with the tag's own message as its notes.
+# The tag is put on a commit once it is running in production (see "Release notes" in the README).
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish, with the tag's message as the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # An annotated tag carries a message; a plain one does not, and gets notes made from the commits.
+          sha=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq 'select(.object.type == "tag") | .object.sha')
+          if [ -n "$sha" ]; then
+            gh api "repos/$GH_REPO/git/tags/$sha" --jq .message > notes.md
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+          fi

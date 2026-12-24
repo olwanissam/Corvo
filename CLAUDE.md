@@ -1,6 +1,7 @@
 # Working on Corvo
 
 - **Release notes.** Every change that someone using Corvo would notice (a feature, an improvement, a bug fix) gets an entry at the top of `RELEASES` in `src/core/releases.ts`, in the same commit. Write it in the user's words, not the code's, and mark each line `new`, `improved` or `fixed`. Changes made together share one entry. Refactors and other changes nobody would notice get none.
+- **Versions.** `version` in `package.json` follows the releases on GitHub, which began at 1.0.0 on 24 December 2026. A commit with a new feature raises the middle number, and one with only fixes or improvements raises the last, in the same commit as its release-notes entry (`npm version <x.y.z> --no-git-tag-version` keeps `package-lock.json` in step). Once that commit is running in production, give it an annotated tag `v<x.y.z>` whose message is that version's notes in Markdown, and push the tag: `.github/workflows/release.yml` turns it into the GitHub release. Tag after the deploy and not with the push, so that the release job is never among the checks a deploy waits for.
 - **README.** `README.md` describes the architecture and how the project came to be. Keep both up to date when a change alters either.
 - **Secrets.** Never read `.env`. The names of the settings are in `.env.example`.
 - **Data.** `data/` holds the user's own data and is not in git. Test against a copy of the app with an empty `data/` folder, not against the live one.

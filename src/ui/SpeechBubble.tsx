@@ -12,6 +12,8 @@ import { speaker } from '../voice/speaker';
 export function SpeechBubble() {
   const { caption, heard, said, speech, working } = useSyncExternalStore(assistant.subscribe, assistant.getState);
   const voiceOn = useSyncExternalStore(speaker.subscribe, speaker.isEnabled);
+  /* A browser plays no sound on a page nobody has touched yet. */
+  const unheard = useSyncExternalStore(speaker.subscribe, speaker.isUnheard);
   /* With the voice off there is nothing to keep time with, so the words appear as they are written. */
   const whole = !voiceOn && speech ? speech : caption === null ? said : null;
   return (
@@ -26,6 +28,11 @@ export function SpeechBubble() {
       {working && !whole && caption === null && (
         <p className="working" role="status">
           {working}
+        </p>
+      )}
+      {unheard && (
+        <p className="working unheard" role="status">
+          Tap or click anywhere so you can hear me.
         </p>
       )}
       <div className="bubble" data-open={caption !== null && !whole} hidden={Boolean(whole)} aria-live="polite">

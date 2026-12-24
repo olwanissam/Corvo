@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'Heard from the first word',
+    changes: [
+      { kind: 'fixed', text: 'Corvo\'s first words after the page opened were shown but not heard. A browser plays no sound on a page nobody has clicked, tapped or typed in yet, which is every page just opened: on a new device, after signing in, or when he speaks first or is woken by voice. He now says so on the screen ("Tap or click anywhere so you can hear me") and holds his words for up to 12 seconds; at your touch he says them from the start, aloud. With no touch they pass in writing, as before.' },
+      { kind: 'fixed', text: 'A spoken message could be sent while you were still speaking, mostly on a phone. There the recogniser hears one stretch at a time, and the moment it takes to start listening again was being counted as your silence. The wait for your last word now starts from when it can hear again. On a computer, a voice still sounding keeps the message open across the short gaps between words, and a recogniser that stops answering in mid-sentence is started afresh.' },
+      { kind: 'improved', text: 'How each spoken message ended (after how long a pause, with how many restarts; numbers only, never your words) is now written to the server\'s log, so a message that is still cut short can be looked up and explained.' },
+      { kind: 'new', text: 'The app has an icon: a small robot face in the browser tab, on the sign-in page, and on a phone\'s home screen when the page is added there.' },
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'A recycle bin',
     changes: [
       { kind: 'new', text: 'Nothing you remove is gone at once. A removed task, reminder, medication, memory, idea, document, habit, saved topic, health entry or guitar session lies in the Recycle bin for 7 days, whoever removed it: you on a card, Corvo, or a message on Telegram. It is in the Menu, under Activity.' },

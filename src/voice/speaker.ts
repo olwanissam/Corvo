@@ -120,7 +120,22 @@ let aborter = new AbortController();
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /* Browsers stay silent until the first click or key press. */
-const canSound = () => enabled && !(navigator.userActivation && !navigator.userActivation.hasBeenActive);
+const touched = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
+const canSound = () => enabled && touched();
+/** How long the first words wait for that touch before they pass in writing alone. */
+const TOUCH_WAIT_MS = 12_000;
+/** The voice is on, there is something to say, and the browser will not let it be heard until the page is touched. */
+let unheard = false;
+/** The wait has been made once and ran out; later lines pass in writing without it. */
+let waited = false;
+/** Ends that wait. */
+let onTouch: (() => void) | null = null;
+
+function setUnheard(next: boolean) {
+  if (unheard === next) return;
+  unheard = next;
+  listeners.forEach((listener) => listener());
+}
 
 function output(): AudioContext | null {
   if (!canSound()) return null;
@@ -284,6 +299,24 @@ synthesise.holding = null as SpeechSynthesisUtterance | null;
  * length in seconds. Resolves true when it played to the end, false when it
  * was cut short.
  */
+/* The first touch lets the sound out: the output is woken inside it, and the voice is fetched for what is still to be said. */
+const TOUCHES = ['pointerup', 'mousedown', 'keydown', 'touchend'] as const;
+function released() {
+  const free = () => {
+    if (!touched()) return;
+    TOUCHES.forEach((type) => window.removeEventListener(type, released, true));
+    if (!unheard) return;
+    setUnheard(false);
+    wake();
+    for (const line of queue) line.audio = fetchClip(line.text);
+    onTouch?.();
+  };
+  /* Some browsers count the touch only once its event has been handled. */
+  if (touched()) free();
+  else setTimeout(free, 0);
+}
+TOUCHES.forEach((type) => window.addEventListener(type, released, true));
+
 function playClip(ctx: AudioContext, buffer: AudioBuffer, onStart: (seconds: number) => void) {
   return new Promise<boolean>((resolve) => {
     const source = ctx.createBufferSource();
@@ -413,6 +446,25 @@ async function next() {
         setTimeout(resolve, gap);
       });
       skip = () => {};
+    }
+  }
+  /*
+   * The voice is on, but the page has not been touched since it loaded, so
+   * the browser would keep him silent: say so on the screen and wait a while
+   * for the touch, so that the first words are heard and not only shown.
+   */
+  if (enabled && !touched() && isCurrent()) {
+    setUnheard(true);
+    if (!waited) {
+      await new Promise<void>((resolve) => {
+        skip = resolve;
+        onTouch = resolve;
+        setTimeout(resolve, TOUCH_WAIT_MS);
+      });
+      skip = () => {};
+      onTouch = null;
+      if (touched()) line.audio = fetchClip(line.text);
+      else waited = true;
     }
   }
   const estimate = readingSeconds(line.text);
@@ -547,8 +599,12 @@ export const speaker = {
 
   isEnabled: () => enabled,
 
+  /** The voice is on and has something to say, but the browser keeps it silent until the page is touched. */
+  isUnheard: () => unheard,
+
   setEnabled(on: boolean) {
     enabled = on;
+    if (!on) setUnheard(false);
     localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off');
     /* Muting silences what is playing but lets the lines, and so the subtitles, carry on. */
     if (master && context) master.gain.setTargetAtTime(on ? 1 : 0, context.currentTime, 0.01);

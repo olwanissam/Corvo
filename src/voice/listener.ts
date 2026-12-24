@@ -14,6 +14,8 @@ interface Recognition {
   interimResults: boolean;
   continuous: boolean;
   onresult: ((event: RecognitionEvent) => void) | null;
+  onstart: (() => void) | null;
+  onaudiostart: (() => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start(): void;
@@ -47,6 +49,23 @@ export interface ListenOptions {
   quiet?: boolean;
   /** Whether a voice can be heard right now, when something can tell. The message is not finished while one can. */
   voiced?: () => boolean;
+  /** How the message came to its end, in numbers only, for finding out why one was cut short. */
+  onTrace?(trace: ListenTrace): void;
+}
+
+export interface ListenTrace {
+  /** pause: no new word for the wait. limit: a voice went on but no words came. stop: ended by hand. engine: the recogniser gave up. first: no first word came. */
+  why: 'pause' | 'limit' | 'stop' | 'engine' | 'first';
+  /** Milliseconds since the last word and since a voice was last heard (-1: never, or nothing can tell), and the wait that was being kept. */
+  sinceWord: number;
+  sinceVoice: number;
+  patience: number;
+  /** Times the recogniser stopped by itself and was started again, and times it was started afresh because it had stalled. */
+  restarts: number;
+  revived: number;
+  /** Characters heard, and whether this is a phone, where the recogniser hears one stretch at a time. */
+  length: number;
+  phone: boolean;
 }
 
 const scope = window as unknown as Record<string, (new () => Recognition) | undefined>;
@@ -73,6 +92,14 @@ const UNFINISHED_FACTOR = 1.6;
 /** While a voice can still be heard, the wait is extended in steps of this, up to the limit. */
 const VOICED_STEP_MS = 300;
 const VOICED_LIMIT_MS = 6000;
+/** A voice heard this recently is still talking: between two words it drops out for a moment. */
+const VOICE_TAIL_MS = 700;
+/** A voice going on this long with no word from the recogniser means it has stalled, and it is started afresh. */
+const STALL_MS = 3000;
+/** A recogniser started again is given this long to say it is listening before the wait for the last word resumes anyway. */
+const LISTENING_BY_MS = 1500;
+/** Once it is listening again, the message cannot end before it has listened for this long. */
+const RELISTEN_MS = 1200;
 /** After `begin()`, how long to wait for a first word before giving up. */
 const FIRST_WORD_MS = 4500;
 /** Words heard this recently before `begin()` belong to the voice that caused it; older ones are the assistant's own, from the speakers. */
@@ -100,6 +127,8 @@ export function listen(options: ListenOptions): Listening {
   /** When the present run first heard a word. */
   let firstWordAt = 0;
   let lastWordAt = 0;
+  /** The quiet before this moment does not count towards the pause: the recogniser was starting again and could not hear. */
+  let quietFrom = 0;
   let over = false;
   let closing = false;
   let fatal = false;
@@ -109,6 +138,14 @@ export function listen(options: ListenOptions): Listening {
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
   let startTimer: ReturnType<typeof setTimeout> | undefined;
+  /** When a voice was last heard, for as long as something can tell. */
+  let lastVoiceAt = 0;
+  const sampling = options.voiced ? setInterval(() => options.voiced!() && (lastVoiceAt = Date.now()), 150) : undefined;
+  /** Whether the recogniser has been started afresh for the stall it is in, and how often that was done. */
+  let stalled = false;
+  let revived = 0;
+  let patienceNow = options.pause;
+  let why: ListenTrace['why'] = 'engine';
 
   /* Only what this one call has heard. Each message gets a listener of its own, so nothing from the message before can be in it. */
   const said = () => [earlier, now].filter(Boolean).join(' ');
@@ -123,13 +160,17 @@ export function listen(options: ListenOptions): Listening {
     if (over) return;
     over = true;
     clearTimers();
+    clearInterval(sampling);
+    const at = Date.now();
+    options.onTrace?.({ why, sinceWord: lastWordAt ? at - lastWordAt : -1, sinceVoice: lastVoiceAt ? at - lastVoiceAt : -1, patience: Math.round(patienceNow), restarts, revived, length: said().length, phone: PHONE });
     options.onEnd(said() ? { text: said() } : { problem });
   };
 
   /** Ask the recogniser for its last word on what it heard, then report. */
-  const finish = () => {
+  const finish = (reason: ListenTrace['why'] = 'stop') => {
     if (over || closing) return;
     closing = true;
+    why = reason;
     clearTimers();
     if (!engine) return deliver();
     try {
@@ -150,13 +191,44 @@ export function listen(options: ListenOptions): Listening {
       return;
     }
     const patience = options.pause * (moreComing(said()) ? UNFINISHED_FACTOR : 1);
+    patienceNow = patience;
     const check = () => {
-      const quietFor = Date.now() - lastWordAt;
+      const at = Date.now();
+      const quietFor = at - Math.max(lastWordAt, quietFrom);
+      /* The wait may have been moved on since this was set, by a recogniser that had to start again. */
+      if (quietFor < patience) return void (pauseTimer = setTimeout(check, patience - quietFor));
+      const talking = options.voiced?.() || (lastVoiceAt > 0 && at - lastVoiceAt < VOICE_TAIL_MS);
+      /* How long since a word really came: the limit on waiting for a voice runs from there, whatever restarts there were. */
+      const sinceWord = at - lastWordAt;
       /* Still making sound, with the words not there yet: give it longer, within reason. */
-      if (options.voiced?.() && quietFor < patience + VOICED_LIMIT_MS) pauseTimer = setTimeout(check, VOICED_STEP_MS);
-      else finish();
+      if (talking && sinceWord < patience + VOICED_LIMIT_MS) {
+        /* A voice going on and on with no words: the recogniser has stopped answering, and a new one may hear the rest. */
+        if (sinceWord > STALL_MS && !stalled) {
+          stalled = true;
+          revive();
+        }
+        pauseTimer = setTimeout(check, VOICED_STEP_MS);
+      } else finish(talking ? 'limit' : 'pause');
     };
-    pauseTimer = setTimeout(check, patience);
+    pauseTimer = setTimeout(check, Math.max(0, patience - (Date.now() - Math.max(lastWordAt, quietFrom))));
+  };
+
+  /** Start the recogniser afresh in the middle of a message, keeping the words it has given so far. */
+  const revive = () => {
+    const old = engine;
+    if (!old || quiet || over || closing) return;
+    revived++;
+    engine = null;
+    earlier = said();
+    now = '';
+    firstWordAt = 0;
+    try {
+      old.abort();
+    } catch {
+      /* Already stopped. */
+    }
+    clearTimeout(startTimer);
+    startTimer = setTimeout(start, RESTART_GAP_MS);
   };
 
   const start = () => {
@@ -166,11 +238,31 @@ export function listen(options: ListenOptions): Listening {
     recognition.interimResults = true;
     recognition.continuous = !PHONE;
 
+    /*
+     * A recogniser started in the middle of a message is deaf until it says
+     * it is listening, which on a phone can take a second. That time is not
+     * the speaker's silence, so the wait for the last word starts over from
+     * the moment it can hear again.
+     */
+    let listening = restarts === 0 && revived === 0;
+    const heardFrom = () => {
+      if (listening || recognition !== engine || over) return;
+      listening = true;
+      if (quiet || closing || !said()) return;
+      /* Some of the wait may have passed while it was deaf; this much of it is always spent listening. */
+      quietFrom = Date.now() - Math.max(0, options.pause - RELISTEN_MS);
+      expect();
+    };
+    recognition.onaudiostart = heardFrom;
+    recognition.onstart = heardFrom;
+    if (!listening) setTimeout(heardFrom, LISTENING_BY_MS);
+
     recognition.onresult = (event) => {
       if (recognition !== engine || over) return;
       const heard = Array.from(event.results, (result) => result[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
       if (heard === now) return;
       now = heard;
+      stalled = false;
       lastWordAt = Date.now();
       if (!firstWordAt) firstWordAt = lastWordAt;
       if (quiet) {
@@ -207,6 +299,8 @@ export function listen(options: ListenOptions): Listening {
       earlier = quiet ? '' : said();
       now = '';
       firstWordAt = 0;
+      /* Until the next one is listening, nothing can be heard, so no quiet is counted. */
+      if (!quiet && said()) clearTimeout(pauseTimer);
       startTimer = setTimeout(start, Math.max(0, RESTART_GAP_MS - (Date.now() - startedAt)));
     };
 
@@ -240,12 +334,13 @@ export function listen(options: ListenOptions): Listening {
   start();
 
   return {
-    stop: finish,
+    stop: () => finish('stop'),
 
     cancel() {
       if (over) return;
       over = true;
       clearTimers();
+      clearInterval(sampling);
       const old = engine;
       engine = null;
       try {
@@ -266,7 +361,7 @@ export function listen(options: ListenOptions): Listening {
       const giveUp = () => {
         if (said()) return;
         if (options.voiced?.() && Date.now() - begunAt < FIRST_WORD_MS + VOICED_LIMIT_MS) pauseTimer = setTimeout(giveUp, VOICED_STEP_MS);
-        else finish();
+        else finish('first');
       };
       const begunAt = Date.now();
       pauseTimer = setTimeout(giveUp, Math.max(FIRST_WORD_MS, options.pause));
