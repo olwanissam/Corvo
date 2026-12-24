@@ -1,0 +1,18 @@
+# One look at GitHub: when master has a new commit that passed its checks, take it,
+# rebuild and restart the app (deploy/deploy.sh). Started every minute by corvo-deploy.timer.
+#
+#   cp deploy/corvo-deploy.service deploy/corvo-deploy.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now corvo-deploy.timer
+#
+# Logs: journalctl --user -u corvo-deploy -n 50     Now, without waiting: systemctl --user start corvo-deploy
+
+[Unit]
+Description=Bring Corvo up to the newest checked commit
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/corvo
+ExecStart=%h/corvo/deploy/deploy.sh
+TimeoutStartSec=15min
