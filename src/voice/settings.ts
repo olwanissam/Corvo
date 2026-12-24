@@ -18,6 +18,8 @@ export interface VoiceSettings {
   standby: boolean;
   /** A wait for an answer is filled with a "hmm" or a "let me see" instead of silence. */
   fill: boolean;
+  /** On an iPhone, play the voice as music and video are played, so that the silent switch does not silence it. */
+  loud: boolean;
 }
 
 export const PAUSES = [
@@ -29,7 +31,7 @@ export const PAUSES = [
 export const MAX_DELAY_MS = 1000;
 
 const STORAGE_KEY = 'companion.voiceSettings';
-const DEFAULTS: VoiceSettings = { talk: 'tap', pause: 1800, interrupt: true, delay: 0, wake: false, first: true, standby: true, fill: true };
+const DEFAULTS: VoiceSettings = { talk: 'tap', pause: 1800, interrupt: true, delay: 0, wake: false, first: true, standby: true, fill: true, loud: false };
 
 function load(): VoiceSettings {
   try {
@@ -43,6 +45,7 @@ function load(): VoiceSettings {
       first: typeof kept.first === 'boolean' ? kept.first : DEFAULTS.first,
       standby: typeof kept.standby === 'boolean' ? kept.standby : DEFAULTS.standby,
       fill: typeof kept.fill === 'boolean' ? kept.fill : DEFAULTS.fill,
+      loud: kept.loud === true,
     };
   } catch {
     return DEFAULTS;

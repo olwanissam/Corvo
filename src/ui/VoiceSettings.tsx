@@ -6,6 +6,7 @@ import { session } from '../core/session';
 import { ears } from '../voice/ears';
 import { canListen } from '../voice/listener';
 import { MAX_DELAY_MS, PAUSES, voiceSettings } from '../voice/settings';
+import { speaker } from '../voice/speaker';
 import { wake } from '../voice/wake';
 import { usePresence } from './motion';
 
@@ -149,6 +150,22 @@ export function VoiceSettings() {
             </div>
           </fieldset>
 
+          {speaker.canBeLoud && (
+            <fieldset>
+              <legend>Silent switch</legend>
+              <label>
+                <input type="checkbox" checked={settings.loud} onChange={(event) => voiceSettings.set({ loud: event.target.checked })} />
+                <span>
+                  <b>Speak even when the phone is on silent</b>
+                  <small>
+                    An iPhone on silent also silences {ASSISTANT_NAME}'s voice. With this on, his voice is played the way music and video are, which the switch leaves alone. It is an experiment: switch it off again if he
+                    hears you less well with it.
+                  </small>
+                </span>
+              </label>
+            </fieldset>
+          )}
+
           <fieldset disabled={!wake.available}>
             <legend>Wake word</legend>
             <label>
@@ -158,13 +175,20 @@ export function VoiceSettings() {
                 <small>
                   {wake.available
                     ? `While this page is open the microphone listens for the phrase. On hearing it, ${ASSISTANT_NAME} unmutes, closes whatever screen is open and listens. The listening runs in this browser: nothing is sent anywhere until the phrase is heard.`
-                    : 'Not available here. It needs a computer rather than a phone, and a page opened over HTTPS or on this machine.'}
+                    : 'Not available here. It needs a page opened over HTTPS or on this machine.'}
                 </small>
+                {wake.available && wake.phone && (
+                  <small>
+                    On a phone this is an experiment. It works only while this page is open and in front, the phone shows its microphone as in use, and the phone may play its sound more quietly while it listens. Switch it off
+                    if it gets in the way.
+                  </small>
+                )}
                 {settings.wake && wake.available && (
                   <small className="status" data-status={waking.status}>
                     {waking.status === 'listening' && `Listening for "${waking.phrase}".`}
                     {waking.status === 'starting' && 'Getting ready…'}
-                    {waking.status === 'waiting' && 'Click anywhere on the page once and it will start listening.'}
+                    {waking.status === 'waiting' && 'Click or tap anywhere on the page once and it will start listening.'}
+                    {waking.status === 'resting' && 'Waiting until we have finished talking.'}
                     {waking.status === 'blocked' && (
                       <>
                         The microphone is blocked for this page. Allow it in the browser, then{' '}

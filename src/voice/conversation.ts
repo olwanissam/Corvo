@@ -3,6 +3,7 @@ import { ask } from '../core/brain';
 import { tour, tourCommand } from '../core/tour';
 import { ears } from './ears';
 import { listen, type Heard, type Listening } from './listener';
+import { beforeListening } from './microphone';
 import { voiceSettings } from './settings';
 import { speaker } from './speaker';
 
@@ -83,6 +84,7 @@ assistant.subscribe(() => {
 
 /** Start the recogniser for `ear`. It must already be in its place (`taking` or `standby`), as the outcome can come at once. */
 function attend(ear: Ear, quiet: boolean, hold = false) {
+  beforeListening.forEach((act) => act());
   ear.handle = listen({
     pause: hold ? 0 : voiceSettings.get().pause,
     quiet,

@@ -2999,6 +2999,28 @@ body[data-arranging] .board-col {
   animation: panel-in var(--enter) var(--ease) both;
 }
 
+/* A screen the assistant opened by itself, about to close again: a line along its top runs out. */
+.history[data-closing-soon] .history-panel {
+  position: relative;
+}
+
+.history[data-closing-soon] .history-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: rgb(116 236 255 / 0.7);
+  transform-origin: left;
+  animation: run-out 8s linear forwards;
+  pointer-events: none;
+}
+
+@keyframes run-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @keyframes panel-in {
   from {
     opacity: 0;

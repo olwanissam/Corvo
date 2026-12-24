@@ -108,6 +108,13 @@ startReminders();
  *                           when the topics, the ideas to consider, the memory, the job hunt, the health log, the habits or the guitar log change, and an `activity`
  *                           event carrying each new entry of the activity log
  */
+/** The browser a request came from, in two or three words, for the voice log. */
+function browserOf(agent: string): string {
+  const phone = /iPhone|iPad|iPod/.test(agent) ? 'iPhone' : /Android/.test(agent) ? 'Android' : '';
+  const name = /CriOS|Chrome\//.test(agent) && !/Edg|OPR|SamsungBrowser/.test(agent) ? 'Chrome' : /Edg/.test(agent) ? 'Edge' : /SamsungBrowser/.test(agent) ? 'Samsung Internet' : /FxiOS|Firefox/.test(agent) ? 'Firefox' : /Safari/.test(agent) ? 'Safari' : 'another browser';
+  return phone ? `${name} on ${phone}` : name;
+}
+
 export function handleApi(req: IncomingMessage, res: ServerResponse): boolean {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
   if (!pathname.startsWith('/api/')) return false;
@@ -123,12 +130,21 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   if (pathname === '/api/chat') return handleChat(req, res);
   if (pathname === '/api/file') return handleFile(req, res);
   if (pathname === '/api/events' && req.method === 'GET') return events(req, res);
-  /* How a spoken message ended, in numbers: written to the log, where a message cut short can be looked up. */
+  /* How a spoken message ended, and a reply that made no sound, in numbers and never in words: written to the log, where a failure can be looked up. */
   if (pathname === '/api/voice/trace' && req.method === 'POST') {
     const trace = (await readJson(req)) as Record<string, unknown>;
     const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : -1);
-    const why = ['pause', 'limit', 'stop', 'engine', 'first'].includes(String(trace.why)) ? String(trace.why) : 'unknown';
-    console.log(`[voice] message ended: ${why}, ${number(trace.length)} characters, ${number(trace.sinceWord)} ms after the last word, voice ${number(trace.sinceVoice)} ms ago, waiting ${number(trace.patience)} ms, ${number(trace.restarts)} restarts, ${number(trace.revived)} revived${trace.phone === true ? ', phone' : ''}`);
+    const word = (value: unknown) => (typeof value === 'string' ? value.replace(/[^\w -]/g, '').slice(0, 40) : '');
+    const on = browserOf(String(req.headers['user-agent'] ?? ''));
+    if (trace.kind === 'silent') {
+      const what = trace.reason === 'browser voice' ? "reply spoken in the browser's own voice" : `reply not heard: ${word(trace.reason) || 'unknown'}`;
+      console.log(`[voice] ${what}, output ${word(trace.output) || 'unknown'}, ${on}`);
+      return send(res, 200, {});
+    }
+    const why = ['pause', 'limit', 'stop', 'engine', 'first', 'hidden'].includes(String(trace.why)) ? String(trace.why) : 'unknown';
+    console.log(
+      `[voice] message ended: ${why}, ${number(trace.length)} characters, ${number(trace.sinceWord)} ms after the last word, voice ${number(trace.sinceVoice)} ms ago, waiting ${number(trace.patience)} ms, ${number(trace.restarts)} restarts, ${number(trace.revived)} revived, ${number(trace.runs)} runs over ${number(trace.lasted)} ms${word(trace.error) ? `, error ${word(trace.error)}` : ''}${trace.phone === true ? ', phone' : ''}, ${on}`,
+    );
     return send(res, 200, {});
   }
 

@@ -1,7 +1,8 @@
 import { assistant } from '../core/assistant';
 import { session } from '../core/session';
 import { conversation } from './conversation';
-import { ears, fetchDetectorFiles } from './ears';
+import { fetchDetectorFiles } from './ears';
+import { beforeListening } from './microphone';
 import { voiceSettings } from './settings';
 import { speaker } from './speaker';
 
@@ -26,9 +27,11 @@ export interface WakeState {
    * off: not switched on, or not possible here. starting: loading.
    * listening: the phrase will be heard. waiting: the browser will not let
    * sound run until the page has been clicked once. blocked: no microphone
-   * permission. failed: the models could not be loaded.
+   * permission. failed: the models could not be loaded. resting: on a
+   * phone, it has let go of the microphone while the assistant listens or
+   * speaks, and takes it back when all is quiet.
    */
-  status: 'off' | 'starting' | 'listening' | 'waiting' | 'blocked' | 'failed';
+  status: 'off' | 'starting' | 'listening' | 'waiting' | 'blocked' | 'failed' | 'resting';
   /** The words to say. */
   phrase: string;
 }
@@ -53,6 +56,21 @@ const SETTLE_CHUNKS = 6;
 const COOLDOWN_MS = 2500;
 /** If the page falls this many chunks behind, it lets them go and catches up. */
 const MOST_WAITING = 8;
+
+/**
+ * A phone gives its microphone to one listener at a time. There the wake
+ * word has it only while nothing else is listening and nothing is being
+ * said: it lets go before the recogniser starts and takes it back when all
+ * has been quiet for a moment. The models and the sound graph are kept
+ * meanwhile, so only the microphone itself comes and goes.
+ */
+const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+/** Whether this browser can listen for the phrase at all. */
+const possible = window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia) && typeof AudioWorkletNode === 'function';
+const MICROPHONE = { audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
+/** How long all must have been quiet before a phone's microphone is taken back, and how long the recogniser is given to get it after the phrase. */
+const BACK_AFTER_MS = 1500;
+const HANDOVER_MS = 250;
 
 const WORKLET = `
 class WakeChunks extends AudioWorkletProcessor {
@@ -80,14 +98,78 @@ let generation = 0;
 let stream: MediaStream | null = null;
 let context: AudioContext | null = null;
 let lastWoke = 0;
+/** The microphone's place in the sound graph, and the node its sound goes to, for letting go of it and taking it back. */
+let source: MediaStreamAudioSourceNode | null = null;
+let chunks: AudioWorkletNode | null = null;
+/** Tells the judging that sound was missed, so its history starts again. */
+let afterGap: (() => void) | null = null;
+let resting = false;
+let taking = false;
+let backTimer: ReturnType<typeof setTimeout> | undefined;
 /** The highest score lately and how long a chunk takes to judge, for diagnosis. */
 const stats = { peak: 0, ms: 0, chunks: 0 };
 
 function release() {
+  clearTimeout(backTimer);
+  resting = false;
   stream?.getTracks().forEach((track) => track.stop());
   stream = null;
+  source = null;
+  chunks = null;
+  afterGap = null;
   void context?.close().catch(() => {});
   context = null;
+}
+
+/** Nothing is listening and nothing is being said or worked out, with the page in front: the microphone is free. */
+const quiet = () => {
+  const { mood } = assistant.getState();
+  return !document.hidden && !conversation.getState().live && !conversation.getState().armed && mood !== 'listening' && mood !== 'thinking' && mood !== 'speaking';
+};
+
+/** On a phone: hand the microphone over. */
+function letGo() {
+  if (!PHONE || resting || !stream) return;
+  resting = true;
+  stream.getTracks().forEach((track) => track.stop());
+  stream = null;
+  source?.disconnect();
+  source = null;
+  set({ status: 'resting' });
+}
+
+/** And take it back. */
+async function takeBack() {
+  if (!resting || taking || !context || !chunks) return;
+  const mine = generation;
+  taking = true;
+  try {
+    const tracks = await navigator.mediaDevices.getUserMedia(MICROPHONE);
+    if (mine !== generation || !resting || !quiet() || !context || !chunks) return void tracks.getTracks().forEach((track) => track.stop());
+    stream = tracks;
+    source = context.createMediaStreamSource(tracks);
+    source.connect(chunks);
+    afterGap?.();
+    resting = false;
+    void context.resume().catch(() => {});
+    set({ status: context.state === 'running' ? 'starting' : 'waiting' });
+  } catch (error) {
+    console.warn('[wake] the microphone did not come back', error);
+    if (mine !== generation) return;
+    generation++;
+    release();
+    set({ status: 'blocked' });
+  } finally {
+    taking = false;
+  }
+}
+
+/** On a phone, follow what the assistant is doing: let go as soon as it listens or speaks, take back once all has been quiet a moment. */
+function share() {
+  if (!PHONE || state.status === 'off') return;
+  clearTimeout(backTimer);
+  if (!quiet()) letGo();
+  else if (resting) backTimer = setTimeout(() => quiet() && void takeBack(), BACK_AFTER_MS);
 }
 
 /** A soft two-note sound, to say the phrase was heard. */
@@ -117,7 +199,10 @@ function woke() {
   if (context) chime(context);
   /* A page in the background can ask to be brought forward; most browsers only flash the tab. */
   window.focus();
-  conversation.start();
+  if (!PHONE) return void conversation.start();
+  /* There the recogniser needs the microphone to itself, so it is handed over first. */
+  letGo();
+  setTimeout(() => conversation.start(), HANDOVER_MS);
 }
 
 /** Nothing is judged while the user is already being listened to; they have the assistant's ear. */
@@ -136,7 +221,7 @@ async function start() {
     if (current()) set({ phrase });
 
     try {
-      tracks = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      tracks = await navigator.mediaDevices.getUserMedia(MICROPHONE);
     } catch (error) {
       if (current()) set({ status: 'blocked' });
       console.warn('[wake] no microphone', error);
@@ -163,7 +248,8 @@ async function start() {
     await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
     if (!current()) return;
     const node = new AudioWorkletNode(ctx, 'wake-chunks', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
-    ctx.createMediaStreamSource(tracks).connect(node);
+    const input = ctx.createMediaStreamSource(tracks);
+    input.connect(node);
     /* A node is only run while it leads to the output, so it is given a silent way there. */
     const silent = ctx.createGain();
     silent.gain.value = 0;
@@ -206,7 +292,7 @@ async function start() {
     };
 
     node.port.onmessage = (event: MessageEvent<Float32Array>) => {
-      if (!current()) return;
+      if (!current() || resting) return;
       if (state.status !== 'listening') set({ status: 'listening' });
       if (busy() || waiting >= MOST_WAITING) {
         skipped = true;
@@ -230,6 +316,9 @@ async function start() {
     if (!current()) return;
     stream = tracks;
     context = ctx;
+    source = input;
+    chunks = node;
+    afterGap = () => void (skipped = true);
     tracks = null;
     ctx = null;
     /* Without a click on the page since it loaded, some browsers hold sound back until there is one. */
@@ -240,6 +329,8 @@ async function start() {
       window.addEventListener('keydown', resume, { once: true });
       void context.resume().catch(() => {});
     }
+    /* Ready in the middle of a conversation: the microphone is the recogniser's for now. */
+    share();
   } catch (error) {
     console.warn('[wake] could not start', error);
     if (current()) set({ status: 'failed' });
@@ -258,17 +349,27 @@ function stop() {
 
 /** Follow the setting: listen while it is on, wherever that is possible. */
 function follow() {
-  const wanted = voiceSettings.get().wake && ears.available;
+  const wanted = voiceSettings.get().wake && possible;
   if (wanted && state.status === 'off') void start();
   else if (!wanted && state.status !== 'off') stop();
 }
 
 voiceSettings.subscribe(follow);
 follow();
+if (PHONE) {
+  conversation.subscribe(share);
+  assistant.subscribe(share);
+  document.addEventListener('visibilitychange', share);
+  beforeListening.add(letGo);
+  /* The sound graph may only run again once the page has been touched. */
+  window.addEventListener('pointerdown', () => !resting && context && context.state !== 'running' && void context.resume().catch(() => {}));
+}
 
 export const wake = {
-  /** Whether this browser can listen for the phrase at all; the same conditions as speaking over the assistant. */
-  available: ears.available,
+  /** Whether this browser can listen for the phrase at all. */
+  available: possible,
+  /** On a phone it takes turns with the recogniser for the microphone, which is less sure than on a computer. */
+  phone: PHONE,
   getState: () => state,
   /** For looking into why it did or did not wake: the highest score since loading, and the time one chunk takes. */
   stats: () => ({ ...stats }),

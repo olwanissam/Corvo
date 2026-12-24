@@ -54,8 +54,8 @@ export interface ListenOptions {
 }
 
 export interface ListenTrace {
-  /** pause: no new word for the wait. limit: a voice went on but no words came. stop: ended by hand. engine: the recogniser gave up. first: no first word came. */
-  why: 'pause' | 'limit' | 'stop' | 'engine' | 'first';
+  /** pause: no new word for the wait. limit: a voice went on but no words came. stop: ended by hand. engine: the recogniser gave up. first: no first word came. hidden: the page went out of sight. */
+  why: 'pause' | 'limit' | 'stop' | 'engine' | 'first' | 'hidden';
   /** Milliseconds since the last word and since a voice was last heard (-1: never, or nothing can tell), and the wait that was being kept. */
   sinceWord: number;
   sinceVoice: number;
@@ -66,6 +66,10 @@ export interface ListenTrace {
   /** Characters heard, and whether this is a phone, where the recogniser hears one stretch at a time. */
   length: number;
   phone: boolean;
+  /** The recogniser's last error by its code ('' when there was none), how many times one was started in all, and how long the listening lasted. */
+  error: string;
+  runs: number;
+  lasted: number;
 }
 
 const scope = window as unknown as Record<string, (new () => Recognition) | undefined>;
@@ -107,6 +111,16 @@ const OWN_WORDS_MS = 1500;
 /** While quiet, a recogniser that has picked up words is started afresh this often, so they do not pile up. */
 const QUIET_REFRESH_MS = 4000;
 const MAX_RESTARTS = 40;
+/**
+ * On a phone the recogniser hears one stretch and stops, and now and then it
+ * stops at once with nothing, most of all the first time after the page has
+ * opened, while the phone is still handing the microphone over. For this long
+ * after the listening begins, one that stops with nothing heard is started
+ * again, so that a first try is not lost.
+ */
+const FIRST_WINDOW_MS = 8000;
+/** In that time, this many errors that are not a refusal are passed over and the recogniser tried again. */
+const MOST_FAULTS = 2;
 const RESTART_GAP_MS = 250;
 
 /**
@@ -135,6 +149,12 @@ export function listen(options: ListenOptions): Listening {
   let problem: 'silence' | 'blocked' | 'error' = 'silence';
   let restarts = 0;
   let startedAt = 0;
+  /** When this listening began to count (at once, or at `begin()`), the recognisers started for it, and the last error one gave. */
+  let listeningFrom = Date.now();
+  const calledAt = listeningFrom;
+  let runs = 0;
+  let faults = 0;
+  let lastError = '';
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
   let startTimer: ReturnType<typeof setTimeout> | undefined;
@@ -161,8 +181,9 @@ export function listen(options: ListenOptions): Listening {
     over = true;
     clearTimers();
     clearInterval(sampling);
+    document.removeEventListener('visibilitychange', outOfSight);
     const at = Date.now();
-    options.onTrace?.({ why, sinceWord: lastWordAt ? at - lastWordAt : -1, sinceVoice: lastVoiceAt ? at - lastVoiceAt : -1, patience: Math.round(patienceNow), restarts, revived, length: said().length, phone: PHONE });
+    options.onTrace?.({ why, sinceWord: lastWordAt ? at - lastWordAt : -1, sinceVoice: lastVoiceAt ? at - lastVoiceAt : -1, patience: Math.round(patienceNow), restarts, revived, length: said().length, phone: PHONE, error: lastError, runs, lasted: at - calledAt });
     options.onEnd(said() ? { text: said() } : { problem });
   };
 
@@ -181,6 +202,17 @@ export function listen(options: ListenOptions): Listening {
     /* It normally answers at once; if it never does, what is known already will do. */
     closeTimer = setTimeout(deliver, 1200);
   };
+
+  /*
+   * A phone takes the microphone away when the page goes out of sight (the
+   * lock screen, another app in front), often without a word to the
+   * recogniser. The message ends there with what was heard, so that nothing
+   * is left on the screen listening that cannot hear.
+   */
+  function outOfSight() {
+    if (PHONE && document.hidden) finish('hidden');
+  }
+  document.addEventListener('visibilitychange', outOfSight);
 
   /** (Re)start the wait for the end of the message. */
   const expect = () => {
@@ -275,10 +307,13 @@ export function listen(options: ListenOptions): Listening {
     };
     recognition.onerror = ({ error }) => {
       if (recognition !== engine) return;
+      if (error !== 'no-speech' && error !== 'aborted') lastError = String(error).slice(0, 40);
       if (error === 'not-allowed' || error === 'service-not-allowed') {
         problem = 'blocked';
         fatal = true;
       } else if (error !== 'no-speech' && error !== 'aborted') {
+        /* A first try on a phone can fail for a moment (the microphone still held elsewhere, the service not up yet): it is tried again. */
+        if (PHONE && !quiet && !said() && faults < MOST_FAULTS && Date.now() - listeningFrom < FIRST_WINDOW_MS) return void faults++;
         problem = 'error';
         fatal = true;
       }
@@ -293,7 +328,9 @@ export function listen(options: ListenOptions): Listening {
        * while quiet or while the button is held, and otherwise for as long
        * as the wait for the last word is still running.
        */
-      const carryOn = quiet || !options.pause || said() !== '';
+      /* On a phone, one that stopped with nothing heard so soon after the listening began has not been given its chance. */
+      const stillFirst = PHONE && !quiet && !said() && Date.now() - listeningFrom < FIRST_WINDOW_MS;
+      const carryOn = quiet || !options.pause || said() !== '' || stillFirst;
       if (!carryOn || restarts >= MAX_RESTARTS) return deliver();
       if (!quiet) restarts++;
       earlier = quiet ? '' : said();
@@ -306,6 +343,7 @@ export function listen(options: ListenOptions): Listening {
 
     engine = recognition;
     startedAt = Date.now();
+    runs++;
     try {
       recognition.start();
     } catch {
@@ -341,6 +379,7 @@ export function listen(options: ListenOptions): Listening {
       over = true;
       clearTimers();
       clearInterval(sampling);
+      document.removeEventListener('visibilitychange', outOfSight);
       const old = engine;
       engine = null;
       try {
@@ -353,6 +392,7 @@ export function listen(options: ListenOptions): Listening {
     begin() {
       if (!quiet || over) return;
       quiet = false;
+      listeningFrom = Date.now();
       /* Words from longer ago than the voice that set this off are not the user's. */
       if (said() && (earlier || Date.now() - firstWordAt > OWN_WORDS_MS)) refresh();
       options.onInterim(said());

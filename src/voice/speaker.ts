@@ -1,5 +1,6 @@
 import type { VoiceOutput } from '../core/assistant';
 import { fillersFor } from './fillers';
+import { beforeListening } from './microphone';
 import { voiceSettings } from './settings';
 
 /**
@@ -119,6 +120,9 @@ let aborter = new AbortController();
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** A phone lets a page's sound start only inside a touch, and takes it away again at a call, at the lock screen and while it listens. */
+const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
 /* Browsers stay silent until the first click or key press. */
 const touched = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
 const canSound = () => enabled && touched();
@@ -130,6 +134,32 @@ let unheard = false;
 let waited = false;
 /** Ends that wait. */
 let onTouch: (() => void) | null = null;
+/** The lines waiting were queued before the first touch, so no voice has been fetched for them yet. */
+let unfetched = false;
+/**
+ * An iPhone plays a page's sound of this kind only with its silent switch
+ * off, as it does a game's. With the setting on, the page asks for its sound
+ * to be played as music and video are for as long as he is speaking, and
+ * takes that back before anything listens: a page that only plays is not
+ * given the microphone.
+ */
+const audioSession = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+const canBeLoud = PHONE && audioSession !== undefined;
+function playAs(kind: 'playback' | 'auto') {
+  if (!canBeLoud || !audioSession) return;
+  const wanted = kind === 'playback' && voiceSettings.get().loud ? 'playback' : 'auto';
+  try {
+    if (audioSession.type !== wanted) audioSession.type = wanted;
+  } catch {
+    /* Not a kind this phone knows. */
+  }
+}
+beforeListening.add(() => playAs('auto'));
+
+/** Lines that passed in writing alone are reported once each, in a word, so that it can be found out why. */
+function report(reason: string) {
+  void fetch('/api/voice/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'silent', reason, output: context?.state ?? 'none' }), keepalive: true }).catch(() => {});
+}
 
 function setUnheard(next: boolean) {
   if (unheard === next) return;
@@ -165,7 +195,8 @@ function sleep() {
   }
   hum = null;
   wokenAt = 0;
-  void context?.suspend().catch(() => {});
+  /* Not on a phone, where an output put to sleep may not start again without a touch. */
+  if (!PHONE) void context?.suspend().catch(() => {});
 }
 
 /** Wake the output and keep it awake for a while. */
@@ -299,16 +330,24 @@ synthesise.holding = null as SpeechSynthesisUtterance | null;
  * length in seconds. Resolves true when it played to the end, false when it
  * was cut short.
  */
-/* The first touch lets the sound out: the output is woken inside it, and the voice is fetched for what is still to be said. */
+/*
+ * A touch lets the sound out. The output is made and started inside the
+ * first one, and on a phone started again inside any later one when the
+ * phone has taken it away meanwhile, so every touch is listened for and not
+ * only the first. The voice is then fetched for what was waiting to be said.
+ */
 const TOUCHES = ['pointerup', 'mousedown', 'keydown', 'touchend'] as const;
 function released() {
   const free = () => {
-    if (!touched()) return;
-    TOUCHES.forEach((type) => window.removeEventListener(type, released, true));
+    if (!enabled || !touched()) return;
+    /* On a computer an output that went to sleep by itself is left asleep until there is something to say. */
+    const stopped = context !== null && context.state !== 'running';
+    if (!context || (stopped && (PHONE || unheard || current !== null))) wake();
     if (!unheard) return;
     setUnheard(false);
-    wake();
-    for (const line of queue) line.audio = fetchClip(line.text);
+    waited = false;
+    if (unfetched) for (const line of queue) line.audio = fetchClip(line.text);
+    unfetched = false;
     onTouch?.();
   };
   /* Some browsers count the touch only once its event has been handled. */
@@ -316,6 +355,10 @@ function released() {
   else setTimeout(free, 0);
 }
 TOUCHES.forEach((type) => window.addEventListener(type, released, true));
+/* When the phone hands the output back (the call is over, the page is in front again) it is started again, if the phone lets it. */
+document.addEventListener('visibilitychange', () => {
+  if (PHONE && !document.hidden && enabled && context && context.state !== 'running') void context.resume().catch(() => {});
+});
 
 function playClip(ctx: AudioContext, buffer: AudioBuffer, onStart: (seconds: number) => void) {
   return new Promise<boolean>((resolve) => {
@@ -420,6 +463,7 @@ async function next() {
   if (held) return;
   const line = queue.shift();
   if (!line) {
+    playAs('auto');
     current = null;
     done = [];
     waiters.splice(0).forEach((resolve) => resolve());
@@ -455,6 +499,7 @@ async function next() {
    */
   if (enabled && !touched() && isCurrent()) {
     setUnheard(true);
+    unfetched = true;
     if (!waited) {
       await new Promise<void>((resolve) => {
         skip = resolve;
@@ -484,12 +529,40 @@ async function next() {
     } else filler.drop();
   }
   if (isCurrent() && canSound()) await awake();
+  /*
+   * The voice is there but the output will not start. A phone lets it start
+   * only inside a touch, and takes it away at a call, at the lock screen or
+   * while it listens. Say so on the screen and wait for that touch, as before
+   * the first one, or for the output to come back by itself.
+   */
+  const blocked = context;
+  if (blocked && clip && isCurrent() && canSound() && !(await running(blocked)) && isCurrent()) {
+    setUnheard(true);
+    if (!waited) {
+      await new Promise<void>((resolve) => {
+        const back = () => blocked.state === 'running' && resolve();
+        blocked.addEventListener('statechange', back);
+        skip = resolve;
+        onTouch = resolve;
+        setTimeout(resolve, TOUCH_WAIT_MS);
+        void Promise.resolve().then(back);
+      });
+      skip = () => {};
+      onTouch = null;
+      if (blocked.state !== 'running') waited = true;
+    }
+  }
   if (isCurrent()) {
     const ctx = context;
+    if (clip) playAs('playback');
     const played = clip && ctx && (await running(ctx)) && isCurrent() ? await playClip(ctx, clip, start) : false;
+    if (played) setUnheard(false);
     if (!played && !started && isCurrent() && canSound()) await synthesise(line.text, isCurrent, () => start(null));
+    /* His own voice was there and could not be played, so the browser's spoke instead: worth knowing as well. */
+    if (clip && !played && started && isCurrent()) report('browser voice');
     /* Nothing could be heard (muted, or no voice at all): let the line pass at reading pace. */
     if (!started && isCurrent()) {
+      if (enabled) report(!touched() ? 'not touched yet' : !hosted ? 'no voice of the browser' : !clip ? 'no clip' : 'output not running');
       start(null);
       await new Promise<void>((resolve) => {
         skip = resolve;
@@ -601,6 +674,8 @@ export const speaker = {
 
   /** The voice is on and has something to say, but the browser keeps it silent until the page is touched. */
   isUnheard: () => unheard,
+  /** Whether this is a phone whose silent switch the voice can be played past. */
+  canBeLoud,
 
   setEnabled(on: boolean) {
     enabled = on;

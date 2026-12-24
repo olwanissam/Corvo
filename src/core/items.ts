@@ -533,6 +533,8 @@ export interface PageState {
   hears: boolean;
   /** The wake word: listening, switched off, or not possible in this browser. */
   wake: 'on' | 'off' | 'none';
+  /** The page is open on a phone, where the wake word is less sure of itself. */
+  phone?: boolean;
   /** The idea from the To consider board whose page is beside the character, if one is: loaded for discussion, or taken up as the talk turned to it. */
   about?: string;
 }

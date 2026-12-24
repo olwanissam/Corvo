@@ -671,7 +671,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
             'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list or a screen ("go through my ideas", "walk me through what I have to consider", "walk me through the activity log", "take me through my health", "what is new, one by one", "scroll through it and point things out"): "all", or the ids in the order to visit them. Works on consider, ideas, memory, jobs, activity, discuss, today, health, habits, guitar, usage, news and history; on today, health, guitar and usage the things are the named parts of the screen. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
         },
         pace: { type: 'string', enum: [...TOUR_PACES], description: 'For a tour, only when the user asks for a pace ("slowly", "quickly"). Otherwise leave it out and the pace they last chose is kept.' },
-        asked: { type: 'boolean', description: 'True when the user asked in this message to see it. False when showing it is your own idea: then, if they are busy on another screen, they are offered it instead of being taken there.' },
+        asked: { type: 'boolean', description: 'True when the user asked in this message to see it. False when showing it is your own idea: then, if they are busy on another screen, they are offered it instead of being taken there, and a screen opened this way closes again by itself a few seconds after your reply unless they take it up, so never say it was left open.' },
       },
       required: ['screen', 'asked'],
       additionalProperties: false,
@@ -1168,10 +1168,15 @@ function setSound(args: Record<string, unknown>, turn: Turn): Outcome {
 
   if (typeof args.wake_word === 'boolean') {
     if (args.wake_word && page?.wake === 'none') {
-      said.push('The wake word cannot be used in this browser: it needs a computer, and a page opened over HTTPS or on the machine itself.');
+      said.push('The wake word cannot be used in this browser: it needs a page opened over HTTPS or on the machine itself.');
     } else {
       change.wake = args.wake_word;
-      said.push(args.wake_word ? `The wake word is on: while this page is open, saying "${phrase}" starts a conversation. The browser may ask them to allow the microphone.` : 'The wake word is off.');
+      said.push(
+        args.wake_word
+          ? `The wake word is on: while this page is open, saying "${phrase}" starts a conversation. The browser may ask them to allow the microphone.` +
+              (page?.phone ? ' On a phone this is an experiment: it works only while the page is open and in front, and may not always catch the phrase. Tell them so in a few words.' : '')
+          : 'The wake word is off.',
+      );
     }
   }
   if (typeof args.voice === 'boolean') {

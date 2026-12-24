@@ -25,6 +25,14 @@ const FIND_EVERY_MS = 50;
 const TALK_OVER_MS = 55 * 60_000;
 /** After a reply that put something on the screen, how long the microphone stays open through silence: the user is reading. */
 const READING_MS = 45_000;
+/**
+ * A screen the assistant opened by its own choice, to show what it changed
+ * there, closes again by itself this long after its reply has ended, so that
+ * it is not left open. A touch on the screen keeps it.
+ */
+const SELF_CLOSE_MS = 8000;
+/** These are opened to be read or worked in, or are not screens over the page at all, and are left as they are. */
+const STAYS: ReadonlySet<Screen> = new Set<Screen>(['home', 'today', 'discuss', 'documents', 'jobs', 'guitar']);
 
 const NAMES: Record<Screen, string> = {
   home: 'the main screen',
@@ -197,7 +205,39 @@ export const control: AssistantModule = {
     let afterSpeaking: (() => void)[] = [];
     /* One control at a time, in the order asked for. */
     let hand: Promise<unknown> = Promise.resolve();
-    const touched = () => (touchedAt = performance.now());
+    /* The screen that will close by itself, and the wait for it. */
+    let own: Screen | null = null;
+    let ownTimer: ReturnType<typeof setTimeout> | undefined;
+    /* A line along the top of the screen runs out while it waits, so that closing is no surprise. */
+    const mark = (on: boolean) => document.querySelectorAll('.history').forEach((screen) => screen.toggleAttribute('data-closing-soon', on && !screen.hasAttribute('data-leaving')));
+    const holdOwn = () => {
+      clearTimeout(ownTimer);
+      mark(false);
+    };
+    const keepOwn = () => {
+      holdOwn();
+      own = null;
+    };
+    const closeOwnSoon = () => {
+      holdOwn();
+      if (!own) return;
+      if (!isOpen(own)) return void (own = null);
+      mark(true);
+      ownTimer = setTimeout(() => {
+        const screen = own;
+        keepOwn();
+        /* Not while it is being walked through, and not if something else has been opened over it since. */
+        if (!screen || !isOpen(screen) || tour.getState()) return;
+        clearSpot();
+        focus.off();
+        session.closeScreens();
+      }, SELF_CLOSE_MS);
+    };
+    const touched = (event: Event) => {
+      touchedAt = performance.now();
+      /* Taken up by the user, the screen is theirs and stays. */
+      if (own && event.target instanceof Element && event.target.closest('.history')) keepOwn();
+    };
     const signs = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
     signs.forEach((sign) => window.addEventListener(sign, touched, { capture: true, passive: true }));
 
@@ -209,6 +249,7 @@ export const control: AssistantModule = {
           voice: speaker.isEnabled(),
           hears: canListen,
           wake: !wake.available ? 'none' : voiceSettings.get().wake ? 'on' : 'off',
+          ...(wake.phone && { phone: true }),
           ...(session.getState().about && { about: session.getState().about! }),
         };
       },
@@ -222,6 +263,8 @@ export const control: AssistantModule = {
         afterSpeaking = [];
         conversation.reading(0);
         controls.dismiss();
+        /* Talking on about what is shown: the wait starts over when this reply has ended. */
+        holdOwn();
       },
 
       apply(change) {
@@ -250,8 +293,13 @@ export const control: AssistantModule = {
         }
         if (!change.open) return;
         if (!change.asked && touchedAt > sentAt) controls.offer({ what: NAMES[change.open], change });
-        /* What the assistant points at is shown by itself. */
-        else show(change, replying, true);
+        else {
+          const mine = !change.asked && !STAYS.has(change.open) && !change.tour?.length && (!isOpen(change.open) || own === change.open);
+          /* What the assistant points at is shown by itself. */
+          show(change, replying, true);
+          holdOwn();
+          own = mine ? change.open : null;
+        }
       },
 
       done(answered) {
@@ -263,17 +311,23 @@ export const control: AssistantModule = {
         if (answered && waiting.length) setTimeout(() => waiting.forEach((act) => act()), 250);
         /* They were given something to look at, and looking takes longer than the pause a conversation allows. */
         if (moved && answered) conversation.reading(READING_MS);
+        closeOwnSoon();
         if (!listenAfter) return;
         listenAfter = false;
         /* After a spoken turn the conversation may already be listening again; this is for when it is not. */
         if (answered && canListen) setTimeout(() => !conversation.getState().live && conversation.start(), 0);
       },
 
-      show: (change, alone) => show(change, false, alone),
+      /* Asked for from a notice's Show button: opened by the user, so it stays. */
+      show: (change, alone) => {
+        keepOwn();
+        show(change, false, alone);
+      },
     });
 
     return () => {
       disconnect();
+      keepOwn();
       clearSpot();
       tour.stop();
       focus.off();

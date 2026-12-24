@@ -17,6 +17,21 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'Steadier on a phone, and screens that close by themselves',
+    changes: [
+      { kind: 'fixed', text: 'On a phone the first try at speaking after opening the app could hear nothing, so you had to try twice. Now, for the first eight seconds, a listening that stops with nothing heard is started again by itself. This was built from your report and could not be tried on an iPhone here, so say if it still happens.' },
+      { kind: 'fixed', text: 'Replies that showed in the bubble with no sound. On a phone the sound may only be started inside a touch, and the phone takes it away at a call, at the lock screen and sometimes after listening. It is now started again inside every touch, and when it cannot be started he says so on the screen (Tap or click anywhere so you can hear me) and speaks from the start at your touch.' },
+      { kind: 'improved', text: 'Locking the phone or switching to another app while he is listening ends the message there and sends what was heard, so nothing is left on the screen listening that cannot hear. Tap the microphone when you come back.' },
+      { kind: 'improved', text: 'The watch that tells you on Telegram when Corvo is not online now also checks the public address of the door for visitors, not only that its program is running.' },
+      { kind: 'new', text: 'A screen he opens by himself to show what he changed closes again by itself, about eight seconds after he has finished speaking, with a line along its top running out meanwhile. Touch the screen and it stays. Screens you asked for stay, and so do Documents, Jobs and Guitar, which are there to be read or worked in.' },
+      { kind: 'new', text: 'The wake word can now be switched on on a phone, in the Voice settings. It is an experiment there: it works only while the page is open and in front, the phone shows its microphone as in use, and it lets go of the microphone whenever he listens or speaks.' },
+      { kind: 'new', text: 'On an iPhone the Voice settings have a new switch, Speak even when the phone is on silent. An iPhone on silent also silences his voice; with the switch on, his voice is played the way music and video are. Also an experiment.' },
+      { kind: 'improved', text: 'The browser tab and the name a phone gives the page when you add it to the home screen now say Corvo, not Companion.' },
+      { kind: 'improved', text: 'When listening hears nothing or a reply makes no sound, the server now notes how and on which browser, in numbers and a word and never what was said, so that what still goes wrong can be traced.' },
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'A public door for visitors',
     changes: [
       { kind: 'new', text: 'You can now hand people a link where an assistant answers for you. It talks with the visitor in English or Arabic, takes their name, how to reach them and what they want, and then passes on either a message or a request for a 30-minute online meeting. It tells them you have been notified, promises nothing in your name, and sends them no confirmation.' },

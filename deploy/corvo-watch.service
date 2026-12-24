@@ -8,6 +8,8 @@
 # To have the public address checked too, give it in a drop-in that stays on the machine:
 #   systemctl --user edit corvo-watch     and add:   [Service]
 #                                                    Environment=WATCH_URL=https://assistant.example.com
+# and, where the public door for visitors is installed, its address as well:
+#                                                    Environment=HELLO_WATCH_URL=https://hello.example.com
 #
 # Logs: journalctl --user -u corvo-watch -n 50
 
