@@ -17,6 +17,17 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'Quicker to open, lighter while it waits',
+    changes: [
+      { kind: 'improved', text: 'The app\'s files are now sent compressed and kept by your browser. Opening it for the first time after an update downloads about 190 KB where every opening used to download 740 KB, and until the next update it downloads next to nothing.' },
+      { kind: 'improved', text: 'The first time a phone or computer uses voice it has to fetch the engine that hears when you start and stop speaking. That download went from 17 MB to under 5 MB.' },
+      { kind: 'improved', text: 'The page itself is now always asked for afresh, so an update shows as soon as you open or reload it.' },
+      { kind: 'improved', text: 'While Corvo is only standing by he is drawn 30 times a second instead of 60, which looks the same and leaves the phone less to do. He is drawn at the full rate again the moment he listens, speaks, moves or you move the pointer.' },
+      { kind: 'improved', text: 'Longer answers from the server, such as the history, are sent compressed too, and so are the files of the visitors\' page.' },
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'A privacy policy and terms for the public page',
     changes: [
       { kind: 'new', text: 'The public address now has a privacy policy at /privacy and terms of service at /terms. Google asks for both links before it lets you publish the app that connects your calendar. They say what the visitors\' page and the calendar connection actually do with what they are given, and can be read without a link.' },

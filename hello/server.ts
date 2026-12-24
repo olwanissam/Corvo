@@ -13,6 +13,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -249,8 +250,10 @@ createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405, HEADERS).end();
   /* Every other address is the one page; it reads the link from its own address. */
   const [file, type] = FILES[pathname] ?? ['index.html', 'text/html; charset=utf-8'];
+  /* Text goes out compressed to a browser that takes it: a third of the size on a phone's connection. */
+  const packs = !type.startsWith('image/') && /(^|,)\s*gzip\s*(,|;|$)/i.test(String(req.headers['accept-encoding'] ?? ''));
   readFile(PAGE + file).then(
-    (body) => res.writeHead(200, { ...HEADERS, 'Content-Type': type }).end(body),
+    (body) => res.writeHead(200, { ...HEADERS, 'Content-Type': type, Vary: 'Accept-Encoding', ...(packs && { 'Content-Encoding': 'gzip' }) }).end(packs ? gzipSync(body) : body),
     () => res.writeHead(404, { ...HEADERS, 'Content-Type': 'text/plain' }).end('Not found'),
   );
 }).listen(PORT, () => {

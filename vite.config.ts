@@ -1,7 +1,9 @@
 import react from '@vitejs/plugin-react';
-import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
+import { brotliCompress, constants as zlib, gzip } from 'node:zlib';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 
 /* The dev server reloads this file when server code changes; stop the old Telegram listener first, and call off an announcement of what is new that the old copy had not yet made. */
@@ -46,6 +48,35 @@ const vadFiles: Connect.NextHandleFunction = (req, res, next) => {
   );
 };
 
+/*
+ * The built files are sent compressed (server/index.ts), and compressing well
+ * takes seconds, so it is done once here and not for every request: beside each
+ * file that shrinks, the build leaves a .br and a .gz copy. The voice detector's
+ * runtime is the one that matters most, 15 MB going out as under 3.
+ */
+const SHRINKS = /\.(js|mjs|css|html|svg|json|wasm|onnx)$/;
+const pressBrotli = promisify(brotliCompress);
+const pressGzip = promisify(gzip);
+
+async function compress(folder: string): Promise<void> {
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) await compress(path);
+    else if (SHRINKS.test(entry.name)) {
+      const body = await readFile(path);
+      if (body.length < 1024) continue;
+      /* The slowest, tightest setting for everything but the largest files, where it would add most of a minute to every build. */
+      const quality = body.length < 1_000_000 ? zlib.BROTLI_MAX_QUALITY : 9;
+      const [br, gz] = await Promise.all([
+        pressBrotli(body, { params: { [zlib.BROTLI_PARAM_QUALITY]: quality, [zlib.BROTLI_PARAM_SIZE_HINT]: body.length, [zlib.BROTLI_PARAM_LGWIN]: 24 } }),
+        pressGzip(body, { level: 9 }),
+      ]);
+      if (br.length < body.length * 0.95) await writeFile(`${path}.br`, br);
+      if (gz.length < body.length * 0.95) await writeFile(`${path}.gz`, gz);
+    }
+  }
+}
+
 let building = false;
 
 const api: Plugin = {
@@ -74,6 +105,7 @@ const api: Plugin = {
     const out = join(process.cwd(), 'dist', 'vad');
     await mkdir(out, { recursive: true });
     await Promise.all(Object.entries(VAD_FILES).map(([name, [folder]]) => copyFile(join(folder, name), join(out, name))));
+    await compress(join(process.cwd(), 'dist'));
   },
 };
 

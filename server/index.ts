@@ -25,6 +25,30 @@ const TYPES: Record<string, string> = {
   '.onnx': 'application/octet-stream',
 };
 
+/* The compressed copies the build leaves beside the larger files (vite.config.ts), the smaller kind first. */
+const PACKED = [
+  ['br', '.br'],
+  ['gzip', '.gz'],
+] as const;
+
+/** Whether the browser said it takes this kind of compression. */
+const takes = (accepted: string, encoding: string) => new RegExp(`(^|,)\\s*${encoding}\\s*(;\\s*q=(?!0(\\.0+)?\\s*(,|$))[^,]*)?(,|$)`, 'i').test(accepted);
+
+/**
+ * How long a browser may keep a file without asking for it again. Always
+ * `private`: everything here is behind the sign-in.
+ */
+function keeping(pathname: string, file: string): string {
+  /* The page names the files of the build it belongs to, so it is asked for afresh every time; it is under a kilobyte. */
+  if (file.endsWith('index.html')) return 'no-cache';
+  /* Their names change whenever their contents do, so a copy never goes stale. */
+  if (pathname.startsWith('/assets/')) return 'private, max-age=31536000, immutable';
+  /* The voice detector's files are large and change only with a new version of it. */
+  if (pathname.startsWith('/vad/')) return 'private, max-age=604800';
+  /* The icons. */
+  return 'private, max-age=86400';
+}
+
 createServer(async (req, res) => {
   if (guard(req, res) || handleApi(req, res)) return;
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
@@ -32,13 +56,26 @@ createServer(async (req, res) => {
   let file = normalize(join(DIST, decodeURIComponent(pathname)));
   if (!file.startsWith(DIST) || !extname(file)) file = join(DIST, 'index.html');
   try {
-    const body = await readFile(file);
+    const accepted = String(req.headers['accept-encoding'] ?? '');
+    let body: Buffer | undefined;
+    let encoding: string | undefined;
+    for (const [name, suffix] of PACKED) {
+      if (!takes(accepted, name)) continue;
+      body = await readFile(file + suffix).catch(() => undefined);
+      if (body) {
+        encoding = name;
+        break;
+      }
+    }
+    body ??= await readFile(file);
     res.writeHead(200, {
       'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
-      /* The voice detector's files are large and change only with a new version of it. */
-      ...(pathname.startsWith('/vad/') && { 'Cache-Control': 'private, max-age=604800' }),
+      'Content-Length': body.length,
+      'Cache-Control': keeping(pathname, file),
+      Vary: 'Accept-Encoding',
+      ...(encoding && { 'Content-Encoding': encoding }),
     });
-    res.end(body);
+    res.end(req.method === 'HEAD' ? undefined : body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('Not found');

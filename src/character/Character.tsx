@@ -15,6 +15,10 @@ const NECK = '500 780';
 
 /** How long after the pointer stops before the eyes return to the viewer. */
 const ATTENTION_MS = 3500;
+/** And how long the eyes are given to get back, before he counts as standing by. */
+const SETTLE_MS = 1500;
+/** Standing by, a frame is drawn no sooner than this after the last one: 30 a second on a 60 Hz screen, and on a 120 Hz one. */
+const RESTING_FRAME_MS = 30;
 
 const SKIN = '#e9b68f';
 const SKIN_SHADE = '#cf9670';
@@ -121,11 +125,21 @@ export function Character() {
     window.addEventListener('pointerdown', onPointer, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
 
-    const put = (name: string, attribute: string, value: string) =>
-      el[name]?.setAttribute(attribute, value);
+    /* What each attribute was last set to: a value that has not changed is not written again, so the browser has nothing to redo for it. */
+    const written = new WeakMap<Element, Record<string, string>>();
+    const put = (name: string, attribute: string, value: string) => {
+      const part = el[name];
+      if (!part) return;
+      let was = written.get(part);
+      if (!was) written.set(part, (was = {}));
+      if (was[attribute] === value) return;
+      was[attribute] = value;
+      part.setAttribute(attribute, value);
+    };
 
     let raf = 0;
     let last = performance.now() / 1000;
+    let drawn = -Infinity;
 
     /* Standby: the act being played, how far in, and when the next is due. */
     const turn = { act: null as Act | null, s: 0, leaving: 0, next: last + rand(...FIRST_ACT_S), bag: [] as Act[], last: null as string | null, asked: assistant.getState().asked?.n ?? 0, rings: 0 };
@@ -157,6 +171,16 @@ export function Character() {
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
+      /*
+       * Standing by, he is drawn about 30 times a second, not the screen's 60 or 120:
+       * breathing and blinking look the same at that rate, and the device does half
+       * the work or less for as long as the page is open. Anything else (listening,
+       * speaking, an act, the pointer moving) is drawn on every frame.
+       */
+      const state = assistant.getState();
+      const resting = (state.mood === 'idle' || state.mood === 'sleepy') && !state.reaction && !state.lookAt && state.working === null && !turn.act && now - pointer.at > ATTENTION_MS + SETTLE_MS;
+      if (resting && now - drawn < RESTING_FRAME_MS) return;
+      drawn = now;
       const t = now / 1000;
       const dt = Math.min(0.05, Math.max(0, t - last));
       last = t;
