@@ -16,6 +16,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-25',
+    title: 'A morning briefing, and an Ideas board that keeps itself current',
+    changes: [
+      { kind: 'new', text: 'Each morning at 08:00 Corvo sends you one Telegram message with the day: the weather, what is on your calendar, the medications and reminders still to do, the tasks due today or overdue, and how each habit stands for the week, gym days included. Parts with nothing in them are left out.' },
+      { kind: 'new', text: 'You can ask Corvo to move it ("send my morning briefing at seven"), to stop it or start it again, or to send today\'s now.' },
+      { kind: 'new', text: 'Corvo now knows everything that has been built in him, not only the last three updates: the latest in full and all the earlier ones by title. Ask him for something he already does and he will say so and do it.' },
+      { kind: 'new', text: 'His Ideas board keeps to what is not built yet. After each update he compares the board with what was released, crosses off any idea that has been built, and tells you which one came off. You can also tell him an idea or a fix is done and he will cross it off. What comes off goes to the recycle bin for seven days.' },
+      { kind: 'improved', text: 'The briefing is put together from what Corvo already holds, without asking the model, so it costs nothing to send. If the server was off at its time it still goes out when it is back, up to four hours late.' },
+    ],
+  },
+  {
     date: '2026-12-24',
     title: 'Quicker to open, lighter while it waits',
     changes: [
@@ -545,5 +556,10 @@ export function describeReleases(count = 3): string {
   const latest = RELEASES.slice(0, count).map(
     (release) => `${release.date}, ${release.title}:\n${release.changes.map((change) => `- ${KIND_WORDS[change.kind]}: ${change.text}`).join('\n')}`,
   );
-  return `What was most recently built or fixed in you, newest first:\n\n${latest.join('\n\n')}`;
+  /* The rest by title alone: enough to know that something exists, at a line each. */
+  const earlier = RELEASES.slice(count).map((release) => `- ${release.date}: ${release.title}`);
+  return (
+    `What was most recently built or fixed in you, newest first:\n\n${latest.join('\n\n')}` +
+    (earlier.length > 0 ? `\n\nEverything built or fixed in you before that, by title, newest first:\n${earlier.join('\n')}` : '')
+  );
 }

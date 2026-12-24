@@ -18,6 +18,7 @@ import { reflect, startReflection } from './reflect.ts';
 import { opener } from './opener.ts';
 import { thinking } from './mind.ts';
 import { startReminders } from './remind.ts';
+import { startBriefing } from './briefing.ts';
 import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
 import { cheaperModel, chooseModel, mainModel, modelChoice } from './models.ts';
@@ -36,6 +37,7 @@ restoreZone();
 startReflection();
 startJobSearch();
 startReminders();
+startBriefing();
 
 /**
  * Every /api route. Returns false when the request is not for the API, so

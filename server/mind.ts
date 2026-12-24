@@ -4,6 +4,8 @@ import { describeReleases } from '../src/core/releases.ts';
 import { applications } from './applications.ts';
 import { documents } from './documents.ts';
 import { jobSearch } from './jobsearch.ts';
+import { briefing } from './briefing.ts';
+import { ideasCompared, ideasToCompare } from './built.ts';
 import { describeCalendar } from './calendar.ts';
 import { stretch, type ReadFile } from './files.ts';
 import { currentModel, fallback } from './models.ts';
@@ -306,6 +308,7 @@ export async function think(
     applications: applications.describe(),
     documents: documents.describe(),
     jobSearch: jobSearch.describe(),
+    briefing: briefing.describe(),
     health: health.describe(),
     habits: habits.describe(),
     guitar: guitar.describe(),
@@ -321,11 +324,14 @@ export async function think(
     (origin !== 'telegram' ? '' : options.voice ? ', Telegram voice note' : ', Telegram message') +
     (discussing ? ', discussion mode' : '') +
     (about ? `, about the idea ${JSON.stringify(about.title.length > 60 ? `${about.title.slice(0, 59)}…` : about.title)}` : '');
+  /* Once for each release: his own Ideas board is to be compared with what has now been built (built.ts). */
+  const compare = starting ? ideasToCompare() : null;
+  if (compare) ideasCompared();
   const opening: Anthropic.Beta.BetaContentBlockParam[] = [
     ...(earlier ? [{ type: 'text' as const, text: earlier }] : []),
     ...(showMemory ? [{ type: 'text' as const, text: `<memory>\n${remembered}\n</memory>` }] : []),
     /* They only change when the server is restarted with new code, so once per conversation is enough. */
-    ...(starting ? [{ type: 'text' as const, text: `<release_notes>\n${describeReleases()}\n</release_notes>` }] : []),
+    ...(starting ? [{ type: 'text' as const, text: `<release_notes>\n${describeReleases(compare?.count)}${compare ? `\n\n${compare.words}` : ''}\n</release_notes>` }] : []),
     ...(changed.length > 0
       ? [
           {
