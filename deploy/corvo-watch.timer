@@ -1,0 +1,12 @@
+# Checks that the app is answering once a minute. See corvo-watch.service.
+
+[Unit]
+Description=Check that Corvo is answering every minute
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

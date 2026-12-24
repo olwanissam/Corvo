@@ -1,0 +1,22 @@
+# One look at whether the app is answering (deploy/watch.sh). Started every minute by corvo-watch.timer.
+# After three misses in a row it tells the owner on Telegram, and again when the app is back.
+#
+#   cp deploy/corvo-watch.service deploy/corvo-watch.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now corvo-watch.timer
+#
+# To have the public address checked too, give it in a drop-in that stays on the machine:
+#   systemctl --user edit corvo-watch     and add:   [Service]
+#                                                    Environment=WATCH_URL=https://assistant.example.com
+#
+# Logs: journalctl --user -u corvo-watch -n 50
+
+[Unit]
+Description=Check that Corvo is answering
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/corvo
+ExecStart=%h/corvo/deploy/watch.sh
+TimeoutStartSec=2min
