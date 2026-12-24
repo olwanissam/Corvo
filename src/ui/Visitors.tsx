@@ -19,7 +19,7 @@ const STATUS: Record<VisitorRequest['status'], string> = { new: 'waiting', seen:
 export function Visitors() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().visitors);
   const { shown, leaving } = usePresence(open);
-  const { view } = useSyncExternalStore(visitors.subscribe, visitors.getState);
+  const { view, note } = useSyncExternalStore(visitors.subscribe, visitors.getState);
   const [failed, setFailed] = useState(false);
   const [trouble, setTrouble] = useState('');
   const [label, setLabel] = useState('');
@@ -63,6 +63,7 @@ export function Visitors() {
           {failed && <p className="hint">I couldn't load the visitors. Try again in a moment.</p>}
           {!failed && view === null && <p className="hint">Loading…</p>}
           {trouble && <p className="trouble">{trouble}</p>}
+          {note && !trouble && <p className="came">{note}</p>}
 
           {view && (
             <>
@@ -93,7 +94,29 @@ export function Visitors() {
                     <b>{request.name}</b> · <a href={request.contact.includes('@') ? `mailto:${request.contact}` : `tel:${request.contact}`}>{request.contact}</a>
                   </p>
                   <p dir="auto">{request.words}</p>
-                  {request.kind === 'meeting' && request.status === 'accepted' && request.when && <p className="when">Accepted for {day(request.when)}. Nothing was sent to them.</p>}
+                  {request.kind === 'meeting' && request.status === 'accepted' && request.when && (
+                    <p className="when" data-follow={request.follow ?? 'none'}>
+                      Accepted for {day(request.when)}.{' '}
+                      {request.follow === 'invited' ? (
+                        <>
+                          An invitation went to them
+                          {request.meet && (
+                            <>
+                              , with{' '}
+                              <a href={request.meet} target="_blank" rel="noreferrer">
+                                the meeting's link
+                              </a>
+                            </>
+                          )}
+                          .
+                        </>
+                      ) : request.follow === 'reminder' ? (
+                        'A reminder to call them is set.'
+                      ) : (
+                        'Nothing was sent to them.'
+                      )}
+                    </p>
+                  )}
                   <div className="actions">
                     {request.kind === 'meeting' &&
                       request.status === 'new' &&
@@ -105,6 +128,11 @@ export function Visitors() {
                     {request.kind === 'meeting' && request.status === 'new' && (
                       <button className="plain" data-control={`decline-${request.id}`} onClick={() => run(visitors.decline(request.id))}>
                         Decline
+                      </button>
+                    )}
+                    {request.kind === 'meeting' && request.status === 'accepted' && !request.follow && request.contact.includes('@') && view.calendar === 'connected' && request.when && Date.parse(request.when) > Date.now() && (
+                      <button data-control={`invite-${request.id}`} onClick={() => run(visitors.invite(request.id))}>
+                        Send the invitation
                       </button>
                     )}
                     {request.kind === 'message' && request.status === 'new' && (
@@ -122,6 +150,34 @@ export function Visitors() {
                   {request.kind === 'meeting' && request.zone && <small>Times are on your clock. Their zone: {request.zone}.</small>}
                 </div>
               ))}
+
+              <h3>When you accept a meeting</h3>
+              <p className="hint">
+                If they gave an email address, the meeting goes on your Google Calendar with a Google Meet link, and Google sends them the invitation. If they gave a phone number, a reminder to call them is set for that time.
+              </p>
+              <div className="change calendar" data-calendar={view.calendar}>
+                <p>
+                  {view.calendar === 'connected'
+                    ? `Google Calendar is connected${view.calendarAccount ? `, as ${view.calendarAccount}` : ''}.`
+                    : view.calendar === 'lapsed'
+                      ? 'Google no longer accepts the connection to your calendar, so no invitations go out. Connect it again.'
+                      : view.calendar === 'ready'
+                        ? 'Google Calendar is not connected yet, so no invitations go out.'
+                        : 'Invitations need GOOGLE_CLIENT_SECRET set on the server, beside the settings for signing in with Google.'}
+                </p>
+                <div className="actions">
+                  {(view.calendar === 'ready' || view.calendar === 'lapsed') && (
+                    <button data-control="connect-calendar" onClick={() => window.location.assign('/api/google/calendar/connect')}>
+                      Connect Google Calendar
+                    </button>
+                  )}
+                  {view.calendar === 'connected' && (
+                    <button className="plain" data-control="disconnect-calendar" onClick={() => run(visitors.disconnectCalendar())}>
+                      Disconnect
+                    </button>
+                  )}
+                </div>
+              </div>
 
               <h3>Links</h3>
               <p className="hint">Each link opens the door for whoever has it. Make one per person or place, so that one can be taken back without the others.</p>

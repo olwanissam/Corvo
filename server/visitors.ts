@@ -2,7 +2,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { contactKey, isEmail, normalContact } from '../hello/contact.ts';
-import { VISITOR_KEEP_DAYS, type VisitorLink, type VisitorRequest, type Visitors } from '../src/core/items.ts';
+import { VISITOR_KEEP_DAYS, clockKey, dayKey, type Origin, type VisitorLink, type VisitorRequest, type Visitors } from '../src/core/items.ts';
+import { meet } from './meet.ts';
+import { store } from './store.ts';
 import { onButton, tellOnTelegram } from './telegram.ts';
 
 /**
@@ -18,8 +20,10 @@ import { onButton, tellOnTelegram } from './telegram.ts';
  * open it, who may not ask for a meeting now, whether it is closed, and the
  * few lines visitors may be told about the owner.
  *
- * A meeting is only asked for at the door. Accepting one here records it;
- * nothing is sent to the visitor.
+ * A meeting is only asked for at the door. Accepting one here follows it
+ * up by the contact they gave: with an email address it goes on the owner's
+ * Google Calendar with a Meet link and Google writes to them (meet.ts);
+ * with a phone number the owner gets a reminder to call at that time.
  */
 
 const FILE = fileURLToPath(new URL('../data/visitors.json', import.meta.url));
@@ -129,7 +133,7 @@ function read(raw: string): VisitorRequest | null {
       .filter((time): time is string => typeof time === 'string' && !Number.isNaN(Date.parse(time)) && Date.parse(time) > Date.now())
       .slice(0, 3)
       .map((time) => new Date(time).toISOString());
-    if (times.length === 0 || !isEmail(contact)) return null;
+    if (times.length === 0) return null;
     request.times = times;
     request.zone = tidy(given.zone, 64);
   }
@@ -192,6 +196,45 @@ function forget() {
 
 const find = (id: string) => kept.requests.find((request) => request.id === id);
 
+/**
+ * What accepting a meeting sets going, in a sentence for the owner. With an
+ * email address the meeting goes on the owner's calendar with the visitor
+ * as its guest, and Google sends the invitation. With a phone number the
+ * owner gets a reminder to call. The assistant reads reminders and the
+ * titles of calendar events, so neither carries a word the visitor wrote:
+ * the reminder has the number alone, and the event's title is the owner's
+ * own name.
+ */
+async function followUp(request: VisitorRequest, origin: Origin): Promise<string> {
+  const when = request.when as string;
+  if (!isEmail(request.contact)) {
+    const at = new Date(when);
+    store.add({ kind: 'reminder', text: `Call the visitor who asked for a meeting: ${request.contact.replace(/[^+\d\s().-]/g, '').trim()}`, date: dayKey(at), time: clockKey(at) }, origin);
+    request.follow = 'reminder';
+    save();
+    return `A reminder to call ${request.name} on ${request.contact} is set for then.`;
+  }
+  const state = meet.state();
+  if (state !== 'connected') {
+    return state === 'lapsed'
+      ? `No invitation was sent: Google Calendar has to be connected again, on the Visitors screen. Until then, write to ${request.contact} yourself.`
+      : `No invitation was sent, since Google Calendar is not connected (Visitors screen). Write to ${request.contact} yourself.`;
+  }
+  const made = await meet.invite({
+    id: request.id,
+    when,
+    minutes: MEETING_MS / 60_000,
+    title: `Meeting with ${kept.owner || 'me'}`,
+    about: `Asked for by ${request.name} (${request.contact}):\n\n${request.words}`,
+    guest: request.contact,
+  });
+  if (!made.ok) return `The invitation could not be sent (${made.problem}). Write to ${request.contact} yourself, or send it again from the Visitors screen.`;
+  request.follow = 'invited';
+  if (made.link) request.meet = made.link;
+  save();
+  return `An invitation with a Google Meet link went to ${request.contact}, and the meeting is on your calendar.`;
+}
+
 export const visitors = {
   onChange(listener: () => void) {
     listeners.add(listener);
@@ -222,8 +265,13 @@ export const visitors = {
       cap: Number(process.env.HELLO_DAILY_DOLLARS ?? 3) || 3,
       running,
       address: (process.env.HELLO_URL ?? '').trim().replace(/\/+$/, ''),
+      calendar: meet.state(),
+      calendarAccount: meet.account(),
     };
   },
+
+  /** Something the screen shows has changed outside the requests, such as the calendar's connection. */
+  changed: () => listeners.forEach((listener) => listener()),
 
   /** How many requests wait for an answer or a look. */
   waiting: () => kept.requests.filter((request) => request.status === 'new').length,
@@ -254,8 +302,8 @@ export const visitors = {
     return true;
   },
 
-  /** Accept a meeting at one of the times asked for. Answers with a sentence for the owner. */
-  accept(id: string, index: number): { ok: boolean; note: string } {
+  /** Accept a meeting at one of the times asked for, and follow it up. Answers with a sentence for the owner. */
+  async accept(id: string, index: number, origin: Origin = 'screen'): Promise<{ ok: boolean; note: string }> {
     const request = find(id);
     if (!request || request.kind !== 'meeting') return { ok: false, note: 'That request is no longer there.' };
     if (request.status !== 'new') return { ok: false, note: request.status === 'accepted' ? 'Already accepted.' : 'Already declined.' };
@@ -266,7 +314,18 @@ export const visitors = {
     request.when = when;
     request.decidedAt = new Date().toISOString();
     save();
-    return { ok: true, note: `Accepted for ${clock(when)}. Nothing was sent to them: write to ${request.contact} yourself to confirm.` };
+    return { ok: true, note: `Accepted for ${clock(when)}. ${await followUp(request, origin)}` };
+  },
+
+  /** Send the invitation for a meeting already accepted, when it did not go out then. */
+  async invite(id: string): Promise<{ ok: boolean; note: string }> {
+    const request = find(id);
+    if (!request || request.kind !== 'meeting' || request.status !== 'accepted' || !request.when) return { ok: false, note: 'That meeting is no longer there.' };
+    if (!isEmail(request.contact)) return { ok: false, note: 'They gave a phone number, so there is nowhere to send an invitation.' };
+    if (request.follow === 'invited') return { ok: false, note: 'The invitation has already gone out.' };
+    if (Date.parse(request.when) < Date.now()) return { ok: false, note: 'That time has already passed.' };
+    const note = await followUp(request, 'screen');
+    return { ok: find(id)?.follow === 'invited', note };
   },
 
   decline(id: string): { ok: boolean; note: string } {
@@ -323,10 +382,10 @@ export const visitors = {
 };
 
 /* The buttons under a meeting request on Telegram. */
-onButton('visit', (rest) => {
+onButton('visit', async (rest) => {
   const [, id, what, index] = /^([0-9a-f]{12}):(a|d)(\d)?$/.exec(rest) ?? [];
   if (!id) return 'That button is no longer good.';
-  return (what === 'a' ? visitors.accept(id, Number(index)) : visitors.decline(id)).note;
+  return (what === 'a' ? await visitors.accept(id, Number(index), 'telegram') : visitors.decline(id)).note;
 });
 
 /** Start taking requests in from the door. Returns what stops it. */

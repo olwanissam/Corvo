@@ -6303,6 +6303,18 @@ body[data-arranging] .board-col {
   color: #9be28f;
 }
 
+.visitors .change .when a {
+  color: inherit;
+}
+
+.visitors .came {
+  margin: 0 0 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(155, 226, 143, 0.1);
+  color: #cdebc6;
+}
+
 .visitors .actions,
 .visitors .row {
   display: flex;

@@ -4,6 +4,9 @@
     en: {
       role: (owner) => `AI assistant for ${owner}`,
       other: 'عربي',
+      aloud: 'Read aloud',
+      aloudHint: 'Read the assistant\'s replies aloud, with this device\'s own voice',
+      noVoice: 'This device has no voice for this language, so the reply was not read aloud.',
       loading: 'One moment…',
       unknown: 'This link is not active. Ask the person who gave it to you for a new one.',
       closed: 'No requests are being taken here right now. Please come back later.',
@@ -29,6 +32,9 @@
     ar: {
       role: (owner) => `مساعد ذكاء اصطناعي لدى ${owner}`,
       other: 'English',
+      aloud: 'قراءة صوتية',
+      aloudHint: 'قراءة ردود المساعد بصوت مسموع، بصوت هذا الجهاز',
+      noVoice: 'لا يوجد على هذا الجهاز صوت لهذه اللغة، فلم يُقرأ الرد.',
       loading: 'لحظة من فضلك…',
       unknown: 'هذا الرابط غير مفعّل. اطلب رابطاً جديداً ممن أرسله إليك.',
       closed: 'لا تُستقبل الطلبات هنا في الوقت الحالي. يُرجى المحاولة لاحقاً.',
@@ -72,10 +78,49 @@
   /* What is on the thread, so that it can be drawn again in the other language where the words are the page's own. */
   const thread = [];
 
+  /*
+   * Replies read aloud, for a visitor who asks for it. The voice is the
+   * browser's own: nothing is sent anywhere for it, and the door needs no
+   * key for it. A browser lets a page speak only after it has been touched,
+   * which the button is, and the first thing said is said inside that touch.
+   */
+  const synth = 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null;
+  let aloud = false;
+  let unspoken = false;
+  /* Held here so that the browser does not drop it in the middle of a sentence. */
+  let saying = null;
+  const voiceFor = (code) => {
+    const voices = synth.getVoices().filter((voice) => voice.lang.toLowerCase().startsWith(code));
+    return voices.find((voice) => voice.default) ?? voices.find((voice) => voice.localService) ?? voices[0] ?? null;
+  };
+  function speak(words) {
+    if (!synth || !aloud || !words) return;
+    synth.cancel();
+    /* A reply is in the language it was written in, which need not be the page's. */
+    const code = /[\u0600-\u06ff]/.test(words) ? 'ar' : 'en';
+    const voice = voiceFor(code);
+    /* With voices to choose from and none for this language, another would only mangle it. */
+    unspoken = !voice && synth.getVoices().length > 0;
+    if (!unspoken) {
+      saying = new SpeechSynthesisUtterance(words);
+      saying.lang = voice ? voice.lang : code === 'ar' ? 'ar-SA' : 'en-US';
+      if (voice) saying.voice = voice;
+      synth.speak(saying);
+    }
+    $('aloud-note').textContent = unspoken ? TEXT[language].noVoice : '';
+  }
+  const hush = () => synth?.cancel();
+
   const call = async (path, body) => {
     const answer = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
     return { status: answer.status, body: await answer.json().catch(() => ({})) };
   };
+
+  /** What an entry of the thread says, in the page's language where the words are the page's own. */
+  function wordsOf(entry) {
+    const text = TEXT[language];
+    return entry.key ? (entry.kind ? text[entry.key][entry.kind](owner) : typeof text[entry.key] === 'function' ? text[entry.key](owner) : text[entry.key]) : entry.text;
+  }
 
   function draw() {
     const text = TEXT[language];
@@ -84,6 +129,11 @@
     main.dataset.state = state;
     $('role').textContent = owner ? text.role(owner) : '';
     $('language').textContent = text.other;
+    $('aloud').hidden = !synth || state !== 'talk';
+    $('aloud').textContent = text.aloud;
+    $('aloud').title = text.aloudHint;
+    $('aloud').setAttribute('aria-pressed', String(aloud));
+    $('aloud-note').textContent = aloud && unspoken ? text.noVoice : '';
     $('notice').textContent = state === 'sent' ? text.sent(owner) : (text[state] ?? '');
     if (typeof $('notice').textContent !== 'string' || ['talk', 'form'].includes(state)) $('notice').textContent = '';
     $('talk').hidden = state !== 'talk';
@@ -105,7 +155,7 @@
         const item = document.createElement('li');
         item.dir = 'auto';
         if (entry.by !== 'corvo') item.className = entry.by;
-        item.textContent = entry.key ? (entry.kind ? text[entry.key][entry.kind](owner) : typeof text[entry.key] === 'function' ? text[entry.key](owner) : text[entry.key]) : entry.text;
+        item.textContent = wordsOf(entry);
         return item;
       }),
     );
@@ -203,6 +253,7 @@
       if (answer.body.passed) thread.push({ by: 'passed', key: 'passed', kind: answer.body.passed });
       left = answer.body.left;
       draw();
+      speak(answer.body.reply);
       $('words').focus();
     } catch {
       if (busy) settle();
@@ -217,6 +268,7 @@
     if (!words || busy) return;
     $('words').value = '';
     $('words').style.height = '';
+    hush();
     void say(words);
   });
   $('words').addEventListener('keydown', (event) => {
@@ -255,6 +307,16 @@
     }
   });
   $('form').addEventListener('input', () => ($('form-wrong').textContent = ''));
+
+  $('aloud').addEventListener('click', () => {
+    aloud = !aloud;
+    unspoken = false;
+    /* Turned on: what the assistant said last is read at once, which is also what lets the browser speak later. */
+    if (aloud) speak(wordsOf(thread.findLast((entry) => entry.by === 'corvo') ?? { text: '' }));
+    else hush();
+    draw();
+  });
+  window.addEventListener('pagehide', hush);
 
   $('language').addEventListener('click', () => {
     language = language === 'ar' ? 'en' : 'ar';

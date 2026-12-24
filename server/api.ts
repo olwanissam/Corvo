@@ -24,6 +24,7 @@ import { cheaperModel, chooseModel, mainModel, modelChoice } from './models.ts';
 import { priceOf, usageSummary } from './usage.ts';
 import { activity } from './activity.ts';
 import { visitors } from './visitors.ts';
+import { meet } from './meet.ts';
 import { handleWake } from './wake.ts';
 import { GuitarError, guitar } from './guitar.ts';
 import { hands } from './hands.ts';
@@ -360,6 +361,33 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   }
   if (pathname === '/api/bin' && req.method === 'GET') return send(res, 200, activity.bin());
 
+  /*
+   * Connecting the owner's Google Calendar, for the invitation an accepted
+   * meeting sends. The browser goes to Google from the first address and
+   * comes back to the second, which has to be listed for the app at Google.
+   */
+  if (pathname === '/api/google/calendar/connect' && req.method === 'GET') {
+    const host = String(req.headers.host ?? '');
+    if (meet.state() === 'unset' || !/^[\w.-]+(:\d+)?$/.test(host)) return fail(res, 409, 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET have to be set on the server first.');
+    const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+    res.writeHead(302, { Location: meet.begin(`${proto}://${host}/api/google/calendar/callback`), 'Cache-Control': 'no-store' }).end();
+    return;
+  }
+  if (pathname === '/api/google/calendar/callback' && req.method === 'GET') {
+    const outcome = await meet.finish(new URL(req.url ?? '/', 'http://localhost').searchParams);
+    visitors.changed();
+    const plain = outcome.note.replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
+    res
+      .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
+      .end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Google Calendar</title><body style="font: 17px/1.5 system-ui, sans-serif; background: #14161b; color: #e8e6e1; max-width: 32rem; margin: 18vh auto; padding: 0 1.5rem"><p data-ok="${outcome.ok}">${plain}</p><p><a style="color: #9db8ff" href="/">Back to the app</a></p></body></html>`);
+    return;
+  }
+  if (pathname === '/api/google/calendar' && req.method === 'DELETE') {
+    await meet.disconnect();
+    visitors.changed();
+    return send(res, 200, {});
+  }
+
   /* The owner's side of the public door. */
   if (pathname === '/api/visitors') {
     if (req.method === 'GET') return send(res, 200, await visitors.view());
@@ -382,12 +410,16 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   if (visitorRequest && req.method === 'POST') {
     const body = (await readJson(req)) as { do?: unknown; time?: unknown };
     if (body.do === 'accept' || body.do === 'decline') {
-      const outcome = body.do === 'accept' ? visitors.accept(visitorRequest, Number(body.time)) : visitors.decline(visitorRequest);
+      const outcome = body.do === 'accept' ? await visitors.accept(visitorRequest, Number(body.time)) : visitors.decline(visitorRequest);
+      return outcome.ok ? send(res, 200, { note: outcome.note }) : fail(res, 409, outcome.note);
+    }
+    if (body.do === 'invite') {
+      const outcome = await visitors.invite(visitorRequest);
       return outcome.ok ? send(res, 200, { note: outcome.note }) : fail(res, 409, outcome.note);
     }
     if (body.do === 'seen') return visitors.seen(visitorRequest) ? send(res, 200, {}) : fail(res, 404, 'That message is no longer waiting.');
     if (body.do === 'block') return visitors.block(visitorRequest) ? send(res, 200, {}) : fail(res, 404, 'That request is no longer there.');
-    return fail(res, 400, 'Accept, decline, seen or block.');
+    return fail(res, 400, 'Accept, decline, invite, seen or block.');
   }
   if (pathname === '/api/activity/undo' && req.method === 'POST') {
     const body = (await readJson(req)) as { ids?: unknown };

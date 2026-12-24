@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { contactKey, isEmail, normalContact } from './contact.ts';
+import { contactKey, normalContact } from './contact.ts';
 
 /**
  * What a visitor leaves at the public door: a message to pass on, or a
@@ -27,7 +27,7 @@ export interface Request {
   at: string;
   kind: 'message' | 'meeting';
   name: string;
-  /** An email address or a phone number; for a meeting, always an address, since the invitation goes there. */
+  /** An email address or a phone number. For a meeting, an invitation goes to the one and a call to the other. */
   contact: string;
   /** What they want, in a sentence or two. */
   words: string;
@@ -146,8 +146,8 @@ export function door(folder: string) {
     /** Ask for a meeting. */
     meeting(given: Record<string, unknown>, link: string): Request {
       const start = base(given, link);
-      const contact = tidy(given.email, MOST.contact);
-      if (!isEmail(contact)) throw new RequestError('A meeting needs an email address, since the invitation is sent to it: ask for one.');
+      const contact = tidy(given.contact, MOST.contact);
+      if (!normalContact(contact)) throw new RequestError('A meeting needs an email address or a phone number that works, for the invitation or the call: ask for one.');
       const words = tidy(given.reason, MOST.words);
       if (words.length < 10) throw new RequestError('It has to say what the meeting is about, in a sentence or two.');
       if (!isZone(given.timezone)) throw new RequestError('The time zone has to be a name such as Europe/Berlin or America/New_York: ask which city they are in and use its zone.');

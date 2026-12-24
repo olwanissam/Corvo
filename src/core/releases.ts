@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'Accepting a meeting now reaches the visitor',
+    changes: [
+      { kind: 'new', text: 'When you accept a visitor\'s meeting and they gave an email address, the meeting goes on your Google Calendar with a Google Meet link, and Google sends them the invitation. Connect your calendar once on the Visitors screen; until then nothing is sent and you are told so.' },
+      { kind: 'new', text: 'A visitor can now ask for a meeting with a phone number instead of an email address. Accepting it sets a reminder to call them at that time. The reminder shows the number only; their name and what they wrote stay on the Visitors screen.' },
+      { kind: 'new', text: 'The page your visitors see has a Read aloud button. With it on, the assistant\'s replies are spoken by the visitor\'s own phone or computer, in English or Arabic, so it costs nothing and no voice service is involved. It is off until they press it.' },
+      { kind: 'improved', text: 'After you accept, on the screen or on Telegram, you are told what happened: where the invitation went, that a reminder was set, or why nothing could be sent. A meeting whose invitation did not go out has a button to send it.' },
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Steadier on a phone, and screens that close by themselves',
     changes: [
       { kind: 'fixed', text: 'On a phone the first try at speaking after opening the app could hear nothing, so you had to try twice. Now, for the first eight seconds, a listening that stops with nothing heard is started again by itself. This was built from your report and could not be tried on an iPhone here, so say if it still happens.' },

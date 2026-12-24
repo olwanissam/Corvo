@@ -13,9 +13,11 @@ export interface VisitorsState {
   view: Visitors | null;
   /** Requests not yet answered or read. */
   waiting: number;
+  /** What the last change came to, in the server's words: where an invitation went, or why none did. */
+  note: string;
 }
 
-let state: VisitorsState = { view: null, waiting: 0 };
+let state: VisitorsState = { view: null, waiting: 0, note: '' };
 let watching = false;
 const listeners = new Set<() => void>();
 
@@ -43,6 +45,7 @@ async function ask(path: string, method: string, body?: unknown): Promise<string
     const response = await fetch(path, { method, ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
     const answer = (await response.json().catch(() => ({}))) as { error?: string; note?: string };
     void load();
+    set({ note: response.ok ? (answer.note ?? '') : '' });
     return response.ok ? '' : (answer.error ?? 'That could not be done.');
   } catch {
     return 'I could not reach the server.';
@@ -69,12 +72,15 @@ export const visitors = {
 
   close() {
     watching = false;
-    set({ view: null });
+    set({ view: null, note: '' });
   },
 
   set: (change: { paused?: boolean; owner?: string; brief?: string }) => ask('/api/visitors', 'PATCH', change),
   accept: (id: string, time: number) => ask(`/api/visitors/requests/${id}`, 'POST', { do: 'accept', time }),
   decline: (id: string) => ask(`/api/visitors/requests/${id}`, 'POST', { do: 'decline' }),
+  /** Send the invitation for a meeting accepted earlier. */
+  invite: (id: string) => ask(`/api/visitors/requests/${id}`, 'POST', { do: 'invite' }),
+  disconnectCalendar: () => ask('/api/google/calendar', 'DELETE'),
   seen: (id: string) => ask(`/api/visitors/requests/${id}`, 'POST', { do: 'seen' }),
   block: (id: string) => ask(`/api/visitors/requests/${id}`, 'POST', { do: 'block' }),
   remove: (id: string) => ask(`/api/visitors/requests/${id}`, 'DELETE'),

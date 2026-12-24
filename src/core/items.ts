@@ -729,7 +729,7 @@ export interface VisitorRequest {
   at: string;
   kind: 'message' | 'meeting';
   name: string;
-  /** An email address or a phone number; for a meeting, always an address. */
+  /** An email address or a phone number. */
   contact: string;
   /** What they want, in a sentence or two. */
   words: string;
@@ -746,6 +746,10 @@ export interface VisitorRequest {
   /** For an accepted meeting: the time chosen. */
   when?: string;
   decidedAt?: string;
+  /** What accepting it set going: an invitation from the owner's calendar, or a reminder to call. Absent when nothing went out. */
+  follow?: 'invited' | 'reminder';
+  /** The meeting's link, when an invitation went out. */
+  meet?: string;
 }
 
 /** A link that opens the public door, known to the owner by its label. */
@@ -775,4 +779,8 @@ export interface Visitors {
   running: boolean;
   /** The public address links are made for; empty when it has not been set. */
   address: string;
+  /** The owner's Google Calendar, which sends the invitations. unset: the server lacks its settings. ready: it can be connected. lapsed: it has to be connected again. */
+  calendar: 'unset' | 'ready' | 'connected' | 'lapsed';
+  /** The account it is connected as. */
+  calendarAccount: string;
 }
