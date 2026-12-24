@@ -32,6 +32,7 @@ const NAMES: Record<Screen, string> = {
   discuss: 'the saved topics',
   history: 'the History screen',
   activity: 'the Activity screen',
+  bin: 'the recycle bin',
   memory: 'the Memory screen',
   jobs: 'the Jobs screen',
   documents: 'the Documents screen',
@@ -106,7 +107,7 @@ export async function spotlight(id: string, alone = false) {
 /** Whether one of the Menu's screens is the one open. The day's cards and the main page are put in place again every time. */
 function isOpen(screen: Screen): boolean {
   const open = session.getState();
-  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, memory: open.memory, jobs: open.jobs, documents: open.documents, consider: open.consider, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, gallery: open.gallery, usage: open.usage, voice: open.voice, news: open.news };
+  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, bin: open.bin, memory: open.memory, jobs: open.jobs, documents: open.documents, consider: open.consider, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, gallery: open.gallery, usage: open.usage, voice: open.voice, news: open.news };
   return flags[screen] === true;
 }
 
@@ -139,6 +140,7 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false, alo
     session.setMode('discuss');
   } else if (open === 'history') session.showHistory(true);
   else if (open === 'activity') session.showActivity(true);
+  else if (open === 'bin') session.showBin(true);
   else if (open === 'memory') session.showMemory(true);
   else if (open === 'jobs') {
     if (id) session.wrote(id);

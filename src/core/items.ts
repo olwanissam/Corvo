@@ -89,6 +89,23 @@ export interface Where {
   id?: string;
 }
 
+/** How many days a removed thing lies in the recycle bin, where it can be put back. After that it is gone for good. */
+export const BIN_DAYS = 7;
+
+/** One removed thing in the recycle bin. */
+export interface Binned {
+  /** The id of the removal in the activity log: what is undone to put the thing back. */
+  id: string;
+  /** When it was removed, and by whom. */
+  at: string;
+  by: Actor;
+  /** What it is, in a word or two: task, reminder, memory, idea. */
+  kind: string;
+  text: string;
+  /** When it is cleared from the bin for good. */
+  until: string;
+}
+
 /** One change to what the assistant keeps, as recorded in the activity log. */
 export interface Activity {
   id: string;
@@ -459,7 +476,7 @@ export type ReplyEvent =
  * user to read and send; `gallery` the user's photos and what they wrote
  * about each.
  */
-export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'gallery', 'usage', 'voice', 'news'] as const;
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'bin', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'gallery', 'usage', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;

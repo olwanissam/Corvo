@@ -2582,6 +2582,21 @@ body[data-arranging] .board-col {
   grid-column: 1 / -1;
 }
 
+/* The recycle bin is laid out as the activity log is: one removed thing to a row, with the way back at its side. */
+.bin .hint {
+  margin: 0.6rem 0 0.4rem;
+}
+
+.bin .change small i {
+  font-style: normal;
+  text-transform: capitalize;
+}
+
+.bin .change[data-soon='true'] small span {
+  color: #ffc46b;
+  opacity: 1;
+}
+
 /*
  * Toasts: a heads-up for what changed out of sight. Above everything,
  * including an open screen, since that is when a change is least visible.

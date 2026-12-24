@@ -119,7 +119,24 @@ activity.undoable('item-changed', ({ id, before }) => {
   const patch = Object.fromEntries(Object.entries(before as Record<string, unknown>).map(([key, value]) => [key, value ?? undefined])) as ItemPatch;
   if (!store.update(String(id), patch, 'screen')) throw new Error('It is no longer there to change back.');
 });
-activity.undoable('item-removed', ({ item }) => void store.restore(item as Item, 'screen'));
+activity.undoable(
+  'item-removed',
+  ({ item }) => void store.restore(item as Item, 'screen'),
+  ({ item }) => ({ kind: (item as Item).kind, text: (item as Item).text }),
+);
+
+/**
+ * What else is known of an item elsewhere and would be lost with it: its
+ * place in the plan of an idea. Whoever knows (see thoughts.ts) says so
+ * here, so that it is kept with a removed item and put back with it.
+ */
+interface Keeper {
+  /** What to keep for an item about to be removed. Undefined when there is nothing. */
+  of(item: Item): unknown;
+  /** The item is back: put back what was kept for it. */
+  back(item: Item, kept: unknown): void;
+}
+let keeper: Keeper | null = null;
 
 export const store = {
   /** Resolves once the items have been loaded from wherever they live. */
@@ -186,12 +203,18 @@ export const store = {
   remove(id: string, origin: Origin): Item | null {
     const current = items.get().find((item) => item.id === id);
     if (!current) return null;
+    /* Asked before it goes, since its going is what takes it out of a plan. */
+    const kept = keeper?.of(current);
     save(store.list().filter((item) => item.id !== id), { kind: current.kind, origin });
-    activity.note({ where: { screen: 'today', id: `today-${current.kind}` }, area: 'item', by: origin, text: `Removed ${named(current)}`, undo: { how: 'item-removed', item: current } });
+    activity.note({ where: { screen: 'today', id: `today-${current.kind}` }, area: 'item', by: origin, text: `Removed ${named(current)}`, undo: { how: 'item-removed', item: current, ...(kept !== undefined && { kept }) } });
     return current;
   },
 
-  /** Put back an item that was removed, as it was. Does nothing when it is still there. */
+  /** Say what else is to be kept with a removed item, and how it is put back. */
+  keeps(what: Keeper) {
+    keeper = what;
+  },
+
   /**
    * Take several off the board at once and hand them back, with no line in
    * the log for each: for the tasks of an idea that is being paused, which
@@ -211,12 +234,16 @@ export const store = {
     return back;
   },
 
+  /** Put back an item that was removed, as it was. Does nothing when it is still there. */
   restore(item: Item, origin: Origin): Item {
     const current = items.get().find((other) => other.id === item.id);
     if (current) return current;
     item = settled(item);
     save([...store.list(), item], { kind: item.kind, origin });
     activity.note({ where: { screen: 'today', id: item.id }, area: 'item', by: origin, text: `Put back ${named(item)}` });
+    /* However it came back, from the recycle bin or by the Undo its card offered, it is out of the bin, and what was kept with it comes back too. */
+    const back = item;
+    for (const undo of activity.returned('item-removed', (removal) => (removal.item as Item).id === back.id)) if (undo.kept !== undefined) keeper?.back(back, undo.kept);
     return item;
   },
 

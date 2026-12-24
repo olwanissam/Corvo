@@ -154,11 +154,15 @@ const undoOf = (before: Thought) => (JSON.stringify(before).length <= SMALL_ENOU
 activity.undoable('thought-added', ({ id }) => {
   if (!thoughts.remove(String(id))) throw new Error('It has already been removed.');
 });
-activity.undoable('thought-removed', ({ thought }) => {
-  const back = thought as Thought;
-  if (all().some((entry) => entry.id === back.id)) throw new Error('It is already back.');
-  save([...all(), back]);
-});
+activity.undoable(
+  'thought-removed',
+  ({ thought }) => {
+    const back = thought as Thought;
+    if (all().some((entry) => entry.id === back.id)) throw new Error('It is already back.');
+    save([...all(), back]);
+  },
+  ({ thought }) => ({ kind: 'idea', text: (thought as Thought).title }),
+);
 activity.undoable('thought-changed', ({ before }) => {
   const { paused: _then, ...back } = before as Thought;
   const now = all().find((entry) => entry.id === back.id);
@@ -219,6 +223,37 @@ function reconcile() {
 }
 
 store.onChange(() => reconcile());
+
+/**
+ * A task that is a step of a plan takes its place there with it when it is
+ * removed, so that putting it back from the recycle bin puts it back in the
+ * plan too, where it stood.
+ */
+interface Step {
+  thought: string;
+  at: number;
+  phase?: string;
+}
+store.keeps({
+  of(item): Step | undefined {
+    if (item.kind !== 'task') return undefined;
+    for (const thought of all()) {
+      const at = thought.tasks.findIndex((task) => task.id === item.id);
+      if (at >= 0) return { thought: thought.id, at, ...(thought.tasks[at].phase && { phase: thought.tasks[at].phase }) };
+    }
+    return undefined;
+  },
+  back(item, kept) {
+    const step = kept as Step;
+    const thought = all().find((entry) => entry.id === step.thought);
+    if (!thought || thought.tasks.some((task) => task.id === item.id)) return;
+    const tasks = [...thought.tasks];
+    tasks.splice(Math.min(Math.max(0, Number(step.at) || 0), tasks.length), 0, { id: item.id, text: item.text, ...(step.phase && thought.phases.includes(step.phase) && { phase: step.phase }), ...(item.doneOn && { doneOn: item.doneOn }) });
+    /* The open tasks of a paused idea are kept with it, off the board, and this one joins them. */
+    const held = thought.paused && !item.doneOn ? store.hold([item.id], 'screen') : [];
+    replace({ ...thought, tasks, ...(thought.paused && held.length > 0 && { paused: { ...thought.paused, held: [...(thought.paused.held ?? []), ...held] } }) });
+  },
+});
 const ready = Promise.all([list.ready, store.ready]).then(() => {
   loaded = true;
   reconcile();
@@ -468,9 +503,10 @@ export const thoughts = {
     /* A task kept for a paused idea is not on the board: it is let go of here. */
     const held = before.paused?.held?.filter((item) => item.id !== task.id);
     const { held: _had, ...since } = before.paused ?? { on: '' };
-    const next = replace({ ...before, tasks: before.tasks.filter((entry) => entry.id !== task.id), ...(before.paused && { paused: { ...since, ...(held?.length && { held }) } }), touchedAt: new Date().toISOString() });
+    /* Off the board first, while it is still in the plan: its place there goes to the recycle bin with it. */
     store.remove(task.id, origin);
-    return next;
+    const now = need(id);
+    return replace({ ...now, tasks: now.tasks.filter((entry) => entry.id !== task.id), ...(before.paused && { paused: { ...since, ...(held?.length && { held }) } }), touchedAt: new Date().toISOString() });
   },
 
   /**

@@ -5,7 +5,7 @@ import { calendar, clockOf, eventsOn } from '../core/calendar';
 import { focus } from '../core/focus';
 import { weather } from '../core/weather';
 import { TASK_GROUPS, isDone, isLater, knowledge, listOf, repeatLabel, taskGroup, tasksByName, type Item, type Kind } from '../core/knowledge';
-import { WEEKDAYS, dosesOf, moments } from '../core/items';
+import { BIN_DAYS, WEEKDAYS, dosesOf, moments } from '../core/items';
 import { ideas } from '../core/ideas';
 import { jobs } from '../core/jobs';
 import { activityLog } from '../core/activity';
@@ -111,6 +111,7 @@ export function Board() {
         { name: 'Memory', hint: 'What is remembered about you', badge: '', open: () => session.showMemory(true) },
         { name: 'History', hint: 'Everything said, to search or reread', badge: '', open: () => session.showHistory(true) },
         { name: 'Activity', hint: 'Every change made, by whom and when', badge: unseenChanges > 0 ? String(unseenChanges) : '', open: () => session.showActivity(true) },
+        { name: 'Recycle bin', hint: `What was removed in the last ${BIN_DAYS} days, to put back`, badge: '', open: () => session.showBin(true) },
         { name: `${ASSISTANT_NAME}'s ideas`, hint: `Abilities ${ASSISTANT_NAME} thinks are worth building for him next`, badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
       ],
     },

@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'A recycle bin',
+    changes: [
+      { kind: 'new', text: 'Nothing you remove is gone at once. A removed task, reminder, medication, memory, idea, document, habit, saved topic, health entry or guitar session lies in the Recycle bin for 7 days, whoever removed it: you on a card, Corvo, or a message on Telegram. It is in the Menu, under Activity.' },
+      { kind: 'new', text: 'Each thing in the bin says what it is, when and by whom it was removed and how long it has left, with a Restore button that puts it back as it was. A task that was a step of an idea\'s plan goes back into the plan where it stood. You can also ask Corvo ("what did I remove today?", "put the bank task back").' },
+      { kind: 'new', text: 'After 7 days a removed thing is cleared for good: it leaves the bin, the copy kept for putting it back is deleted, and its line on the Activity screen loses its Undo. Photos, job applications and money records do not go to the bin.' },
+      { kind: 'improved', text: 'A saved topic you remove can now be brought back, which it could not before. And the Undo a card offers just after a removal puts a step back into its plan as well as onto the card.' },
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'What he points at is shown by itself',
     changes: [
       { kind: 'fixed', text: '"Scroll down" with a screen open moved the wrong thing: the list of a card on the day\'s board, lying under the screen, most often the Medication card. Scrolling now moves the screen in front of you and nothing behind it.' },

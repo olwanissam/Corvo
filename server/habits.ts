@@ -173,7 +173,7 @@ activity.undoable('habit-removed', ({ habit, days, at }) => {
   const all = [...state.habits];
   all.splice(Math.min(Number(at) || 0, all.length), 0, back);
   save({ habits: all, done: { ...state.done, ...(back.source === 'own' && { [back.id]: days as string[] }) } });
-});
+}, ({ habit }) => ({ kind: 'habit', text: (habit as Habit).name }));
 activity.undoable('habit-day', ({ id, day, was }) => {
   if (!find(id)) throw new Error('That habit is no longer tracked.');
   habits.mark(String(id), { day: String(day), done: Boolean(was) }, 'screen');

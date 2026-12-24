@@ -88,7 +88,7 @@ activity.undoable('guitar-removed', ({ session }) => {
   const back = session as GuitarSession;
   if (state.sessions.some((other) => other.id === back.id)) return;
   save({ ...state, sessions: [...state.sessions, back].sort((a, b) => a.at.localeCompare(b.at)) });
-});
+}, ({ session }) => ({ kind: 'guitar session', text: sessionWords(session as GuitarSession) }));
 activity.undoable('guitar-aim', ({ was }) => save({ ...state, aim: Number(was) || USUAL_AIM }));
 
 const minutes = (seconds: number) => Math.floor(seconds / 60);

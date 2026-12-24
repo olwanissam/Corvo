@@ -111,7 +111,7 @@ activity.undoable('health-entry', ({ id, before }) => {
 activity.undoable('health-removed', ({ entry }) => {
   const back = entry as HealthEntry;
   if (!state.entries.some((other) => other.id === back.id)) save({ ...state, entries: [...state.entries, back] });
-});
+}, ({ entry }) => ({ kind: 'health entry', text: `${entryWords(entry as HealthEntry)}, ${onDay((entry as HealthEntry).day)}` }));
 activity.undoable('health-profile', ({ before }) => save({ ...state, profile: before as HealthProfile }));
 
 export const health = {

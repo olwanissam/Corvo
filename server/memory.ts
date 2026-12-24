@@ -61,7 +61,11 @@ activity.undoable('memory-changed', ({ before }) => {
   const earlier = before as Memory;
   if (!memory.update(earlier.id, { text: earlier.text, kind: earlier.kind })) throw new Error('That memory is no longer there to change back.');
 });
-activity.undoable('memory-removed', ({ entry }) => void memory.restore(entry as Memory));
+activity.undoable(
+  'memory-removed',
+  ({ entry }) => void memory.restore(entry as Memory),
+  ({ entry }) => ({ kind: (entry as Memory).kind === 'feature' ? 'idea for an ability' : 'memory', text: (entry as Memory).text }),
+);
 
 export const memory = {
   ready: list.ready,

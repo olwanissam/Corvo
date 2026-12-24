@@ -147,7 +147,7 @@ let toStart: string | null = null;
 const unstarted = (what: string) => ` What was to start once you had stopped speaking (${what}) was not started, because the reply was cut off before its end: press it again if it is still wanted.`;
 
 /** Tools that only look something up. Cut off, they have changed nothing, and may simply be called again. */
-const READS = new Set(['web_search', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications', 'get_idea', 'get_document']);
+const READS = new Set(['get_bin', 'web_search', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications', 'get_idea', 'get_document']);
 
 const short = (value: unknown, most: number) => {
   const words = (typeof value === 'string' ? value : JSON.stringify(value ?? '')).replace(/\s+/g, ' ').trim();

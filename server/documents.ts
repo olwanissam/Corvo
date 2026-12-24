@@ -62,7 +62,11 @@ activity.undoable('document-changed', ({ before }) => {
   const earlier = before as Kept;
   if (!documents.change(earlier.id, { title: earlier.name, text: earlier.text })) throw new Error('That document is no longer there to change back.');
 });
-activity.undoable('document-removed', ({ paper }) => void documents.restore(paper as Kept));
+activity.undoable(
+  'document-removed',
+  ({ paper }) => void documents.restore(paper as Kept),
+  ({ paper }) => ({ kind: 'document', text: (paper as Kept).name }),
+);
 
 export const documents = {
   ready: list.ready,

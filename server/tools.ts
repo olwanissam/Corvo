@@ -2,7 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { APPLICATION_STATUSES, KINDS, SCREENS, clockTimes, dayKey, dosesOf, isClock, isDay, isDone, timesInWords, withDoseTimes, type Application, type ApplicationStatus, type Finding, type Kind, type Origin, type PageState, type Screen, type ScreenControl } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
 import { MAX_DOCUMENT, RESUME_ID, documents, sizeInWords } from './documents.ts';
-import type { Paper } from '../src/core/items.ts';
+import type { Actor, Binned, Paper } from '../src/core/items.ts';
 import { jobSearch, searchJobs } from './jobsearch.ts';
 import { lastFile, passages, stretch } from './files.ts';
 import { WriterError, writeApplication } from './writer.ts';
@@ -10,7 +10,7 @@ import { eventsBetween, calendarConnected } from './calendar.ts';
 import { moveHome, weatherFor, WeatherError } from './weather.ts';
 import { memory } from './memory.ts';
 import { history } from './transcript.ts';
-import { MEMORY_KINDS, SCROLL_DIRECTIONS, TOURED, TOUR_PACES, isFind, postedOn, postedWords, type MemoryKind, type ScrollDirection, type TourPace } from '../src/core/items.ts';
+import { BIN_DAYS, MEMORY_KINDS, SCROLL_DIRECTIONS, TOURED, TOUR_PACES, isFind, postedOn, postedWords, type MemoryKind, type ScrollDirection, type TourPace } from '../src/core/items.ts';
 import { LedgerError, addEntry, categorizeOpen, createAccount, overview, removeEntry, transactions } from './ledger.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
@@ -115,6 +115,23 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
       type: 'object',
       properties: { id: { type: 'string' } },
       required: ['id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_bin',
+    description:
+      "List what is in the recycle bin: everything removed in the last 7 days that has not been put back, whether you removed it, the user did on the screen, or it was removed from Telegram. It holds tasks, reminders, medications, memories, ideas of theirs, documents, habits, saved topics, health entries and guitar sessions. Each line has the id to give restore_removed, when the thing was removed and when it is cleared for good. Use it when the user asks what was removed or deleted, or wants something back.",
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'restore_removed',
+    description:
+      "Put things from the recycle bin back as they were, by their ids from get_bin. Use it when the user wants back something that they or you removed. A task that was a step of an idea's plan goes back into that plan where it stood. What was removed more than 7 days ago is gone for good and cannot be put back.",
+    input_schema: {
+      type: 'object',
+      properties: { ids: { type: 'array', items: { type: 'string' }, description: 'The bin ids of the things to put back, from get_bin.' } },
+      required: ['ids'],
       additionalProperties: false,
     },
   },
@@ -636,7 +653,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), usage (what the model has cost), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), usage (what the model has cost), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
@@ -817,6 +834,7 @@ const SCREEN_NAMES: Record<Screen, string> = {
   discuss: 'Discussion mode is on and the saved topics are listed',
   history: 'The History screen is open',
   activity: 'The Activity screen is open',
+  bin: 'The recycle bin is open',
   memory: 'The Memory screen is open',
   jobs: 'The Jobs screen is open',
   documents: 'The Documents screen is open',
@@ -979,6 +997,9 @@ interface Row {
 
 const money = (cost: number) => (cost > 0 && cost < 0.005 ? 'under $0.01' : `$${cost.toFixed(2)}`);
 const minute = (iso: string) => `${iso.slice(0, 16).replace('T', ' ')} UTC`;
+const REMOVERS: Record<Actor, string> = { assistant: 'you', screen: 'the user on the screen', telegram: 'the user from Telegram', search: 'the job search', review: 'the nightly review' };
+/** One thing in the recycle bin, for the model. */
+const binLine = (entry: Binned) => `${entry.kind} ${JSON.stringify(clip(entry.text, 120))}, removed ${minute(entry.at)} by ${REMOVERS[entry.by]}, cleared for good ${minute(entry.until)}`;
 
 /** What can be toured or pointed at on a screen, in the order the screen lists it. */
 async function rows(screen: Toured): Promise<Row[]> {
@@ -1382,7 +1403,26 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
 
   if (name === 'remove_item') {
     const item = store.remove(String(args.id), origin);
-    return item ? { content: `Removed ${JSON.stringify(item.text)}.` } : unknownId(args.id);
+    return item ? { content: `Removed ${JSON.stringify(item.text)}. It is in the recycle bin for ${BIN_DAYS} days, from where it can be put back.` } : unknownId(args.id);
+  }
+
+  if (name === 'get_bin' || name === 'restore_removed') {
+    await Promise.all([store.ready, memory.ready, topics.ready, documents.ready, health.ready, habits.ready, thoughts.ready]);
+    const held = activity.bin();
+    const listed = held.length > 0 ? `In the recycle bin, newest first:\n${held.map((entry) => `- ${entry.id}: ${binLine(entry)}`).join('\n')}` : `The recycle bin is empty: nothing removed in the last ${BIN_DAYS} days is waiting to be put back.`;
+    if (name === 'get_bin') return { content: listed };
+    const ids = Array.isArray(args.ids) ? args.ids.filter((id): id is string => typeof id === 'string') : [];
+    const wanted = held.filter((entry) => ids.includes(entry.id));
+    const unknown = ids.filter((id) => !held.some((entry) => entry.id === id));
+    if (wanted.length === 0) return { content: `${ids.length === 0 ? 'Say which things to put back, by their bin ids.' : `Nothing in the recycle bin has the id ${unknown.map((id) => JSON.stringify(id)).join(' or ')}.`} Nothing was put back. ${listed}`, is_error: true };
+    const { undone, failed } = await activity.undo(wanted.map((entry) => entry.id));
+    const back = wanted.filter((entry) => undone.includes(entry.id));
+    const said = [
+      back.length > 0 ? `Put back ${back.map((entry) => `the ${entry.kind} ${JSON.stringify(clip(entry.text, 100))}`).join(', ')}.` : '',
+      ...failed.map((miss) => `${JSON.stringify(wanted.find((entry) => entry.id === miss.id)?.text ?? miss.id)} could not be put back: ${miss.why}`),
+      unknown.length > 0 ? `Nothing in the recycle bin has the id ${unknown.map((id) => JSON.stringify(id)).join(' or ')}.` : '',
+    ].filter(Boolean);
+    return { content: said.join(' '), ...(back.length === 0 && { is_error: true }) };
   }
 
   if (name === 'remember' || name === 'update_memory' || name === 'forget') {

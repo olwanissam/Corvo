@@ -57,6 +57,8 @@ export interface SessionState {
   voice: boolean;
   /** The log of every change is open. */
   activity: boolean;
+  /** The recycle bin is open. */
+  bin: boolean;
 }
 
 const MODE_KEY = 'companion.mode';
@@ -94,6 +96,7 @@ let state: SessionState = {
   guitar: false,
   voice: false,
   activity: false,
+  bin: false,
 };
 const listeners = new Set<() => void>();
 
@@ -246,9 +249,13 @@ export const session = {
     set({ activity: open });
   },
 
+  showBin(open: boolean) {
+    set({ bin: open });
+  },
+
   /** Close every screen that covers the character, as when it is called by name. */
   closeScreens() {
-    set({ history: false, memory: false, jobs: false, fresh: null, consider: false, ideas: false, documents: false, gallery: false, health: false, habits: false, guitar: false, news: false, usage: false, voice: false, activity: false });
+    set({ history: false, memory: false, jobs: false, fresh: null, consider: false, ideas: false, documents: false, gallery: false, health: false, habits: false, guitar: false, news: false, usage: false, voice: false, activity: false, bin: false });
   },
 
   /** The user has the release notes in front of them. */

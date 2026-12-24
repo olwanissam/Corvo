@@ -52,6 +52,14 @@ activity.undoable('topic-added', ({ id }) => {
 activity.undoable('topic-marked', ({ id, done }) => {
   if (!topics.setDone(String(id), done === true)) throw new Error('That topic is no longer there.');
 });
+activity.undoable(
+  'topic-removed',
+  ({ topic }) => {
+    const back = topic as Topic;
+    if (!list.get().some((other) => other.id === back.id)) save([...list.get(), back]);
+  },
+  ({ topic }) => ({ kind: 'saved topic', text: (topic as Topic).title }),
+);
 
 export const topics = {
   ready: list.ready,
@@ -80,7 +88,7 @@ export const topics = {
     const current = list.get().find((topic) => topic.id === id);
     if (!current) return null;
     save(list.get().filter((topic) => topic.id !== id));
-    activity.note({ where: { screen: 'discuss' }, area: 'topic', text: `Removed the saved topic "${clip(current.title, 100)}"` });
+    activity.note({ where: { screen: 'discuss' }, area: 'topic', text: `Removed the saved topic "${clip(current.title, 100)}"`, undo: { how: 'topic-removed', topic: current } });
     return current;
   },
 

@@ -333,6 +333,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     const before = new URL(req.url ?? '/', 'http://localhost').searchParams.get('before');
     return send(res, 200, activity.list(before && !Number.isNaN(Date.parse(before)) ? before : undefined));
   }
+  if (pathname === '/api/bin' && req.method === 'GET') return send(res, 200, activity.bin());
   if (pathname === '/api/activity/undo' && req.method === 'POST') {
     const body = (await readJson(req)) as { ids?: unknown };
     const ids = (Array.isArray(body.ids) ? body.ids : []).filter((id): id is string => typeof id === 'string').slice(0, 50);

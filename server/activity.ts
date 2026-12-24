@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Activity, ActivityArea, Actor, Where } from '../src/core/items.ts';
+import { BIN_DAYS, type Activity, type ActivityArea, type Actor, type Binned, type Where } from '../src/core/items.ts';
 
 /**
  * The record of every change made to what the assistant keeps: who made it
@@ -19,6 +19,12 @@ import type { Activity, ActivityArea, Actor, Where } from '../src/core/items.ts'
  *
  * The log is a file in data/, one JSON object per line, and stays on this
  * machine.
+ *
+ * It is also the recycle bin. A removal is recorded with the removed thing
+ * itself, which is how it is undone, so what was removed in the last week
+ * and not put back is exactly what the bin holds, with nothing kept twice.
+ * When a removal is a week old the copy is dropped from the log: from then
+ * on it cannot be undone from anywhere.
  */
 
 const FILE = fileURLToPath(new URL('../data/activity.jsonl', import.meta.url));
@@ -34,6 +40,8 @@ export interface Undo {
 
 interface Stored extends Omit<Activity, 'undoable'> {
   undo?: Undo;
+  /** It was a removal, and the removed thing has been cleared from the recycle bin for good. */
+  cleared?: true;
 }
 
 interface Work {
@@ -45,6 +53,11 @@ interface Work {
 
 const work = new AsyncLocalStorage<Work>();
 const ways = new Map<string, (undo: Undo) => unknown>();
+/** The ways that put back something removed, and what each removed thing is, for the recycle bin. */
+const removals = new Map<string, (undo: Undo) => Pick<Binned, 'kind' | 'text'>>();
+const BIN_MS = BIN_DAYS * 86_400_000;
+/** A removal too long ago to be put back. */
+const expired = (entry: Stored, now = Date.now()) => Boolean(entry.undo && removals.has(entry.undo.how) && now - Date.parse(entry.at) >= BIN_MS);
 const listeners = new Set<(news: { entry: Activity } | { undone: string[] }) => void>();
 const newId = () => randomBytes(5).toString('hex');
 
@@ -65,13 +78,36 @@ function rewrite() {
   }
 }
 
-if (log.length > KEEP + SLACK) {
-  log = log.slice(-KEEP);
+/** Cut the log down to its newest entries, and whatever older ones the recycle bin still holds. */
+function trim() {
+  const from = log.length - KEEP;
+  const now = Date.now();
+  log = log.filter((entry, index) => index >= from || (entry.undo && !entry.undoneAt && now - Date.parse(entry.at) < BIN_MS));
   rewrite();
 }
 
+if (log.length > KEEP + SLACK) trim();
+
 /** An entry as the page sees it: without the details of how to undo it. */
-const shown = ({ undo, ...entry }: Stored): Activity => ({ ...entry, ...(undo && !entry.undoneAt && { undoable: true }) });
+const shown = (stored: Stored): Activity => {
+  const { undo, cleared: _cleared, ...entry } = stored;
+  return { ...entry, ...(undo && !entry.undoneAt && !expired(stored) && { undoable: true }) };
+};
+
+/** Let go for good of what has lain in the bin its full time: the copy kept for putting it back is dropped from the log. */
+function clearBin() {
+  let dropped = 0;
+  for (const entry of log) {
+    if (entry.undoneAt || !expired(entry)) continue;
+    delete entry.undo;
+    entry.cleared = true;
+    dropped++;
+  }
+  if (dropped > 0) rewrite();
+}
+/* Soon after starting, once every kind of removal has been registered, and then every hour. */
+setTimeout(clearBin, 30_000).unref();
+setInterval(clearBin, 3_600_000).unref();
 
 /** Shorten a text for one line of the log. */
 export const clip = (text: string, most = 140) => {
@@ -115,10 +151,7 @@ export const activity = {
     } catch (error) {
       console.error('[activity]', error);
     }
-    if (log.length > KEEP + SLACK) {
-      log = log.slice(-KEEP);
-      rewrite();
-    }
+    if (log.length > KEEP + SLACK) trim();
     listeners.forEach((listener) => listener({ entry: shown(entry) }));
   },
 
@@ -128,9 +161,40 @@ export const activity = {
     return older.slice(-limit).reverse().map(shown);
   },
 
-  /** Register how one kind of change is taken back. The way throws, with a sentence for the user, when it no longer can be. */
-  undoable(how: string, way: (undo: Undo) => unknown) {
+  /**
+   * Register how one kind of change is taken back. The way throws, with a
+   * sentence for the user, when it no longer can be. `removed`, for a change
+   * that took something away, says what that thing is: it puts changes of
+   * this kind in the recycle bin.
+   */
+  undoable(how: string, way: (undo: Undo) => unknown, removed?: (undo: Undo) => Pick<Binned, 'kind' | 'text'>) {
     ways.set(how, way);
+    if (removed) removals.set(how, removed);
+  },
+
+  /** The recycle bin: what was removed in the last week and not put back, newest first. Putting one back is undoing its removal. */
+  bin(): Binned[] {
+    clearBin();
+    return log
+      .filter((entry) => entry.undo && !entry.undoneAt && removals.has(entry.undo.how))
+      .reverse()
+      .map((entry) => ({ id: entry.id, at: entry.at, by: entry.by, ...removals.get(entry.undo!.how)!(entry.undo!), until: new Date(Date.parse(entry.at) + BIN_MS).toISOString() }));
+  },
+
+  /**
+   * A removed thing has come back some other way than by undoing its
+   * removal, as with the Undo a card offers just after one. Its removal
+   * leaves the recycle bin and is marked as undone. Hands back what was kept
+   * with each such removal, for whoever has more to put back.
+   */
+  returned(how: string, same: (undo: Undo) => boolean): Undo[] {
+    const found = log.filter((entry) => entry.undo?.how === how && !entry.undoneAt && !expired(entry) && same(entry.undo));
+    if (found.length === 0) return [];
+    const at = new Date().toISOString();
+    for (const entry of found) entry.undoneAt = at;
+    rewrite();
+    listeners.forEach((listener) => listener({ undone: found.map((entry) => entry.id) }));
+    return found.map((entry) => entry.undo!);
   },
 
   /**
@@ -144,7 +208,8 @@ export const activity = {
     const failed: { id: string; why: string }[] = [];
     for (const entry of wanted) {
       const way = entry.undo && ways.get(entry.undo.how);
-      if (!entry.undo || !way) failed.push({ id: entry.id, why: 'That cannot be undone.' });
+      if (entry.cleared || (!entry.undoneAt && expired(entry))) failed.push({ id: entry.id, why: `That was removed more than ${BIN_DAYS} days ago and is gone for good.` });
+      else if (!entry.undo || !way) failed.push({ id: entry.id, why: 'That cannot be undone.' });
       else if (entry.undoneAt) failed.push({ id: entry.id, why: 'That was already undone.' });
       else {
         try {
