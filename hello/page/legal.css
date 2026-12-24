@@ -1,0 +1,85 @@
+/* The two pages of plain text beside the door: the privacy policy and the terms. */
+:root {
+  --night: #060b16;
+  --line: rgb(255 255 255 / 0.1);
+  --paper: #f1f6fb;
+  --soft: rgb(241 246 251 / 0.72);
+  --accent: #74ecff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--paper);
+  font: 17px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.paper {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+
+.over {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+h1 {
+  margin: 0.2rem 0 0;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.dated {
+  margin: 0.4rem 0 0;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+
+h2 {
+  margin: 2.2rem 0 0.4rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+  font-size: 1.2rem;
+}
+
+p,
+ul {
+  margin: 0.6rem 0;
+  color: var(--soft);
+}
+
+ul {
+  padding-left: 1.2rem;
+}
+
+li {
+  margin: 0.5rem 0;
+}
+
+strong {
+  color: var(--paper);
+  font-weight: 600;
+}
+
+a {
+  color: var(--accent);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.other {
+  margin-top: 2.4rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+}

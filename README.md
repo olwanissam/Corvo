@@ -362,6 +362,8 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 
 59. **A voice at the door.** The user asked for the visitors' page to speak, with anything but the paid voice. It uses the browser's own speech: a Read aloud button, off until pressed, after which each reply is spoken in the language it was written in. Nothing is sent anywhere for it and the door holds no key for it, which keeps both the cost and the door's separation as they were. Where a device has voices but none for the reply's language, the page says so and stays silent, since another language's voice would only mangle it.
 
+60. **The two pages Google asks for.** Publishing the Google app that connects the calendar needs links to a privacy policy and to terms of service. The door now serves both as plain pages, `/privacy` and `/terms`, readable without a link. They describe what the code does and nothing more: what a visitor writes goes to the model for a reply and is not kept after the visit, a request is kept for 30 days, an accepted meeting gives the visitor's address to Google for the invitation, and the calendar permission is used only to create that one event. They name no one, so the owner's details stay out of the repository.
+
 Still on the list from the first message: email and a diet tracker. Word-by-word highlighting as he speaks was asked for and set aside for now.
 
 ## Setup

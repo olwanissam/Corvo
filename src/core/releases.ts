@@ -17,6 +17,13 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'A privacy policy and terms for the public page',
+    changes: [
+      { kind: 'new', text: 'The public address now has a privacy policy at /privacy and terms of service at /terms. Google asks for both links before it lets you publish the app that connects your calendar. They say what the visitors\' page and the calendar connection actually do with what they are given, and can be read without a link.' },
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Accepting a meeting now reaches the visitor',
     changes: [
       { kind: 'new', text: 'When you accept a visitor\'s meeting and they gave an email address, the meeting goes on your Google Calendar with a Google Meet link, and Google sends them the invitation. Connect your calendar once on the Visitors screen; until then nothing is sent and you are told so.' },

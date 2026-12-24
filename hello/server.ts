@@ -230,6 +230,10 @@ const FILES: Record<string, [string, string]> = {
   '/hello.css': ['hello.css', 'text/css; charset=utf-8'],
   '/hello.js': ['hello.js', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
+  /* Two pages of plain text anyone may read without a link: Google asks an app that connects to it for both. */
+  '/privacy': ['privacy.html', 'text/html; charset=utf-8'],
+  '/terms': ['terms.html', 'text/html; charset=utf-8'],
+  '/legal.css': ['legal.css', 'text/css; charset=utf-8'],
 };
 
 createServer((req, res) => {
