@@ -1,3 +1,4 @@
+import { focus } from '../core/focus';
 import type { Press } from '../core/items';
 
 /**
@@ -99,7 +100,8 @@ function controls(): Control[] {
     if (element.getAttribute('role') === 'radio' && element.closest('[role="radiogroup"][data-control]')) continue;
     if (element instanceof HTMLInputElement && ['hidden', 'file'].includes(element.type)) continue;
     const fold = element.closest('details:not([open])');
-    const folded = Boolean(fold) && !(element.tagName === 'SUMMARY' && element.parentElement === fold);
+    /* What was put away to show one part by itself is still there to be used, and comes back when it is. */
+    const folded = (Boolean(fold) && !(element.tagName === 'SUMMARY' && element.parentElement === fold)) || focus.hides(element);
     if (!folded && element.getClientRects().length === 0) continue;
 
     const name = nameOf(element);
@@ -248,6 +250,7 @@ export async function press({ id, value, confirmed }: Press, afterSpeaking: (act
   if (kind === 'field' && value === undefined) return { ok: false, text: `${called} is a field: give the words to put in it as value.` };
 
   for (let node: HTMLElement | null = element; node; node = node.parentElement) if (node instanceof HTMLDetailsElement && node !== element.parentElement) node.open = true;
+  if (focus.hides(element)) focus.off();
   element.scrollIntoView({ block: 'center', behavior: 'smooth' });
   flash(element);
 

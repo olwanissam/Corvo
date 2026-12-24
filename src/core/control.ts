@@ -26,7 +26,8 @@ interface Hands {
   sent(): void;
   /** Its reply is over; `answered` is false when it was cut short or failed. */
   done(answered: boolean): void;
-  show(change: ScreenControl): void;
+  /** `alone`: what is pointed at is shown by itself, as the assistant's pointing is. */
+  show(change: ScreenControl, alone?: boolean): void;
 }
 
 let hands: Hands | null = null;
@@ -75,7 +76,8 @@ export const controls = {
   accept() {
     const taken = offer;
     setOffer(null);
-    if (taken) hands?.show(taken.change);
+    /* It is the assistant's pointing, taken up a moment later. */
+    if (taken) hands?.show(taken.change, true);
   },
 
   dismiss: () => setOffer(null),

@@ -641,7 +641,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
         id: {
           type: 'string',
           description:
-            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic, or an idea of theirs to load for discussion (discuss), a memory (memory), an idea of theirs (consider), one of your own (ideas), a job application (jobs), a document, which opens it for reading, or resume for the résumé on file (documents), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). ' +
+            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic, or an idea of theirs to load for discussion (discuss), a memory (memory), an idea of theirs (consider), one of your own (ideas), a job application (jobs), a document, which opens it for reading, or resume for the résumé on file (documents), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). A part is then shown by itself, and so is the part a thing sits in: the rest of that screen is put away until they press Show everything, or until you show the screen again without an id when they ask for all of it. ' +
             `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
             'A release note (news) and a past conversation (history) have ids too; a tour lists them, and so does the error for an id that is not there. Leave out to just open the screen.',
         },
@@ -847,6 +847,9 @@ function modelsInWords() {
 }
 
 /** Open a screen on the page, checking first that what is to be highlighted is really there. */
+/** The screens made of several named parts: pointing at one, or at something in one, shows that part by itself. */
+const IN_PARTS = ['today', 'health', 'guitar', 'habits'] as const satisfies readonly Screen[];
+
 async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
   if (!turn.control) return problem(NO_SCREEN);
   if (!(SCREENS as readonly unknown[]).includes(args.screen)) return problem(`screen must be one of: ${SCREENS.join(', ')}.`);
@@ -901,6 +904,7 @@ async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Ou
   return {
     content:
       `${SCREEN_NAMES[screen]}${shown ? `, with ${shown}${screen === 'documents' ? '' : ' highlighted'}` : ''}.` +
+      (shown && (IN_PARTS as readonly Screen[]).includes(screen) ? ' That part is shown by itself, with the rest of the screen put away; a Show everything button brings it back, and so does showing the screen again without an id.' : '') +
       (asked ? '' : ' If the user was in the middle of something on another screen, they were shown a notice with a Show button instead of being taken there.') +
       (screen === 'discuss' ? ' Their next message starts the discussion.' : ''),
   };
@@ -1105,7 +1109,7 @@ function scrollScreen(args: Record<string, unknown>, turn: Turn): Outcome {
   if (!(SCROLL_DIRECTIONS as readonly unknown[]).includes(args.direction)) return problem(`direction must be one of: ${SCROLL_DIRECTIONS.join(', ')}.`);
   const direction = args.direction as ScrollDirection;
   turn.control({ scroll: direction });
-  return { content: direction === 'top' || direction === 'bottom' ? `Scrolled to the ${direction} of whichever list is open.` : `Scrolled ${direction} by a page, if a list is open and has more that way.` };
+  return { content: direction === 'top' || direction === 'bottom' ? `Scrolled the screen in front to the ${direction}.` : `Scrolled the screen in front ${direction} by a page, if it has more that way.` };
 }
 
 /** Work one control on the page, and say what the page said came of it. */

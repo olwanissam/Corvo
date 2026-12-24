@@ -1720,6 +1720,14 @@ body[data-arranging] .board-col {
   opacity: 1;
 }
 
+/* The way back from one card shown by itself: not a switch like its neighbours, so it is set apart from them. */
+.toggles .switches button.everything {
+  border-style: dashed;
+  border-color: var(--accent);
+  color: var(--accent);
+  opacity: 1;
+}
+
 /* The memory screen borrows the history screen's frame. */
 .memory header .spacer {
   flex: 1;
@@ -2774,6 +2782,21 @@ body[data-arranging] .board-col {
   background-color: rgb(116 236 255 / 0.14);
 }
 
+/*
+ * One part of a screen shown by itself (see focus.ts). The part is marked,
+ * and so is every box it sits in, up to the body of its screen: whatever
+ * stands beside a marked box and is not marked itself is put away. It has to
+ * win over each screen's own layout rules, whichever they are.
+ */
+[data-only-path] > :not([data-only-path], [data-only]) {
+  display: none !important;
+}
+
+/* Alone in a row made for two, the part takes the whole of it. */
+.health .pair[data-only-path] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* The tour's controls, over whichever screen is being toured. */
 .tour-bar {
   position: absolute;
@@ -2817,6 +2840,27 @@ body[data-arranging] .board-col {
 .tour-place small {
   font-weight: 400;
   opacity: 0.6;
+}
+
+/* Which part is shown by itself, and the way back to the whole screen. */
+.focus-bar {
+  gap: 0.6rem;
+}
+
+.focus-bar {
+  /* Placed from the middle of the screen, it would otherwise be given half the width to fit in. */
+  width: max-content;
+}
+
+.focus-bar .tour-place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-bar button {
+  flex: none;
+  white-space: nowrap;
 }
 
 .tour-bar button {

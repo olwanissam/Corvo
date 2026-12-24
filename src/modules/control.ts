@@ -1,6 +1,7 @@
 import { assistant } from '../core/assistant';
 import { board, type CardId } from '../core/board';
 import { controls } from '../core/control';
+import { focus } from '../core/focus';
 import type { Screen, ScreenControl } from '../core/items';
 import { isDone, knowledge } from '../core/knowledge';
 import type { AssistantModule } from '../core/modules';
@@ -56,8 +57,13 @@ function clearSpot() {
   spotted = null;
 }
 
-/** Bring one thing into view, light it up for a few seconds and turn the character's eyes to it. */
-export async function spotlight(id: string) {
+/**
+ * Bring one thing into view, light it up for a few seconds and turn the
+ * character's eyes to it. `alone`: the part it is, or sits in, is shown by
+ * itself, as when the assistant points at it. The user's own presses (a
+ * habit's ring, a notice's Show) light the thing with the rest left as it is.
+ */
+export async function spotlight(id: string, alone = false) {
   clearSpot();
   let element: HTMLElement | null = null;
   for (let i = 0; i < FIND_TRIES && !element; i++) {
@@ -70,8 +76,8 @@ export async function spotlight(id: string) {
     }
     element = find(id);
   }
-  /* Not on screen: its card is switched off, or a filter hides it. The screen is open all the same. */
-  if (!element) return;
+  /* Not on screen: its card is switched off, or a filter hides it. The screen is open all the same, with all of it to see. */
+  if (!element) return focus.off();
   /* Something folded away is unfolded, along with whatever it sits inside: a card of the day's board too, when the thing is in it and is not the card itself. */
   for (let node: HTMLElement | null = element; node; node = node.parentElement) {
     if (node instanceof HTMLDetailsElement) node.open = true;
@@ -80,6 +86,10 @@ export async function spotlight(id: string) {
       await sleep(FIND_EVERY_MS);
     }
   }
+  /* A named part of a screen is shown by itself, and so is the part the thing sits in: the rest is put away until the user asks for it back. */
+  if (alone) focus.on(element);
+  /* Gone to by the user's own hand: all that changes is that it comes back if it was among what was put away. */
+  else if (focus.hides(element)) focus.off();
   element.scrollIntoView({ block: 'center', behavior: 'smooth' });
   element.setAttribute('data-spot', 'true');
   spotted = element;
@@ -106,7 +116,7 @@ function answer(token: string, result: Answer) {
 }
 
 /** Open a screen, and highlight one thing on it, or begin a tour of several, when asked to. `during`: a reply is in progress. */
-function show({ open, id, tour: rows, pace }: ScreenControl, during = false) {
+function show({ open, id, tour: rows, pace }: ScreenControl, during = false, alone = false) {
   if (!open) return;
   tour.stop();
   session.closeScreens();
@@ -151,8 +161,12 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false) {
   if (rows?.length) {
     clearSpot();
     void tour.start(rows, pace, during);
-  } else if (id) void spotlight(id);
-  else clearSpot();
+  } else if (id) void spotlight(id, alone);
+  else {
+    clearSpot();
+    /* A screen opened with nothing pointed at shows all of itself. */
+    focus.off();
+  }
 }
 
 /**
@@ -232,7 +246,8 @@ export const control: AssistantModule = {
         }
         if (!change.open) return;
         if (!change.asked && touchedAt > sentAt) controls.offer({ what: NAMES[change.open], change });
-        else show(change, replying);
+        /* What the assistant points at is shown by itself. */
+        else show(change, replying, true);
       },
 
       done(answered) {
@@ -250,13 +265,14 @@ export const control: AssistantModule = {
         if (answered && canListen) setTimeout(() => !conversation.getState().live && conversation.start(), 0);
       },
 
-      show: (change) => show(change),
+      show: (change, alone) => show(change, false, alone),
     });
 
     return () => {
       disconnect();
       clearSpot();
       tour.stop();
+      focus.off();
       signs.forEach((sign) => window.removeEventListener(sign, touched, { capture: true }));
     };
   },

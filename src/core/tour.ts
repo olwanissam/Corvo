@@ -1,5 +1,6 @@
 import { speaker } from '../voice/speaker';
 import { assistant } from './assistant';
+import { focus } from './focus';
 import type { ScrollDirection, TourPace } from './items';
 
 /**
@@ -57,6 +58,8 @@ let replying = false;
 let narrated = false;
 let lit: HTMLElement | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** The tour has a part of the screen shown by itself, and brings the rest back when it ends. */
+let alone = false;
 /** Bumped when a tour starts or stops, so that a step of an earlier one stands down. */
 let run = 0;
 let gliding = 0;
@@ -125,6 +128,8 @@ function go(index: number) {
     if (node instanceof HTMLDetailsElement) node.open = true;
   }
   if (lit !== row) unlight();
+  /* A named part of a screen is shown by itself while it is spoken of, and so is the part a row sits in. */
+  if (focus.on(row)) alone = true;
   row.setAttribute('data-spot', 'tour');
   lit = row;
   const ms = glideMs(state.pace);
@@ -160,6 +165,8 @@ function stop() {
   gliding++;
   clearTimeout(timer);
   unlight();
+  if (alone) focus.off();
+  alone = false;
   speaker.setGap(0);
   if (state) assistant.lookAt(null);
   replying = false;
@@ -260,9 +267,15 @@ export const tour = {
 
   stop,
 
-  /** Move whichever list is open by a page, or to an end, at an easy speed. */
+  /**
+   * Move what is in front of the user by a page, or to an end, at an easy
+   * speed. With a screen open that is the screen, and never what lies behind
+   * it: the day's cards are still on the page under it, and a card with a
+   * long list would otherwise be the one that moved.
+   */
   scroll(direction: ScrollDirection) {
-    const roots = [...document.querySelectorAll<HTMLElement>('.history:not([data-leaving]), .side, .board-col')];
+    const front = [...document.querySelectorAll<HTMLElement>('.history:not([data-leaving])')].at(-1);
+    const roots = front ? [front] : [...document.querySelectorAll<HTMLElement>('.side, .board-col')];
     let box: HTMLElement | undefined;
     for (const root of roots) {
       box = [root, ...root.querySelectorAll<HTMLElement>('*')].find(scrolls);

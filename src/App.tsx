@@ -24,6 +24,7 @@ import { Gallery } from './ui/Gallery';
 import { Memory } from './ui/Memory';
 import { Releases } from './ui/Releases';
 import { SpeechBubble } from './ui/SpeechBubble';
+import { FocusBar } from './ui/FocusBar';
 import { Toasts } from './ui/Toasts';
 import { TourBar } from './ui/TourBar';
 import { Usage } from './ui/Usage';
@@ -61,6 +62,7 @@ export function App() {
       <Activity />
       <Toasts />
       <TourBar />
+      <FocusBar />
     </main>
   );
 }

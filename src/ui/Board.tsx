@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternal
 import { ASSISTANT_NAME } from '../config';
 import { ALL_CARDS, SIDES, board, type CardId, type Side } from '../core/board';
 import { calendar, clockOf, eventsOn } from '../core/calendar';
+import { focus } from '../core/focus';
 import { weather } from '../core/weather';
 import { TASK_GROUPS, isDone, isLater, knowledge, listOf, repeatLabel, taskGroup, tasksByName, type Item, type Kind } from '../core/knowledge';
 import { WEEKDAYS, dosesOf, moments } from '../core/items';
@@ -30,6 +31,8 @@ export function Board() {
   const { open, revealed, active, hidden, layout, folded } = useSyncExternalStore(board.subscribe, board.getState);
   const shows = (id: CardId) => revealed.includes(id) && !hidden.includes(id);
   const { mode, fresh, unseen } = useSyncExternalStore(session.subscribe, session.getState);
+  /* A card the assistant pointed at is shown by itself until the others are asked back. */
+  const alone = useSyncExternalStore(focus.subscribe, focus.getState);
   const waitingIdeas = useSyncExternalStore(ideas.subscribe, ideas.getAll).length;
   const foundJobs = useSyncExternalStore(jobs.subscribe, jobs.getState).waiting;
   const waiting = useSyncExternalStore(topics.subscribe, topics.getAll).filter((topic) => !topic.doneOn).length;
@@ -192,6 +195,11 @@ export function Board() {
                 {CARD_NAMES[id]}
               </button>
             ))}
+            {alone?.where === 'cards' && (
+              <button className="everything" data-control="show-everything" title={`${alone.name} is shown by itself. Bring the other cards back.`} onClick={() => focus.off()}>
+                Show everything
+              </button>
+            )}
           </div>
         )}
       </div>

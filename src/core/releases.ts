@@ -16,6 +16,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-24',
+    title: 'What he points at is shown by itself',
+    changes: [
+      { kind: 'fixed', text: '"Scroll down" with a screen open moved the wrong thing: the list of a card on the day\'s board, lying under the screen, most often the Medication card. Scrolling now moves the screen in front of you and nothing behind it.' },
+      { kind: 'new', text: 'When Corvo points at a part of a screen ("show me the cardio charts", "go to my medications"), that part is now shown by itself and the rest of the screen is put away, so what he means is all there is to look at. The same goes for a card of the day\'s board, and for something inside a part: a medication he points at leaves the Medication card alone on the board.' },
+      { kind: 'new', text: 'Show everything brings the rest back: a button at the foot of the screen, or the dashed switch after the cards\' own. Asking Corvo for the whole screen does it too, and so does closing the screen. On a tour each part is alone while he speaks of it, and everything returns when the tour ends.' },
+    ],
+  },
+  {
     date: '2026-12-23',
     title: 'Pausing an idea',
     changes: [
