@@ -476,7 +476,7 @@ export type ReplyEvent =
  * user to read and send; `gallery` the user's photos and what they wrote
  * about each.
  */
-export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'bin', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'gallery', 'usage', 'voice', 'news'] as const;
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'bin', 'visitors', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'gallery', 'usage', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;
@@ -715,4 +715,62 @@ export function describeItems(items: Item[]) {
     section('Reminders', 'reminder', 'done', 'pending'),
     'For a repeating task or reminder, done and open refer to today only.',
   ].join('\n\n');
+}
+
+/** Days a visitor's request is kept after it was dealt with, or after the meeting it asked for. */
+export const VISITOR_KEEP_DAYS = 30;
+
+/** What someone left at the public door: a message for the owner, or a request for a meeting. */
+export interface VisitorRequest {
+  id: string;
+  /** ISO time it arrived. */
+  at: string;
+  kind: 'message' | 'meeting';
+  name: string;
+  /** An email address or a phone number; for a meeting, always an address. */
+  contact: string;
+  /** What they want, in a sentence or two. */
+  words: string;
+  /** For a meeting: the times that suit them (ISO), and the zone they gave them in. */
+  times?: string[];
+  zone?: string;
+  language: 'en' | 'ar';
+  /** The label of the link they came by. */
+  link: string;
+  /** Left on the plain form, without the public assistant. */
+  form?: boolean;
+  /** new: waiting. seen: a message that was read. accepted and declined: a meeting request answered. */
+  status: 'new' | 'seen' | 'accepted' | 'declined';
+  /** For an accepted meeting: the time chosen. */
+  when?: string;
+  decidedAt?: string;
+}
+
+/** A link that opens the public door, known to the owner by its label. */
+export interface VisitorLink {
+  id: string;
+  label: string;
+  /** The part of the address that makes it unguessable. */
+  secret: string;
+  madeAt: string;
+}
+
+/** Everything the Visitors screen shows. */
+export interface Visitors {
+  requests: VisitorRequest[];
+  links: VisitorLink[];
+  /** The door is closed for now. */
+  paused: boolean;
+  /** What the owner is called in front of visitors, and the few lines they may be told. */
+  owner: string;
+  brief: string;
+  blocked: { key: string; label: string; at: string }[];
+  /** Today at the door: dollars spent on its model, conversations begun, requests left. */
+  today: { spent: number; visits: number; requests: number };
+  /** The most the door may spend in a day, in dollars. */
+  cap: number;
+  /** Whether the door's own program is answering. */
+  running: boolean;
+  /** The public address links are made for; empty when it has not been set. */
+  address: string;
 }

@@ -653,7 +653,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), usage (what the model has cost), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), usage (what the model has cost), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
@@ -835,6 +835,7 @@ const SCREEN_NAMES: Record<Screen, string> = {
   history: 'The History screen is open',
   activity: 'The Activity screen is open',
   bin: 'The recycle bin is open',
+  visitors: 'The Visitors screen is open',
   memory: 'The Memory screen is open',
   jobs: 'The Jobs screen is open',
   documents: 'The Documents screen is open',

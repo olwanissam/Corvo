@@ -102,6 +102,7 @@ main() {
     log "going back to $(short "$have")"
     git reset --quiet --hard "$have"
     install && npm run build && systemctl --user restart "$SERVICE" || log "the earlier commit could not be brought back up by itself"
+    systemctl --user try-restart "$SERVICE-hello" 2>/dev/null || true
     reject "$*"
     exit 1
   }
@@ -112,6 +113,8 @@ main() {
   npm run build || back "it did not build"
   systemctl --user restart "$SERVICE"
   healthy || back "the app did not come back up with it"
+  # The public door for visitors, where it is installed, runs the same code and is restarted with it.
+  systemctl --user try-restart "$SERVICE-hello" 2>/dev/null || true
   echo "$want" > "$STATE/deployed"
   rm -f "$STATE/said"
   log "running $(short "$want")"

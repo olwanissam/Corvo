@@ -6253,3 +6253,117 @@ body[data-arranging] .board-col {
 .consider [data-stage='paused'] {
   --stage: #ff9d8a;
 }
+
+/* The Visitors screen: requests from the public door, its links and its switches. */
+.visitors .change {
+  display: block;
+}
+
+.visitors .change p {
+  margin: 0.15rem 0;
+}
+
+.visitors .change a {
+  color: var(--accent);
+}
+
+.visitors .change[data-status='new'] small span {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.visitors .change[data-status='declined'],
+.visitors .change[data-status='seen'] {
+  opacity: 0.72;
+}
+
+.visitors .change .when {
+  color: #9be28f;
+}
+
+.visitors .actions,
+.visitors .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0.2rem;
+}
+
+.visitors button,
+.visitors .door-state button {
+  padding: 0.28rem 0.8rem;
+  border: 1px solid rgb(116 236 255 / 0.4);
+  border-radius: 999px;
+  background: rgb(116 236 255 / 0.08);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.visitors header button {
+  border: none;
+  background: none;
+}
+
+.visitors button.plain {
+  border-color: rgb(255 255 255 / 0.16);
+  background: none;
+  color: inherit;
+  opacity: 0.8;
+}
+
+.visitors button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.visitors input,
+.visitors textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.04);
+  color: inherit;
+  font: inherit;
+}
+
+.visitors .told {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+
+.visitors .told label {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+.visitors .door-state {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid rgb(116 236 255 / 0.25);
+  border-radius: 0.8rem;
+}
+
+.visitors .door-state[data-paused='true'],
+.visitors .door-state[data-running='false'] {
+  border-color: rgb(255 157 138 / 0.5);
+}
+
+.visitors .door-state p {
+  flex: 1;
+  margin: 0;
+}
+
+.visitors .door-state small {
+  display: block;
+  opacity: 0.7;
+}

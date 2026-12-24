@@ -10,6 +10,7 @@ import { reminders } from './modules/reminders';
 import { today } from './modules/today';
 import { Activity } from './ui/Activity';
 import { Bin } from './ui/Bin';
+import { Visitors } from './ui/Visitors';
 import { Applications } from './ui/Applications';
 import { Board } from './ui/Board';
 import { Composer } from './ui/Composer';
@@ -62,6 +63,7 @@ export function App() {
       <VoiceSettings />
       <Activity />
       <Bin />
+      <Visitors />
       <Toasts />
       <TourBar />
       <FocusBar />

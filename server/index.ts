@@ -7,6 +7,7 @@ import { handleApi } from './api.ts';
 import { guard } from './auth.ts';
 import { startTelegram } from './telegram.ts';
 import { startNews } from './news.ts';
+import { startVisitors } from './visitors.ts';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const PORT = Number(process.env.PORT ?? 5180);
@@ -46,4 +47,5 @@ createServer(async (req, res) => {
   console.log(`Companion is on http://localhost:${PORT}`);
   startTelegram();
   startNews();
+  startVisitors();
 });

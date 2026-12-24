@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="dark" />
+    <title>Corvo</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/hello.css" />
+  </head>
+  <body>
+    <main class="door" data-state="loading">
+      <header>
+        <span class="mark" aria-hidden="true"></span>
+        <div class="who">
+          <h1>Corvo</h1>
+          <p id="role"></p>
+        </div>
+        <button type="button" id="language" class="quiet"></button>
+      </header>
+
+      <p class="notice" id="notice" role="status"></p>
+
+      <section class="talk" id="talk" hidden>
+        <ol class="thread" id="thread" aria-live="polite"></ol>
+        <form id="say" autocomplete="off">
+          <label class="hidden" for="words" id="words-label"></label>
+          <textarea id="words" rows="1" maxlength="1200" required></textarea>
+          <button type="submit" id="send"></button>
+        </form>
+        <p class="left" id="left"></p>
+      </section>
+
+      <form class="form" id="form" hidden novalidate>
+        <p id="form-why"></p>
+        <label><span id="l-name"></span><input id="f-name" maxlength="80" autocomplete="name" required /></label>
+        <label><span id="l-contact"></span><input id="f-contact" maxlength="200" autocomplete="email" required /></label>
+        <label><span id="l-words"></span><textarea id="f-words" rows="5" maxlength="700" required></textarea></label>
+        <p class="wrong" id="form-wrong" role="alert"></p>
+        <button type="submit" id="f-send"></button>
+      </form>
+
+      <details class="privacy">
+        <summary id="p-title"></summary>
+        <p id="p-text"></p>
+      </details>
+    </main>
+    <script src="/hello.js"></script>
+  </body>
+</html>

@@ -17,6 +17,18 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'A public door for visitors',
+    changes: [
+      { kind: 'new', text: 'You can now hand people a link where an assistant answers for you. It talks with the visitor in English or Arabic, takes their name, how to reach them and what they want, and then passes on either a message or a request for a 30-minute online meeting. It tells them you have been notified, promises nothing in your name, and sends them no confirmation.' },
+      { kind: 'new', text: 'It is a separate program that sees nothing of yours: no tasks, money, health or memory. All it knows about you is the name and the line or two you write for it on the new Visitors screen. It does only those two things and declines everything else.' },
+      { kind: 'new', text: 'Every request reaches you on Telegram at once. A meeting request comes with a button for each time the visitor offered, shown on your clock, and one to decline. Accepting records it and gives you their address to write to; putting it on your calendar is the next step to be built.' },
+      { kind: 'new', text: 'The Visitors screen, in the Menu under Corvo, lists what was left, makes the links (one per person or place, each of which you can take back on its own), lets you block a sender, and has a switch that closes the door altogether. It shows what the door has spent today.' },
+      { kind: 'new', text: 'It is kept cheap and hard to flood: it runs on the cheaper model with a cap of 3 US dollars a day, after which visitors get a plain form instead. Each visitor has a limit on messages, a short wait between them and at most two requests; each address a few conversations a day. Someone with a meeting request waiting, or a meeting still ahead, cannot ask for another, whatever name they give, but can still leave a message.' },
+      { kind: 'new', text: 'What visitors write is never shown to Corvo, so nothing a stranger types can steer him. Requests are deleted 30 days after they are dealt with.' },
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Heard from the first word',
     changes: [
       { kind: 'fixed', text: 'Corvo\'s first words after the page opened were shown but not heard. A browser plays no sound on a page nobody has clicked, tapped or typed in yet, which is every page just opened: on a new device, after signing in, or when he speaks first or is woken by voice. He now says so on the screen ("Tap or click anywhere so you can hear me") and holds his words for up to 12 seconds; at your touch he says them from the start, aloud. With no touch they pass in writing, as before.' },

@@ -23,6 +23,7 @@ import { adoptZone, restoreZone } from './zone.ts';
 import { cheaperModel, chooseModel, mainModel, modelChoice } from './models.ts';
 import { priceOf, usageSummary } from './usage.ts';
 import { activity } from './activity.ts';
+import { visitors } from './visitors.ts';
 import { handleWake } from './wake.ts';
 import { GuitarError, guitar } from './guitar.ts';
 import { hands } from './hands.ts';
@@ -342,6 +343,36 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     return send(res, 200, activity.list(before && !Number.isNaN(Date.parse(before)) ? before : undefined));
   }
   if (pathname === '/api/bin' && req.method === 'GET') return send(res, 200, activity.bin());
+
+  /* The owner's side of the public door. */
+  if (pathname === '/api/visitors') {
+    if (req.method === 'GET') return send(res, 200, await visitors.view());
+    if (req.method === 'PATCH') {
+      visitors.set((await readJson(req)) as Record<string, unknown>);
+      return send(res, 200, {});
+    }
+  }
+  if (pathname === '/api/visitors/links' && req.method === 'POST') {
+    const body = (await readJson(req)) as { label?: unknown };
+    const link = visitors.link(typeof body.label === 'string' ? body.label : '');
+    return link ? send(res, 201, link) : fail(res, 400, 'A link needs a few words saying who it is for.');
+  }
+  const visitorLink = /^\/api\/visitors\/links\/([0-9a-f]+)$/.exec(pathname)?.[1];
+  if (visitorLink && req.method === 'DELETE') return visitors.unlink(visitorLink) ? send(res, 200, {}) : fail(res, 404, 'No such link.');
+  const blockedKey = /^\/api\/visitors\/blocked\/([0-9a-f]+)$/.exec(pathname)?.[1];
+  if (blockedKey && req.method === 'DELETE') return visitors.unblock(blockedKey) ? send(res, 200, {}) : fail(res, 404, 'That one is not blocked.');
+  const visitorRequest = /^\/api\/visitors\/requests\/([0-9a-f]+)$/.exec(pathname)?.[1];
+  if (visitorRequest && req.method === 'DELETE') return visitors.remove(visitorRequest) ? send(res, 200, {}) : fail(res, 404, 'That request is no longer there.');
+  if (visitorRequest && req.method === 'POST') {
+    const body = (await readJson(req)) as { do?: unknown; time?: unknown };
+    if (body.do === 'accept' || body.do === 'decline') {
+      const outcome = body.do === 'accept' ? visitors.accept(visitorRequest, Number(body.time)) : visitors.decline(visitorRequest);
+      return outcome.ok ? send(res, 200, { note: outcome.note }) : fail(res, 409, outcome.note);
+    }
+    if (body.do === 'seen') return visitors.seen(visitorRequest) ? send(res, 200, {}) : fail(res, 404, 'That message is no longer waiting.');
+    if (body.do === 'block') return visitors.block(visitorRequest) ? send(res, 200, {}) : fail(res, 404, 'That request is no longer there.');
+    return fail(res, 400, 'Accept, decline, seen or block.');
+  }
   if (pathname === '/api/activity/undo' && req.method === 'POST') {
     const body = (await readJson(req)) as { ids?: unknown };
     const ids = (Array.isArray(body.ids) ? body.ids : []).filter((id): id is string => typeof id === 'string').slice(0, 50);
@@ -540,6 +571,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stopHealth = health.onChange(() => res.write('event: health\ndata: {}\n\n'));
   const stopHabits = habits.onChange(() => res.write('event: habits\ndata: {}\n\n'));
   const stopGuitar = guitar.onChange(() => res.write('event: guitar\ndata: {}\n\n'));
+  const stopVisitors = visitors.onChange(() => res.write('event: visitors\ndata: {}\n\n'));
   const stopActivity = activity.onChange((news) => res.write(`event: activity\ndata: ${JSON.stringify(news)}\n\n`));
   const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
   req.on('close', () => {
@@ -554,6 +586,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stopHealth();
     stopHabits();
     stopGuitar();
+    stopVisitors();
     clearInterval(heartbeat);
   });
 }

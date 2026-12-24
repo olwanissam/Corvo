@@ -1,7 +1,7 @@
 {
   "name": "companion",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "A personal assistant with a face",
   "scripts": {
@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "start": "node --env-file-if-exists=.env server/index.ts",
+    "hello": "node --env-file-if-exists=.env hello/server.ts",
     "usage": "node server/usage.ts"
   },
   "dependencies": {

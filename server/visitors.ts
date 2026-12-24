@@ -1,0 +1,345 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { contactKey, isEmail, normalContact } from '../hello/contact.ts';
+import { VISITOR_KEEP_DAYS, type VisitorLink, type VisitorRequest, type Visitors } from '../src/core/items.ts';
+import { onButton, tellOnTelegram } from './telegram.ts';
+
+/**
+ * The owner's side of the public door (hello/). The door is another
+ * program, which visitors talk to; this is where what they leave arrives.
+ * Each request is a file in the door's inbox. It is read here as a
+ * stranger's text: checked again, cut to length, told to the owner on
+ * Telegram, kept in data/visitors.json and shown on the Visitors screen.
+ * It is never given to the assistant, which has no tool that reads it, so
+ * nothing a visitor writes can steer it.
+ *
+ * In the other direction this writes the door's state.json: which links
+ * open it, who may not ask for a meeting now, whether it is closed, and the
+ * few lines visitors may be told about the owner.
+ *
+ * A meeting is only asked for at the door. Accepting one here records it;
+ * nothing is sent to the visitor.
+ */
+
+const FILE = fileURLToPath(new URL('../data/visitors.json', import.meta.url));
+const DOOR = process.env.HELLO_DATA?.replace(/\/?$/, '/') || fileURLToPath(new URL('../data/hello/', import.meta.url));
+const INBOX = `${DOOR}inbox/`;
+const MEETING_MS = 30 * 60_000;
+const DAY_MS = 86_400_000;
+
+interface Kept {
+  requests: VisitorRequest[];
+  links: VisitorLink[];
+  paused: boolean;
+  owner: string;
+  brief: string;
+  /** Contacts turned away for good: the hash that is compared, and enough of the contact to know it by. */
+  blocked: { key: string; label: string; at: string }[];
+}
+
+let kept: Kept = { requests: [], links: [], paused: false, owner: '', brief: '', blocked: [] };
+try {
+  kept = { ...kept, ...(JSON.parse(readFileSync(FILE, 'utf8')) as Partial<Kept>) };
+} catch {
+  /* Nothing has come by yet. */
+}
+
+const listeners = new Set<() => void>();
+
+function write(path: string, value: unknown) {
+  writeFileSync(`${path}.tmp`, JSON.stringify(value, null, 1));
+  renameSync(`${path}.tmp`, path);
+}
+
+/** What the door is told: no names, no contacts, and of each link only the hash of its secret. */
+function tellDoor() {
+  const now = Date.now();
+  const blocked: { key: string; until?: string; all?: boolean }[] = kept.blocked.map(({ key }) => ({ key, all: true }));
+  for (const request of kept.requests) {
+    if (request.kind !== 'meeting') continue;
+    const key = contactKey(request.contact);
+    if (!key) continue;
+    if (request.status === 'new') blocked.push({ key });
+    else if (request.status === 'accepted' && request.when && Date.parse(request.when) + MEETING_MS > now) blocked.push({ key, until: new Date(Date.parse(request.when) + MEETING_MS).toISOString() });
+  }
+  try {
+    mkdirSync(INBOX, { recursive: true });
+    write(`${DOOR}state.json`, {
+      paused: kept.paused,
+      owner: kept.owner,
+      brief: kept.brief,
+      links: kept.links.map((link) => ({ id: link.id, hash: createHash('sha256').update(link.secret).digest('hex') })),
+      blocked,
+    });
+  } catch (error) {
+    console.error('[visitors] could not write the door\'s state:', error instanceof Error ? error.message : error);
+  }
+}
+
+function save() {
+  try {
+    write(FILE, kept);
+  } catch (error) {
+    console.error('[visitors] could not save:', error instanceof Error ? error.message : error);
+  }
+  tellDoor();
+  listeners.forEach((listener) => listener());
+}
+
+const tidy = (value: unknown, most: number) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most) : '');
+
+/** A time on the owner's clock, short enough for a button. */
+const clock = (at: string) => new Date(at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** Enough of a contact to know it by, and no more. */
+const masked = (contact: string) => {
+  const [name, host] = contact.split('@');
+  return host ? `${name.slice(0, 2)}…@${host}` : `…${contact.replace(/\D/g, '').slice(-3)}`;
+};
+
+/** One file from the door's inbox, as a request; null when it is not one. Nothing in it is taken on trust. */
+function read(raw: string): VisitorRequest | null {
+  let given: Record<string, unknown>;
+  try {
+    given = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (!given || typeof given !== 'object' || typeof given.id !== 'string' || !/^[0-9a-f]{12}$/.test(given.id)) return null;
+  const kind = given.kind === 'meeting' ? 'meeting' : given.kind === 'message' ? 'message' : null;
+  const name = tidy(given.name, 80);
+  const contact = tidy(given.contact, 200);
+  const words = tidy(given.words, 700);
+  if (!kind || !name || !words || !normalContact(contact)) return null;
+  const request: VisitorRequest = {
+    id: given.id,
+    at: new Date().toISOString(),
+    kind,
+    name,
+    contact,
+    words,
+    language: given.language === 'ar' ? 'ar' : 'en',
+    link: kept.links.find((link) => link.id === given.link)?.label ?? 'a link since taken back',
+    status: 'new',
+    ...(given.form === true && { form: true }),
+  };
+  if (kind === 'meeting') {
+    const times = (Array.isArray(given.times) ? given.times : [])
+      .filter((time): time is string => typeof time === 'string' && !Number.isNaN(Date.parse(time)) && Date.parse(time) > Date.now())
+      .slice(0, 3)
+      .map((time) => new Date(time).toISOString());
+    if (times.length === 0 || !isEmail(contact)) return null;
+    request.times = times;
+    request.zone = tidy(given.zone, 64);
+  }
+  return request;
+}
+
+function announce(request: VisitorRequest) {
+  const lines = [
+    request.kind === 'meeting' ? 'A visitor asks for a 30-minute meeting.' : `A visitor left a message${request.form ? ' on the form' : ''}.`,
+    `From: ${request.name}`,
+    `Contact: ${request.contact}`,
+    `About: ${request.words}`,
+  ];
+  if (request.kind === 'meeting') lines.push('Times, on your clock:', ...(request.times ?? []).map((time, index) => `${index + 1}. ${clock(time)}`), `Their zone: ${request.zone || 'not given'}`);
+  lines.push(`Came by the link "${request.link}".`);
+  const buttons = request.kind === 'meeting' ? [...(request.times ?? []).map((time, index) => [{ text: `Accept ${clock(time)}`, data: `visit:${request.id}:a${index}` }]), [{ text: 'Decline', data: `visit:${request.id}:d` }]] : undefined;
+  tellOnTelegram(lines.join('\n'), buttons && { buttons }).catch((error) => console.error('[visitors] could not tell on Telegram:', error instanceof Error ? error.message : error));
+}
+
+/** Take in whatever the door has left. */
+function collect() {
+  let names: string[];
+  try {
+    names = readdirSync(INBOX).filter((name) => /^[0-9a-f]{12}\.json$/.test(name));
+  } catch {
+    return;
+  }
+  let took = false;
+  for (const name of names.slice(0, 50)) {
+    let request: VisitorRequest | null = null;
+    try {
+      request = read(readFileSync(`${INBOX}${name}`, 'utf8').slice(0, 8000));
+      unlinkSync(`${INBOX}${name}`);
+    } catch (error) {
+      console.error('[visitors] could not take a request in:', error instanceof Error ? error.message : error);
+      continue;
+    }
+    if (!request || kept.requests.some((other) => other.id === request.id)) continue;
+    const key = contactKey(request.contact);
+    if (key && kept.blocked.some((entry) => entry.key === key)) continue;
+    /* One meeting request at a time from one contact, whatever name it comes under. */
+    if (request.kind === 'meeting' && kept.requests.some((other) => other.kind === 'meeting' && contactKey(other.contact) === key && (other.status === 'new' || (other.status === 'accepted' && other.when !== undefined && Date.parse(other.when) + MEETING_MS > Date.now())))) continue;
+    kept.requests.push(request);
+    took = true;
+    announce(request);
+  }
+  if (took) save();
+}
+
+/** Requests are deleted this long after they were dealt with, or after the meeting. */
+function forget() {
+  const before = Date.now() - VISITOR_KEEP_DAYS * DAY_MS;
+  const staying = kept.requests.filter((request) => Math.max(Date.parse(request.at), Date.parse(request.decidedAt ?? request.at), Date.parse(request.when ?? request.at)) > before);
+  const lapsed = staying.length !== kept.requests.length;
+  kept.requests = staying;
+  if (lapsed) save();
+  /* A meeting that has passed frees its contact to ask again. */
+  else tellDoor();
+}
+
+const find = (id: string) => kept.requests.find((request) => request.id === id);
+
+export const visitors = {
+  onChange(listener: () => void) {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  },
+
+  /** Everything the Visitors screen shows. */
+  async view(): Promise<Visitors> {
+    let today = { spent: 0, visits: 0, requests: 0 };
+    try {
+      const spend = JSON.parse(readFileSync(`${DOOR}spend.json`, 'utf8')) as { day?: string; spent?: number; visits?: number; requests?: number };
+      if (spend.day === new Date().toISOString().slice(0, 10)) today = { spent: Number(spend.spent) || 0, visits: Number(spend.visits) || 0, requests: Number(spend.requests) || 0 };
+    } catch {
+      /* Nobody has come by today. */
+    }
+    const running = await fetch(`http://127.0.0.1:${Number(process.env.HELLO_PORT ?? 5181)}/healthz`, { signal: AbortSignal.timeout(1500) }).then(
+      (answer) => answer.ok,
+      () => false,
+    );
+    return {
+      requests: [...kept.requests].sort((a, b) => b.at.localeCompare(a.at)),
+      links: kept.links,
+      paused: kept.paused,
+      owner: kept.owner,
+      brief: kept.brief,
+      blocked: kept.blocked.map(({ key, label, at }) => ({ key, label, at })),
+      today,
+      cap: Number(process.env.HELLO_DAILY_DOLLARS ?? 3) || 3,
+      running,
+      address: (process.env.HELLO_URL ?? '').trim().replace(/\/+$/, ''),
+    };
+  },
+
+  /** How many requests wait for an answer or a look. */
+  waiting: () => kept.requests.filter((request) => request.status === 'new').length,
+
+  set(change: { paused?: unknown; owner?: unknown; brief?: unknown }) {
+    if (typeof change.paused === 'boolean') kept.paused = change.paused;
+    if (typeof change.owner === 'string') kept.owner = tidy(change.owner, 60);
+    if (typeof change.brief === 'string') kept.brief = tidy(change.brief, 600);
+    save();
+  },
+
+  /** A new link to hand out, known by a label only the owner sees. */
+  link(label: string): VisitorLink | null {
+    const name = tidy(label, 60);
+    if (!name || kept.links.length >= 50) return null;
+    const link: VisitorLink = { id: randomBytes(4).toString('hex'), label: name, secret: randomBytes(18).toString('base64url'), madeAt: new Date().toISOString() };
+    kept.links.push(link);
+    save();
+    return link;
+  },
+
+  /** Take a link back: it opens nothing from now on. */
+  unlink(id: string): boolean {
+    const before = kept.links.length;
+    kept.links = kept.links.filter((link) => link.id !== id);
+    if (kept.links.length === before) return false;
+    save();
+    return true;
+  },
+
+  /** Accept a meeting at one of the times asked for. Answers with a sentence for the owner. */
+  accept(id: string, index: number): { ok: boolean; note: string } {
+    const request = find(id);
+    if (!request || request.kind !== 'meeting') return { ok: false, note: 'That request is no longer there.' };
+    if (request.status !== 'new') return { ok: false, note: request.status === 'accepted' ? 'Already accepted.' : 'Already declined.' };
+    const when = request.times?.[index];
+    if (!when) return { ok: false, note: 'That time is not one they asked for.' };
+    if (Date.parse(when) < Date.now()) return { ok: false, note: 'That time has already passed.' };
+    request.status = 'accepted';
+    request.when = when;
+    request.decidedAt = new Date().toISOString();
+    save();
+    return { ok: true, note: `Accepted for ${clock(when)}. Nothing was sent to them: write to ${request.contact} yourself to confirm.` };
+  },
+
+  decline(id: string): { ok: boolean; note: string } {
+    const request = find(id);
+    if (!request || request.kind !== 'meeting') return { ok: false, note: 'That request is no longer there.' };
+    if (request.status !== 'new') return { ok: false, note: request.status === 'accepted' ? 'Already accepted.' : 'Already declined.' };
+    request.status = 'declined';
+    request.decidedAt = new Date().toISOString();
+    save();
+    return { ok: true, note: 'Declined. Nothing was sent to them, and they may ask again.' };
+  },
+
+  /** A message has been read. */
+  seen(id: string): boolean {
+    const request = find(id);
+    if (!request || request.status !== 'new' || request.kind !== 'message') return false;
+    request.status = 'seen';
+    request.decidedAt = new Date().toISOString();
+    save();
+    return true;
+  },
+
+  /** Delete one request now. */
+  remove(id: string): boolean {
+    const before = kept.requests.length;
+    kept.requests = kept.requests.filter((request) => request.id !== id);
+    if (kept.requests.length === before) return false;
+    save();
+    return true;
+  },
+
+  /** Turn this request's sender away for good, and drop what they have waiting. */
+  block(id: string): boolean {
+    const request = find(id);
+    const key = request && contactKey(request.contact);
+    if (!request || !key) return false;
+    if (!kept.blocked.some((entry) => entry.key === key)) kept.blocked.push({ key, label: masked(request.contact), at: new Date().toISOString() });
+    for (const other of kept.requests) {
+      if (contactKey(other.contact) !== key || other.status !== 'new') continue;
+      other.status = other.kind === 'meeting' ? 'declined' : 'seen';
+      other.decidedAt = new Date().toISOString();
+    }
+    save();
+    return true;
+  },
+
+  unblock(key: string): boolean {
+    const before = kept.blocked.length;
+    kept.blocked = kept.blocked.filter((entry) => entry.key !== key);
+    if (kept.blocked.length === before) return false;
+    save();
+    return true;
+  },
+};
+
+/* The buttons under a meeting request on Telegram. */
+onButton('visit', (rest) => {
+  const [, id, what, index] = /^([0-9a-f]{12}):(a|d)(\d)?$/.exec(rest) ?? [];
+  if (!id) return 'That button is no longer good.';
+  return (what === 'a' ? visitors.accept(id, Number(index)) : visitors.decline(id)).note;
+});
+
+/** Start taking requests in from the door. Returns what stops it. */
+export function startVisitors(): () => void {
+  tellDoor();
+  collect();
+  forget();
+  const collecting = setInterval(collect, 5000);
+  const forgetting = setInterval(forget, 3_600_000);
+  collecting.unref();
+  forgetting.unref();
+  return () => {
+    clearInterval(collecting);
+    clearInterval(forgetting);
+  };
+}

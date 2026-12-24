@@ -1,0 +1,23 @@
+# The public door for visitors (hello/server.ts): a small server of its own, apart from the app, on port 5181.
+# It needs the app's folder for its code and data/hello/, and from .env only a key for its model.
+#
+#   cp deploy/corvo-hello.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now corvo-hello
+#
+# Then give it a public address of its own through whatever proxy serves the machine.
+# Logs: journalctl --user -u corvo-hello -f
+# It is restarted with every update (deploy/deploy.sh) and watched with the app (deploy/watch.sh).
+
+[Unit]
+Description=Corvo's public door for visitors
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/corvo
+ExecStart=/usr/bin/env npm run hello
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

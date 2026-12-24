@@ -120,6 +120,14 @@ interface Update {
 export interface Extra {
   /** Put a Done button under it that ticks off this item: its id, a colon, and the day (YYYY-MM-DD) the tick is for; then, for one dose of a medication taken several times a day, another colon and the dose's time. */
   done?: string;
+  /** Or rows of buttons of the sender's own, each with the data it sends back when pressed: a name registered with `onButton`, a colon, and the rest. */
+  buttons?: { text: string; data: string }[][];
+}
+
+/** What a press of such a button does, by the name before the colon. It answers with a line to show under the message. */
+const buttonHandlers = new Map<string, (rest: string) => string | Promise<string>>();
+export function onButton(name: string, handler: (rest: string) => string | Promise<string>) {
+  buttonHandlers.set(name, handler);
 }
 
 /** Set while the bot is running: writes to the owner's chat. */
@@ -183,6 +191,8 @@ export function startTelegram(): () => void {
     if (owner === undefined) return false;
     if (extra?.done) {
       await call('sendMessage', { chat_id: owner, text: text.slice(0, MAX_REPLY), reply_markup: { inline_keyboard: [[{ text: 'Done', callback_data: `done:${extra.done}` }]] } });
+    } else if (extra?.buttons) {
+      await call('sendMessage', { chat_id: owner, text: text.slice(0, MAX_REPLY), link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: extra.buttons.map((row) => row.map((button) => ({ text: button.text, callback_data: button.data }))) } });
     } else {
       await send(owner, text);
     }
@@ -253,6 +263,15 @@ export function startTelegram(): () => void {
     if (chat === undefined || chat !== (fixedOwner ?? saved.owner)) return void (await call('answerCallbackQuery', { callback_query_id: press.id }));
     const [, photo] = /^unpost:([0-9a-f]+)$/.exec(press.data ?? '') ?? [];
     if (photo) return unposted(press, chat, photo);
+    /* A button another part of the app put under its own message. */
+    const [, name, rest] = /^([a-z]+):(.*)$/s.exec(press.data ?? '') ?? [];
+    const handler = name ? buttonHandlers.get(name) : undefined;
+    if (handler) {
+      const note = await handler(rest);
+      await call('answerCallbackQuery', { callback_query_id: press.id, text: note.slice(0, 190) });
+      if (press.message?.text) await call('editMessageText', { chat_id: chat, message_id: press.message.message_id, text: `${press.message.text}\n\n${note}`, link_preview_options: { is_disabled: true } });
+      return;
+    }
     const [, id, day, dose] = /^done:([0-9a-f]+):(\d{4}-\d{2}-\d{2})(?::(\d{2}:\d{2}))?$/.exec(press.data ?? '') ?? [];
     await items.ready;
     const whole = id ? items.list().find((candidate) => candidate.id === id) : undefined;

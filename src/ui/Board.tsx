@@ -14,6 +14,7 @@ import { HabitRings } from './Habits';
 import { vitality } from '../core/vitality';
 import { session } from '../core/session';
 import { topics } from '../core/topics';
+import { visitors } from '../core/visitors';
 import { brief } from '../modules/today';
 import { fold, glide, grab, nudged, standing } from './arrange';
 import { Fold, useFold, useLingering, usePresence } from './motion';
@@ -85,6 +86,7 @@ export function Board() {
   }, [menu]);
 
   /* The screens behind the menu, each with what is waiting on it. */
+  const waitingVisitors = useSyncExternalStore(visitors.subscribe, () => visitors.getState().waiting);
   const jobsBadge = fresh ? 'new' : foundJobs > 0 ? String(foundJobs) : '';
   /* In groups by what they are for, so that a screen is found by its heading and not by reading the whole list. */
   const groups: { title: string; screens: { name: string; hint: string; badge: string; open: () => void }[] }[] = [
@@ -112,6 +114,7 @@ export function Board() {
         { name: 'History', hint: 'Everything said, to search or reread', badge: '', open: () => session.showHistory(true) },
         { name: 'Activity', hint: 'Every change made, by whom and when', badge: unseenChanges > 0 ? String(unseenChanges) : '', open: () => session.showActivity(true) },
         { name: 'Recycle bin', hint: `What was removed in the last ${BIN_DAYS} days, to put back`, badge: '', open: () => session.showBin(true) },
+        { name: 'Visitors', hint: 'What people left at your public link, and the links themselves', badge: waitingVisitors > 0 ? String(waitingVisitors) : '', open: () => session.showVisitors(true) },
         { name: `${ASSISTANT_NAME}'s ideas`, hint: `Abilities ${ASSISTANT_NAME} thinks are worth building for him next`, badge: waitingIdeas > 0 ? String(waitingIdeas) : '', open: () => session.showIdeas(true) },
       ],
     },
