@@ -432,11 +432,12 @@ body {
 
 /* The cards showing what the assistant knows. */
 .toggles {
+  --bar-gap: 0.5rem;
   position: absolute;
   top: max(1rem, env(safe-area-inset-top));
   left: 1.25rem;
   display: flex;
-  gap: 0.5rem;
+  gap: var(--bar-gap);
 }
 
 .toggles button {
@@ -1692,7 +1693,7 @@ body[data-arranging] .board-col {
   max-height: calc(100dvh - 6rem);
   overflow-y: auto;
   scrollbar-width: thin;
-  padding: 0.35rem;
+  padding: var(--s2);
   border: 1px solid var(--line-strong);
   border-radius: var(--round-l);
   background: var(--surface);
@@ -1724,14 +1725,75 @@ body[data-arranging] .board-col {
 .menu .menu-head {
   padding: 0.5rem 0.8rem 0.25rem;
   font-size: var(--t-micro);
-  font-weight: 700;
-  letter-spacing: 0.09em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-faint);
 }
 
 .toggles .menu button:hover {
   background: var(--fill-2);
+}
+
+.toggles .menu button:active {
+  background: var(--fill-3);
+  transform: none;
+}
+
+/*
+ * Today, Discuss and Menu are one control in three parts: what the screen
+ * shows, how the conversation goes, and everything else. They are drawn
+ * joined, with no gap between them, and the Menu wears a small arrow, since
+ * it is the one that opens a list and not a switch.
+ */
+.tabs > button:first-child {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.tabs > button:first-child + button {
+  margin-inline-start: calc(-1 * var(--bar-gap) - 1px);
+  border-radius: 0;
+}
+
+.tabs > .more {
+  /* A row of its own, so that its button is as tall as the two beside it. */
+  display: flex;
+  margin-inline-start: calc(-1 * var(--bar-gap) - 1px);
+}
+
+.tabs > .more > button {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+/* The edge of a part that is on lies over its neighbour's, so its outline is whole. */
+.tabs > button[aria-pressed='true'],
+.tabs > button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.tabs > .more > button::after {
+  content: '';
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-inline-start: 0.5rem;
+  border: solid currentcolor;
+  border-width: 0 1.5px 1.5px 0;
+  opacity: 0.65;
+  transform: translateY(-0.2rem) rotate(45deg);
+  transition: transform var(--quick);
+}
+
+.tabs > .more > button[aria-expanded='true']::after {
+  transform: translateY(0.02rem) rotate(225deg);
+}
+
+.tabs > .more > button[aria-expanded='true'] {
+  border-color: var(--accent-line-strong);
+  background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--material);
 }
 
 /* Under a finger, a row of the menu and the way out of a screen are a full target. */
@@ -1776,10 +1838,14 @@ body[data-arranging] .board-col {
     padding: 0 0.75rem;
   }
 
+  .toggles {
+    --bar-gap: 0.4rem;
+  }
+
   .tabs {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: var(--bar-gap);
   }
 
   .tabs button {
@@ -1799,6 +1865,13 @@ body[data-arranging] .board-col {
     max-height: calc(100dvh - 8rem);
   }
 
+  /* In one column the groups follow each other, so a hairline parts them. */
+  .menu [role='group'] + [role='group'] {
+    margin-top: var(--s1);
+    padding-top: var(--s1);
+    border-top: 1px solid var(--line);
+  }
+
   .composer button {
     width: 2.4rem;
     height: 2.4rem;
@@ -1816,15 +1889,23 @@ body[data-arranging] .board-col {
   margin-left: 0.5rem;
 }
 
+/*
+ * Which cards show is a matter of the second order, so its switches are
+ * drawn in grey: filled when the card shows, an outline when it does not.
+ * The accent stays with the three buttons that change what the screen is.
+ */
 .toggles .switches button {
   padding: 0.3rem 0.7rem;
+  border-color: var(--line);
+  color: var(--text-faint);
   font-size: var(--t-small);
   font-weight: 500;
-  opacity: 0.55;
 }
 
 .toggles .switches button[aria-pressed='true'] {
-  opacity: 1;
+  border-color: var(--line-strong);
+  background: linear-gradient(var(--fill-3), var(--fill-3)), var(--material);
+  color: var(--text);
 }
 
 /* The way back from one card shown by itself: not a switch like its neighbours, so it is set apart from them. */

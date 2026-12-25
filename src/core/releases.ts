@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-25',
+    title: 'The toolbar as one control, and a tidier Menu',
+    changes: [
+      { kind: 'improved', text: 'Today, Discuss and Menu are drawn as one control in three parts, not three separate buttons. The Menu carries a small arrow that turns over when it is open, since it opens a list and the other two are switches.' },
+      { kind: 'improved', text: 'The switches for which cards show (Date, Calendar, Medication, Tasks, Reminders) are grey: filled when the card shows, an outline when it does not. The bright colour stays with the three main buttons.' },
+      { kind: 'improved', text: 'The Menu has a little more room round its groups, lighter group names, and on a phone a thin line between one group and the next.' },
+    ],
+  },
+  {
+    date: '2026-12-25',
     title: 'One look for the app and the visitors\' page',
     changes: [
       { kind: 'improved', text: 'The app is now drawn from the same short list of colours, type sizes, corners and spacing as the visitors\' page, so the two read as one. Sizes that differed by a hair from screen to screen are now the same.' },
