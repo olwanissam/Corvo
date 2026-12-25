@@ -17,6 +17,17 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-25',
+    title: 'Corvo can write to your Google Calendar',
+    changes: [
+      { kind: 'new', text: 'Ask Corvo to put something on your calendar ("dentist on Thursday at three", "block Friday morning for the report", "gym every Monday at six") and he adds it to your Google Calendar. With no end time it lasts an hour; with no time at all it lasts all day.' },
+      { kind: 'new', text: 'He can move or change an event ("move the dentist to Friday at ten", "rename it", "it is at the clinic now") and take one off. Of an event that repeats, only the day you name changes.' },
+      { kind: 'new', text: 'If what you add overlaps something already there, he tells you. If an event has guests, he asks before changing or cancelling it, because Google emails them.' },
+      { kind: 'improved', text: 'An event he adds or changes shows on the Today board at once, without waiting for Google to bring its calendar feed up to date.' },
+      { kind: 'improved', text: 'This uses the Google Calendar connection made on the Visitors screen. The privacy page now says what that permission is used for.' },
+    ],
+  },
+  {
+    date: '2026-12-25',
     title: 'A morning briefing, and an Ideas board that keeps itself current',
     changes: [
       { kind: 'new', text: 'Each morning at 08:00 Corvo sends you one Telegram message with the day: the weather, what is on your calendar, the medications and reminders still to do, the tasks due today or overdue, and how each habit stands for the week, gym days included. Parts with nothing in them are left out.' },

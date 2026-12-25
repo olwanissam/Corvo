@@ -3,7 +3,7 @@ import { APPLICATION_STATUSES, KINDS, clockTimes, isClock, isDay, withDoseTimes,
 import { applications, resume, type ApplicationPatch } from './applications.ts';
 import { resumeAsWord, resumeFileName } from './docx.ts';
 import { JobSearchError, jobSearch, searchJobs, startJobSearch } from './jobsearch.ts';
-import { calendarConnected, upcoming } from './calendar.ts';
+import { calendarConnected, onCalendarChange, upcoming } from './calendar.ts';
 import { weatherFor } from './weather.ts';
 import { handleSpeak, hostedVoice, voiceSpeed } from './speech.ts';
 import { handleChat, handleFile } from './chat.ts';
@@ -622,6 +622,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stopHabits = habits.onChange(() => res.write('event: habits\ndata: {}\n\n'));
   const stopGuitar = guitar.onChange(() => res.write('event: guitar\ndata: {}\n\n'));
   const stopVisitors = visitors.onChange(() => res.write('event: visitors\ndata: {}\n\n'));
+  const stopCalendar = onCalendarChange(() => res.write('event: calendar\ndata: {}\n\n'));
   const stopActivity = activity.onChange((news) => res.write(`event: activity\ndata: ${JSON.stringify(news)}\n\n`));
   const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
   req.on('close', () => {
@@ -637,6 +638,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stopHabits();
     stopGuitar();
     stopVisitors();
+    stopCalendar();
     clearInterval(heartbeat);
   });
 }

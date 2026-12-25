@@ -1,5 +1,5 @@
 import type { CalendarEvent } from './items';
-import { knowledge } from './knowledge';
+import { knowledge, serverEvents } from './knowledge';
 
 /**
  * The browser's view of the user's calendar: today's and tomorrow's events,
@@ -33,6 +33,8 @@ async function refresh() {
 /* Wait for the server to know the user's time zone, which decides what counts as today. */
 const ready = knowledge.ready.then(refresh);
 setInterval(() => void refresh(), REFRESH_MS);
+/* An event the assistant has just added, moved or removed. */
+serverEvents.addEventListener('calendar', () => void refresh());
 
 const dayOf = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;

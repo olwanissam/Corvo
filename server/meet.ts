@@ -98,6 +98,39 @@ async function token(): Promise<{ token: string } | { problem: string }> {
   return { token: access.token };
 }
 
+/**
+ * One request about the events of the owner's own calendar, for agenda.ts.
+ * `path` is what follows the address of the events: '?…' for the list,
+ * '/id?…' for one event. Answers with the status and the body Google gave,
+ * or with the problem that kept it from being asked.
+ */
+export async function calendarRequest(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<{ status: number; body: unknown } | { problem: string }> {
+  try {
+    let response: Response | undefined;
+    /* A token Google has stopped taking before its time is fetched afresh, once. */
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const acting = await token();
+      if ('problem' in acting) return { problem: acting.problem };
+      response = await fetch(`${EVENTS_URL}${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${acting.token}`, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (response.status !== 401) break;
+      access = null;
+    }
+    if (!response) return { problem: 'Google could not be reached' };
+    if (response.status === 401 || response.status === 403) {
+      console.error(`[meet] the calendar request was refused (${response.status})`);
+      return { problem: 'Google refused it: Google Calendar has to be connected again on the Visitors screen' };
+    }
+    return { status: response.status, body: response.status === 204 ? {} : await response.json().catch(() => ({})) };
+  } catch {
+    return { problem: 'Google could not be reached' };
+  }
+}
+
 export const meet = {
   /**
    * unset: the server has not been given what it needs. ready: it can be

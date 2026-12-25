@@ -33,13 +33,13 @@
       <p>Only the owner of Corvo connects a Google account to it. Corvo asks Google for two things:</p>
       <ul>
         <li><strong>The email address of the Google account,</strong> to confirm that the person signing in or connecting a calendar is the owner. It is not used for anything else.</li>
-        <li><strong>Permission to manage events on the owner's Google Calendar.</strong> It is used for one thing: when the owner accepts a visitor's meeting request, Corvo creates that one event, with a Google Meet link and the visitor as its guest. Corvo does not use this permission to read, change or delete any other event.</li>
+        <li><strong>Permission to manage events on the owner's Google Calendar.</strong> It is used for two things. When the owner accepts a visitor's meeting request, Corvo creates that one event, with a Google Meet link and the visitor as its guest. And when the owner, in their own private app, asks Corvo to put an event on their calendar or to move, change or remove one they name, Corvo does that; to find the event it reads the events of the day in question. Corvo does not read, change or delete events for any other purpose, and nothing a visitor says on this site can cause it to.</li>
       </ul>
       <p>The token Google issues for this is stored on the owner's own server, in a file only the app can read. It is deleted, and revoked at Google, when the owner disconnects the calendar in the app. Access can also be removed at any time in the Google Account's settings, under third-party access.</p>
       <p>Information received from Google is not sold, is not shared with anyone, is not used for advertising, and is not used to develop or train AI models. Corvo's use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.</p>
 
       <h2>Where information is kept</h2>
-      <p>Everything Corvo stores is on a server its owner controls. The companies that take part in handling it are the ones named above, each for the purpose stated: Anthropic for writing replies, Google for calendar invitations, and Telegram for telling the owner of a request.</p>
+      <p>Everything Corvo stores is on a server its owner controls. The companies that take part in handling it are the ones named above, each for the purpose stated: Anthropic for writing replies, Google for calendar events and invitations, and Telegram for telling the owner of a request.</p>
 
       <h2>Changes</h2>
       <p>If this policy changes, the new version is published on this page with a new date.</p>

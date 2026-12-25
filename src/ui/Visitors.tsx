@@ -158,7 +158,7 @@ export function Visitors() {
               <div className="change calendar" data-calendar={view.calendar}>
                 <p>
                   {view.calendar === 'connected'
-                    ? `Google Calendar is connected${view.calendarAccount ? `, as ${view.calendarAccount}` : ''}.`
+                    ? `Google Calendar is connected${view.calendarAccount ? `, as ${view.calendarAccount}` : ''}. ${ASSISTANT_NAME} also uses it to add, move and remove events on your calendar when you ask.`
                     : view.calendar === 'lapsed'
                       ? 'Google no longer accepts the connection to your calendar, so no invitations go out. Connect it again.'
                       : view.calendar === 'ready'

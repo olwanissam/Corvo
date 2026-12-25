@@ -4,6 +4,7 @@ import { describeReleases } from '../src/core/releases.ts';
 import { applications } from './applications.ts';
 import { documents } from './documents.ts';
 import { jobSearch } from './jobsearch.ts';
+import { agenda } from './agenda.ts';
 import { briefing } from './briefing.ts';
 import { ideasCompared, ideasToCompare } from './built.ts';
 import { describeCalendar } from './calendar.ts';
@@ -302,7 +303,7 @@ export async function think(
   /* Each part of the state, and which of them this conversation has not seen as they are now. */
   const parts: Record<string, string> = {
     items: describeItems(store.list()),
-    calendar: calendarNow,
+    calendar: `${calendarNow}\n${agenda.ready() ? 'Google Calendar is connected for writing: you can add, change and remove events.' : 'Google Calendar is not connected for writing, so events cannot be added or changed until the user connects it on the Visitors screen.'}`,
     weather: weatherNow,
     topics: describeTopics(topics.list()),
     applications: applications.describe(),
