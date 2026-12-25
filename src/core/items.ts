@@ -770,6 +770,8 @@ export interface Visitors {
   /** What the owner is called in front of visitors, and the few lines they may be told. */
   owner: string;
   brief: string;
+  /** A line of the owner's own on the door's front page, which anyone can read. */
+  front: string;
   blocked: { key: string; label: string; at: string }[];
   /** Today at the door: dollars spent on its model, conversations begun, requests left. */
   today: { spent: number; visits: number; requests: number };

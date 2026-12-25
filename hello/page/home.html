@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Corvo · A private personal assistant</title>
+    <meta name="description" content="Corvo is a private personal assistant that one person runs for their own use: voice, tasks, reminders, calendar, habits and a morning briefing. This site is its public door." />
+    <link rel="canonical" href="{{origin}}/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Corvo" />
+    <meta property="og:title" content="Corvo · A private personal assistant" />
+    <meta property="og:description" content="A personal assistant that one person runs for their own use, on a server they control. This site is its public door for messages and meeting requests." />
+    <meta property="og:url" content="{{origin}}/" />
+    <meta property="og:image" content="{{origin}}/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Corvo, a private personal assistant" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/legal.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "{{origin}}/#site",
+            "url": "{{origin}}/",
+            "name": "Corvo",
+            "inLanguage": "en",
+            "description": "The public door of Corvo, a private personal assistant: people with a link from its owner can leave a message or ask for a meeting."
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "{{origin}}/#app",
+            "name": "Corvo",
+            "url": "{{origin}}/",
+            "applicationCategory": "ProductivityApplication",
+            "operatingSystem": "Web",
+            "description": "Corvo is a personal assistant application that one person runs for their own use, on a server they control. Its owner talks to it by voice or in writing, and it keeps their day in order.",
+            "featureList": [
+              "Conversation by voice or in writing",
+              "Tasks, reminders and medications on one board for the day",
+              "Reading the calendar and adding, moving and removing events",
+              "Habits tracked by the week",
+              "A briefing of the day each morning",
+              "Notes, documents and a long-term memory",
+              "A public door where people with a link can leave a message or ask for a meeting"
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <main class="paper">
+      <p class="over">A personal assistant</p>
+      <h1>Corvo</h1>
+      <p class="dated">Private to its owner. This page is its public door.</p>
+      {{front}}
+
+      <h2>What Corvo is</h2>
+      <p>Corvo is a personal assistant application that one person runs for their own use. Its owner talks to it by voice or in writing, and it keeps their day in order. It runs on a server the owner controls, and only the owner can sign in to it. It is not a public service, and there is no sign-up.</p>
+
+      <h2>What Corvo does for its owner</h2>
+      <ul>
+        <li>Holds a conversation by voice or in writing, and remembers what matters from one day to the next.</li>
+        <li>Keeps tasks, reminders and medications on one board for the day, and speaks up when something is due.</li>
+        <li>Reads the owner's calendar, and adds, moves or removes events when asked.</li>
+        <li>Tracks habits by the week, and sends a briefing of the day each morning.</li>
+        <li>Keeps notes and documents, and writes them when asked.</li>
+      </ul>
+
+      <h2>What this site is for</h2>
+      <p>People the owner has given a link to can use that link to leave the owner a message or to ask for a meeting. The assistant here passes it on, and the owner answers themselves. Without a link there is nothing to open on this site: if you were expecting one, ask the person who sent you here.</p>
+
+      <h2>How Corvo uses a Google account</h2>
+      <p>Only the owner connects a Google account to Corvo. Corvo uses it for these things, and for nothing else:</p>
+      <ul>
+        <li><strong>Signing in.</strong> The email address of the account confirms that the person signing in to the private app is the owner.</li>
+        <li><strong>The owner's calendar.</strong> When the owner accepts a visitor's meeting request, Corvo puts that meeting on the owner's Google Calendar with the visitor as its guest. When the owner asks, Corvo adds an event to their calendar, or moves, changes or removes one they name.</li>
+      </ul>
+      <p>What is kept, for how long, and who else takes part in handling it is set out in the <a href="/privacy">privacy policy</a>. The rules for using this site are in the <a href="/terms">terms of service</a>.</p>
+
+      <p class="other"><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of service</a></p>
+    </main>
+  </body>
+</html>

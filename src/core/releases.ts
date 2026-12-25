@@ -17,6 +17,19 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-25',
+    title: 'A front page for the public door, ready for search',
+    changes: [
+      { kind: 'new', text: 'The front page, the privacy policy and the terms carry what search engines and AI search look for: a description, the page\'s own address, a picture and title for when the link is shared, and a short machine-readable account of what Corvo is. There is a sitemap, and an llms.txt file that says the same in plain words for language models.' },
+      { kind: 'improved', text: 'Your private app now tells every search engine to stay out, its sign-in page included.' },
+      { kind: 'new', text: 'The bare address of the visitors\' site now has a front page that says what Corvo is, what the site is for and how a Google account is used, with links to the privacy policy and the terms. It used to say only that the link was not active.' },
+      { kind: 'improved', text: 'That page, the privacy policy and the terms may be read by search engines and by Google\'s reviewers; visitors\' links stay closed to them.' },
+      { kind: 'new', text: 'You can put a line of your own on that front page: it is written on the Visitors screen, and left empty the page says nothing of you.' },
+      { kind: 'fixed', text: 'Corvo could not be spoken over in a page that had been open since before an update: the piece that listens for your voice is renamed by every update, and the old one was gone when the page came to ask for it. Earlier pieces are now kept for a month, and that one is fetched as the page opens. Load the page again once after this update.' },
+      { kind: 'improved', text: 'Speaking over Corvo. The part that listens for your voice while he talks now keeps itself running where the browser had stopped it, starts a second way when the first fails, and the app notes, in numbers only and never in words or sound, whether it could hear you. Where he still talks over you, those notes show why.' },
+    ],
+  },
+  {
+    date: '2026-12-25',
     title: 'Corvo can write to your Google Calendar',
     changes: [
       { kind: 'new', text: 'Ask Corvo to put something on your calendar ("dentist on Thursday at three", "block Friday morning for the report", "gym every Monday at six") and he adds it to your Google Calendar. With no end time it lasts an hour; with no time at all it lasts all day.' },

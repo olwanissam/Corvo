@@ -36,6 +36,8 @@ for (const name of Object.keys(process.env)) if (/KEY|TOKEN|SECRET|PASSWORD|SUPA
 interface State extends DoorState {
   owner?: string;
   brief?: string;
+  /** A line of the owner's own for the front page, which anyone can read. */
+  front?: string;
   /** The links that open the door: the hash of each one's secret part, and a short id for it. */
   links?: { id: string; hash: string }[];
 }
@@ -55,6 +57,15 @@ function current(): State {
   return state;
 }
 const brief = (): Brief => ({ owner: (current().owner ?? '').trim().slice(0, 60) || 'the owner', brief: (current().brief ?? '').trim().slice(0, 600) });
+/** The owner's line for the front page, if they have written one. It is theirs, and still a stranger's text to a browser. */
+const frontLine = () => (current().front ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+const escaped = (words: string) => words.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** An open page of text names its own address where it says {{origin}}, and carries the owner's line where it says {{front}}. */
+function filled(page: string, file: string, origin: string): string {
+  const line = frontLine();
+  const front = !line ? '' : file.endsWith('.html') ? `<p class="front">${escaped(line)}</p>` : `From its owner: "${line}"`;
+  return page.replaceAll('{{origin}}', origin).replace(/^[ \t]*\{\{front\}\}\n?/m, front ? (file.endsWith('.html') ? `      ${front}\n` : `${front}\n`) : '');
+}
 /** Whether visitors can be told whose door this is. Until the owner has written a name, it stays shut. */
 const named = () => (current().owner ?? '').trim() !== '';
 /** The id of the link a secret opens, if it is one of the owner's and still good. */
@@ -228,6 +239,8 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
 }
 
 const FILES: Record<string, [string, string]> = {
+  /* The bare address says what this is, for anyone who arrives without a link, Google's reviewers among them. */
+  '/': ['home.html', 'text/html; charset=utf-8'],
   '/hello.css': ['hello.css', 'text/css; charset=utf-8'],
   '/hello.js': ['hello.js', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
@@ -235,12 +248,39 @@ const FILES: Record<string, [string, string]> = {
   '/privacy': ['privacy.html', 'text/html; charset=utf-8'],
   '/terms': ['terms.html', 'text/html; charset=utf-8'],
   '/legal.css': ['legal.css', 'text/css; charset=utf-8'],
+  /* The same in plain words for a language model that reads the site, and the picture shown when the front page is shared. */
+  '/llms.txt': ['llms.txt', 'text/plain; charset=utf-8'],
+  '/og.png': ['og.png', 'image/png'],
 };
+
+/*
+ * What a search engine may read: the front page, the two legal pages and
+ * what they are drawn with. Everything else on this site, a visitor's link
+ * above all, stays out of every index.
+ */
+const PAGES = ['/', '/privacy', '/terms'];
+const OPEN = new Set([...PAGES, '/llms.txt', '/og.png', '/favicon.svg', '/legal.css']);
+const READABLE = { 'X-Robots-Tag': 'all', 'Cache-Control': 'public, max-age=600' };
+
+/** The address this site was asked for by, for the pages to name themselves with. It is not written into the code. */
+function originOf(req: IncomingMessage): string {
+  const host = String(req.headers.host ?? '');
+  if (!/^[\w.-]+(:\d+)?$/.test(host)) return '';
+  return `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${host}`;
+}
 
 createServer((req, res) => {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
   if (pathname === '/healthz') return void res.writeHead(200, { 'Content-Type': 'text/plain' }).end('ok');
-  if (pathname === '/robots.txt') return void res.writeHead(200, { 'Content-Type': 'text/plain' }).end('User-agent: *\nDisallow: /\n');
+  const origin = originOf(req);
+  if (pathname === '/robots.txt') {
+    const allowed = [...OPEN].map((path) => `Allow: ${path === '/' ? '/$' : path}\n`).join('');
+    return void res.writeHead(200, { 'Content-Type': 'text/plain' }).end(`User-agent: *\n${allowed}Disallow: /\n${origin ? `\nSitemap: ${origin}/sitemap.xml\n` : ''}`);
+  }
+  if (pathname === '/sitemap.xml' && origin) {
+    const listed = PAGES.map((path) => `  <url><loc>${origin}${path}</loc></url>\n`).join('');
+    return void res.writeHead(200, { ...HEADERS, ...READABLE, 'Content-Type': 'application/xml; charset=utf-8' }).end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed}</urlset>\n`);
+  }
   if (pathname.startsWith('/api/')) {
     return void api(req, res, pathname).catch((error) => {
       console.error('[hello]', error);
@@ -252,8 +292,12 @@ createServer((req, res) => {
   const [file, type] = FILES[pathname] ?? ['index.html', 'text/html; charset=utf-8'];
   /* Text goes out compressed to a browser that takes it: a third of the size on a phone's connection. */
   const packs = !type.startsWith('image/') && /(^|,)\s*gzip\s*(,|;|$)/i.test(String(req.headers['accept-encoding'] ?? ''));
+  const open = OPEN.has(pathname);
   readFile(PAGE + file).then(
-    (body) => res.writeHead(200, { ...HEADERS, 'Content-Type': type, Vary: 'Accept-Encoding', ...(packs && { 'Content-Encoding': 'gzip' }) }).end(packs ? gzipSync(body) : body),
+    (read) => {
+      const body = open && type.startsWith('text/') ? Buffer.from(filled(read.toString('utf8'), file, origin)) : read;
+      res.writeHead(200, { ...HEADERS, ...(open && READABLE), 'Content-Type': type, Vary: 'Accept-Encoding', ...(packs && { 'Content-Encoding': 'gzip' }) }).end(packs ? gzipSync(body) : body);
+    },
     () => res.writeHead(404, { ...HEADERS, 'Content-Type': 'text/plain' }).end('Not found'),
   );
 }).listen(PORT, () => {

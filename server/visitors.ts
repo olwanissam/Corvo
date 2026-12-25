@@ -38,11 +38,13 @@ interface Kept {
   paused: boolean;
   owner: string;
   brief: string;
+  /** A line of the owner's own for the door's front page, which anyone can read. Empty says nothing. */
+  front: string;
   /** Contacts turned away for good: the hash that is compared, and enough of the contact to know it by. */
   blocked: { key: string; label: string; at: string }[];
 }
 
-let kept: Kept = { requests: [], links: [], paused: false, owner: '', brief: '', blocked: [] };
+let kept: Kept = { requests: [], links: [], paused: false, owner: '', brief: '', front: '', blocked: [] };
 try {
   kept = { ...kept, ...(JSON.parse(readFileSync(FILE, 'utf8')) as Partial<Kept>) };
 } catch {
@@ -73,6 +75,7 @@ function tellDoor() {
       paused: kept.paused,
       owner: kept.owner,
       brief: kept.brief,
+      front: kept.front,
       links: kept.links.map((link) => ({ id: link.id, hash: createHash('sha256').update(link.secret).digest('hex') })),
       blocked,
     });
@@ -260,6 +263,7 @@ export const visitors = {
       paused: kept.paused,
       owner: kept.owner,
       brief: kept.brief,
+      front: kept.front,
       blocked: kept.blocked.map(({ key, label, at }) => ({ key, label, at })),
       today,
       cap: Number(process.env.HELLO_DAILY_DOLLARS ?? 3) || 3,
@@ -276,10 +280,11 @@ export const visitors = {
   /** How many requests wait for an answer or a look. */
   waiting: () => kept.requests.filter((request) => request.status === 'new').length,
 
-  set(change: { paused?: unknown; owner?: unknown; brief?: unknown }) {
+  set(change: { paused?: unknown; owner?: unknown; brief?: unknown; front?: unknown }) {
     if (typeof change.paused === 'boolean') kept.paused = change.paused;
     if (typeof change.owner === 'string') kept.owner = tidy(change.owner, 60);
     if (typeof change.brief === 'string') kept.brief = tidy(change.brief, 600);
+    if (typeof change.front === 'string') kept.front = tidy(change.front, 200);
     save();
   },
 

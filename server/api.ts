@@ -139,6 +139,19 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : -1);
     const word = (value: unknown) => (typeof value === 'string' ? value.replace(/[^\w -]/g, '').slice(0, 40) : '');
     const on = browserOf(String(req.headers['user-agent'] ?? ''));
+    /* What the voice detector said of itself (src/voice/ears.ts): a few fixed words and numbers. */
+    const detector = typeof trace.detector === 'string' ? trace.detector.replace(/[^\w -]/g, '').slice(0, 150) : '';
+    const heardBy = detector ? `, detector ${detector}` : '';
+    if (trace.kind === 'over') {
+      const what =
+        trace.what === 'spoken'
+          ? `reply spoken over${number(trace.since) >= 0 ? `, ${number(trace.since)} ms into his speaking` : ', before he spoke'}`
+          : trace.what === 'unused'
+            ? 'reply heard out with the detector listening'
+            : `replies cannot be spoken over: ${trace.what === 'off' ? 'the setting is off' : trace.what === 'browser' ? 'not possible in this browser' : trace.what === 'voice' ? "he speaks in the browser's own voice" : trace.what === 'detector' ? 'the voice detector did not start' : 'unknown'}`;
+      console.log(`[voice] ${what}${heardBy}, ${on}`);
+      return send(res, 200, {});
+    }
     if (trace.kind === 'silent') {
       const what = trace.reason === 'browser voice' ? "reply spoken in the browser's own voice" : `reply not heard: ${word(trace.reason) || 'unknown'}`;
       console.log(`[voice] ${what}, output ${word(trace.output) || 'unknown'}, ${on}`);
@@ -146,7 +159,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     }
     const why = ['pause', 'limit', 'stop', 'engine', 'first', 'hidden'].includes(String(trace.why)) ? String(trace.why) : 'unknown';
     console.log(
-      `[voice] message ended: ${why}, ${number(trace.length)} characters, ${number(trace.sinceWord)} ms after the last word, voice ${number(trace.sinceVoice)} ms ago, waiting ${number(trace.patience)} ms, ${number(trace.restarts)} restarts, ${number(trace.revived)} revived, ${number(trace.runs)} runs over ${number(trace.lasted)} ms${word(trace.error) ? `, error ${word(trace.error)}` : ''}${trace.phone === true ? ', phone' : ''}, ${on}`,
+      `[voice] message ended: ${why}, ${number(trace.length)} characters, ${number(trace.sinceWord)} ms after the last word, voice ${number(trace.sinceVoice)} ms ago, waiting ${number(trace.patience)} ms, ${number(trace.restarts)} restarts, ${number(trace.revived)} revived, ${number(trace.runs)} runs over ${number(trace.lasted)} ms${word(trace.error) ? `, error ${word(trace.error)}` : ''}${trace.phone === true ? ', phone' : ''}${heardBy}, ${on}`,
     );
     return send(res, 200, {});
   }

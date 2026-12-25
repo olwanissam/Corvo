@@ -1,7 +1,7 @@
 import { assistant } from '../core/assistant';
 import { session } from '../core/session';
 import { conversation } from './conversation';
-import { fetchDetectorFiles } from './ears';
+import { fetchDetectorFiles, loadDetector } from './ears';
 import { beforeListening } from './microphone';
 import { voiceSettings } from './settings';
 import { speaker } from './speaker';
@@ -236,7 +236,7 @@ async function start() {
           return new Uint8Array(await response.arrayBuffer());
         }),
       ),
-      fetchDetectorFiles().then(() => import('@ricky0123/vad-web/dist/real-time-vad')),
+      fetchDetectorFiles().then(() => loadDetector()),
     ]);
     ort.env.wasm.wasmPaths = '/vad/';
     ort.env.wasm.numThreads = 1;

@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -63,6 +63,9 @@ async function compress(folder: string): Promise<void> {
     const path = join(folder, entry.name);
     if (entry.isDirectory()) await compress(path);
     else if (SHRINKS.test(entry.name)) {
+      /* A file kept from an earlier build has its copies already. */
+      const [made, packed] = await Promise.all([stat(path), stat(`${path}.gz`).catch(() => null)]);
+      if (packed && packed.mtimeMs >= made.mtimeMs) continue;
       const body = await readFile(path);
       if (body.length < 1024) continue;
       /* The slowest, tightest setting for everything but the largest files, where it would add most of a minute to every build. */
@@ -74,6 +77,24 @@ async function compress(folder: string): Promise<void> {
       if (br.length < body.length * 0.95) await writeFile(`${path}.br`, br);
       if (gz.length < body.length * 0.95) await writeFile(`${path}.gz`, gz);
     }
+  }
+}
+
+/**
+ * Every build names the page's files afresh, and a page that is open in a
+ * browser goes on asking for the names it was given: the parts it fetches
+ * only when they are needed, such as the voice detector, most of all. So a
+ * build does not empty the folder first (see `emptyOutDir` below), and a
+ * page left open across an update still finds its files. What is older
+ * than this many days is cleared out here.
+ */
+const KEEP_DAYS = 30;
+async function clearOld(folder: string): Promise<void> {
+  const before = Date.now() - KEEP_DAYS * 86_400_000;
+  for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isFile()) continue;
+    const path = join(folder, entry.name);
+    if ((await stat(path)).mtimeMs < before) await rm(path, { force: true });
   }
 }
 
@@ -105,6 +126,7 @@ const api: Plugin = {
     const out = join(process.cwd(), 'dist', 'vad');
     await mkdir(out, { recursive: true });
     await Promise.all(Object.entries(VAD_FILES).map(([name, [folder]]) => copyFile(join(folder, name), join(out, name))));
+    await clearOld(join(process.cwd(), 'dist', 'assets'));
     await compress(join(process.cwd(), 'dist'));
   },
 };
@@ -123,6 +145,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), api],
+    build: { emptyOutDir: false },
     server: { port: 5180, allowedHosts },
     preview: { allowedHosts },
   };

@@ -50,6 +50,9 @@ function keeping(pathname: string, file: string): string {
 }
 
 createServer(async (req, res) => {
+  /* The app is its owner's alone: nothing of it belongs in a search engine, the sign-in page included. */
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  if ((req.url ?? '').split('?')[0] === '/robots.txt') return void res.writeHead(200, { 'Content-Type': 'text/plain' }).end('User-agent: *\nDisallow: /\n');
   if (guard(req, res) || handleApi(req, res)) return;
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
 

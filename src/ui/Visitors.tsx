@@ -25,6 +25,7 @@ export function Visitors() {
   const [label, setLabel] = useState('');
   const [owner, setOwner] = useState<string | null>(null);
   const [brief, setBrief] = useState<string | null>(null);
+  const [front, setFront] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,8 +46,8 @@ export function Visitors() {
   if (!shown) return null;
 
   const run = (doing: Promise<string>) => void doing.then(setTrouble);
-  const told = { owner: owner ?? view?.owner ?? '', brief: brief ?? view?.brief ?? '' };
-  const changed = view !== null && (told.owner !== view.owner || told.brief !== view.brief);
+  const told = { owner: owner ?? view?.owner ?? '', brief: brief ?? view?.brief ?? '', front: front ?? view?.front ?? '' };
+  const changed = view !== null && (told.owner !== view.owner || told.brief !== view.brief || told.front !== view.front);
 
   return (
     <div className="history activity visitors" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label="Visitors" onClick={() => session.showVisitors(false)}>
@@ -228,6 +229,7 @@ export function Visitors() {
                   run(visitors.set(told));
                   setOwner(null);
                   setBrief(null);
+                  setFront(null);
                 }}
               >
                 <label>
@@ -237,6 +239,10 @@ export function Visitors() {
                 <label>
                   A line or two about you
                   <textarea rows={3} maxLength={600} value={told.brief} onChange={(event) => setBrief(event.target.value)} />
+                </label>
+                <label>
+                  A line for the front page, which anyone can read, link or no link. Leave it empty to say nothing of yourself there.
+                  <input data-front maxLength={200} value={told.front} onChange={(event) => setFront(event.target.value)} />
                 </label>
                 <button data-control="save-brief" disabled={!changed}>
                   Save

@@ -75,7 +75,7 @@ export const visitors = {
     set({ view: null, note: '' });
   },
 
-  set: (change: { paused?: boolean; owner?: string; brief?: string }) => ask('/api/visitors', 'PATCH', change),
+  set: (change: { paused?: boolean; owner?: string; brief?: string; front?: string }) => ask('/api/visitors', 'PATCH', change),
   accept: (id: string, time: number) => ask(`/api/visitors/requests/${id}`, 'POST', { do: 'accept', time }),
   decline: (id: string) => ask(`/api/visitors/requests/${id}`, 'POST', { do: 'decline' }),
   /** Send the invitation for a meeting accepted earlier. */

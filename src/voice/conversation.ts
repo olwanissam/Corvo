@@ -82,6 +82,17 @@ assistant.subscribe(() => {
   wasSpeaking = speaking;
 });
 
+/** For the server's log: numbers and a few fixed words about how the listening went, never what was said. */
+const note = (trace: object) => void fetch('/api/voice/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(trace), keepalive: true }).catch(() => {});
+
+/** Why a reply could not be spoken over is told once for each reason, not at every reply. */
+const told = new Set<string>();
+function cannotBeSpokenOver(why: 'off' | 'browser' | 'voice' | 'detector') {
+  if (told.has(why)) return;
+  told.add(why);
+  note({ kind: 'over', what: why, detector: ears.report() });
+}
+
 /** Start the recogniser for `ear`. It must already be in its place (`taking` or `standby`), as the outcome can come at once. */
 function attend(ear: Ear, quiet: boolean, hold = false) {
   beforeListening.forEach((act) => act());
@@ -91,7 +102,7 @@ function attend(ear: Ear, quiet: boolean, hold = false) {
     voiced: ears.voiced,
     onInterim: (text) => taking === ear && set({ interim: text }),
     /* Numbers only, never the words: how each spoken message ended, for the server's log. */
-    onTrace: (trace) => void fetch('/api/voice/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(trace), keepalive: true }).catch(() => {}),
+    onTrace: (trace) => note({ ...trace, detector: voiceSettings.get().interrupt ? ears.report() : 'switched off' }),
     onEnd: (heard) => ended(ear, heard),
   });
 }
@@ -123,13 +134,19 @@ function arm() {
    * cancellation can take back out of the microphone, or when there is no
    * voice at all. The browser's own synthesiser would be heard as the user.
    */
-  if (!interrupt || !ears.available || !(speaker.isHosted() || !speaker.isEnabled())) return;
+  if (!interrupt) return cannotBeSpokenOver('off');
+  if (!ears.available) return cannotBeSpokenOver('browser');
+  if (!(speaker.isHosted() || !speaker.isEnabled())) return cannotBeSpokenOver('voice');
   const ear: Ear = { handle: null, unheard: false };
   standby = ear;
   set({ armed: true });
   attend(ear, true);
   /* Usually open since the conversation began. Without it nothing can tell a voice has started, so the reply is left alone. */
-  void ears.open().then((open) => !open && standby === ear && disarm());
+  void ears.open().then((open) => {
+    if (open || standby !== ear) return;
+    cannotBeSpokenOver('detector');
+    disarm();
+  });
 }
 
 /** The user has started speaking over the assistant. */
@@ -149,6 +166,7 @@ function bargeIn() {
    */
   ear.unheard = !heardSome;
   spokenOver = heardSome ? caption : '';
+  note({ kind: 'over', what: 'spoken', since: assistant.getState().mood === 'speaking' ? Date.now() - speakingSince : -1, detector: ears.report() });
   turn++;
   /* Stops the voice, empties its queue and, by ending the reply's stream, tells the server to stop writing it. */
   assistant.hush();
@@ -240,6 +258,8 @@ async function answer(text: string, again = false) {
   const answered = await ask(text, undefined, over ?? undefined, again);
   /* Spoken over, or the conversation went another way. */
   if (mine !== turn) return;
+  /* The whole reply went by with the detector listening: what it made of the sound in that time. */
+  if (standby) note({ kind: 'over', what: 'unused', detector: ears.report() });
   disarm();
   /* A spoken turn keeps a hands-free conversation open: listen again after answering. */
   if (answered && handsFree) hear();

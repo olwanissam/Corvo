@@ -1,0 +1,21 @@
+# Corvo
+
+> Corvo is a private personal assistant application that one person runs for their own use, on a server they control. This site is its public door: people the owner has given a link to can leave the owner a message or ask for a meeting.
+
+{{front}}
+
+Corvo is not a public service. There is no sign-up, and only its owner can sign in to the assistant itself. The assistant on this site answers visitors who hold a link; it passes messages and meeting requests on, and cannot agree to anything for the owner.
+
+## What Corvo does for its owner
+
+- Holds a conversation by voice or in writing, and remembers what matters from one day to the next.
+- Keeps tasks, reminders and medications on one board for the day.
+- Reads the owner's calendar, and adds, moves or removes events when asked.
+- Tracks habits by the week, and sends a briefing of the day each morning.
+- Keeps notes and documents.
+
+## Pages
+
+- [Front page]({{origin}}/): what Corvo is, what this site is for, and how Corvo uses a Google account.
+- [Privacy policy]({{origin}}/privacy): what is kept of a visit, for how long, who takes part in handling it, and what the Google permissions are used for.
+- [Terms of service]({{origin}}/terms): who may use this site and how.

@@ -43,6 +43,13 @@ h1 {
   font-size: 0.95rem;
 }
 
+/* The owner's own line on the front page. */
+.front {
+  margin: 1.4rem 0 0;
+  font-size: 1.1rem;
+  font-style: italic;
+}
+
 h2 {
   margin: 2.2rem 0 0.4rem;
   padding-top: 1.2rem;
