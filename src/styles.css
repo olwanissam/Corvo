@@ -4450,13 +4450,10 @@ body[data-arranging] .board-col {
   gap: 0.6rem 0.8rem;
 }
 
+/* A part's name is a panel's name, as on Health: the size and weight come from there. */
 .guitar .head h3 {
   flex: 1;
   margin: 0;
-  font-size: var(--t-title);
-  letter-spacing: 0;
-  text-transform: none;
-  color: inherit;
 }
 
 .guitar .head {
@@ -4517,15 +4514,28 @@ body[data-arranging] .board-col {
   font-size: var(--t-label);
 }
 
+.guitar input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent);
+}
+
 .guitar .chords {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
 }
 
+/* The chords to pick from are blocks of shade, so the outline is left to the one that is picked. */
 .guitar .chords button {
   min-width: 2.6rem;
-  font-weight: 700;
+  border-color: transparent;
+  background: var(--fill-2);
+  font-weight: 650;
+}
+
+.guitar .chords button:hover:not(:disabled, [aria-checked='true'], [aria-pressed='true']) {
+  background: var(--fill-3);
 }
 
 .guitar .chords button[aria-checked='true'],
@@ -4709,8 +4719,6 @@ body[data-arranging] .board-col {
   top: 0.35rem;
   left: 0.6rem;
   font-size: var(--t-caption);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--ink-2);
 }
 
@@ -4733,13 +4741,15 @@ body[data-arranging] .board-col {
   display: grid;
   justify-items: center;
   padding: 0.3rem 0;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: var(--round-s);
+  background: var(--fill-2);
   color: var(--ink-2);
 }
 
 .guitar .strings li[data-on] {
   border-color: var(--accent);
+  background: var(--accent-wash);
   color: var(--accent);
 }
 
@@ -5102,8 +5112,19 @@ body[data-arranging] .board-col {
     gap: 0;
   }
 
+  /* The day goes over what was played that day, close to it, and each session is set apart from the one before by a line. */
+  .guitar .sessions {
+    gap: 0;
+  }
+
   .guitar .sessions li {
     grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.1rem 0.6rem;
+    padding: 0.55rem 0;
+  }
+
+  .guitar .sessions li + li {
+    border-top: 1px solid var(--line);
   }
 
   .guitar .sessions small {
@@ -6139,7 +6160,18 @@ body[data-arranging] .board-col {
 }
 
 .gallery header small {
-  opacity: 0.55;
+  color: var(--text-faint);
+}
+
+/* A month is named as a month, not shouted: the photos are what is looked at. */
+.gallery .history-body > h3,
+.gallery section > h3 {
+  margin: 1.4rem 0 0.6rem;
+  font-size: var(--t-label);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-soft);
 }
 
 .gallery header button.add {
@@ -6202,9 +6234,9 @@ body[data-arranging] .board-col {
 }
 
 .gallery .tiles time {
-  margin-top: 0.15rem;
+  margin-top: 0.25rem;
   font-size: var(--t-caption);
-  opacity: 0.55;
+  color: var(--text-faint);
 }
 
 /* Two lines of what was written; the rest is read with the photo open. */
@@ -6227,8 +6259,8 @@ body[data-arranging] .board-col {
 
 .gallery .tools button {
   padding: 0.4rem 0.9rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--round-s);
+  border: 1px solid transparent;
+  border-radius: var(--round-full);
   background: var(--fill-2);
   color: inherit;
   font: inherit;
@@ -6240,9 +6272,16 @@ body[data-arranging] .board-col {
   background: var(--fill-3);
 }
 
+/* The one that finishes what is being done (Post, Save) is the filled one, as Log weight and Track it are. */
 .gallery .tools button.main {
-  border-color: var(--accent-line);
-  background: var(--accent-wash);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+}
+
+.gallery .tools button.main:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
 }
 
 .gallery .tools button.quiet {
@@ -6263,7 +6302,7 @@ body[data-arranging] .board-col {
 }
 
 .gallery .tools small {
-  opacity: 0.6;
+  color: var(--text-faint);
 }
 
 .gallery .problem {
@@ -6300,9 +6339,9 @@ body[data-arranging] .board-col {
   align-items: start;
   margin: 0.75rem 0 1rem;
   padding: 0.85rem;
-  border: 1px solid var(--accent-line);
+  border: 0;
   border-radius: var(--round-l);
-  background: var(--accent-wash);
+  background: var(--fill-1);
 }
 
 .gallery .compose img {
@@ -6340,7 +6379,7 @@ body[data-arranging] .board-col {
 
 .gallery .photo time {
   font-size: var(--t-label);
-  opacity: 0.6;
+  color: var(--text-faint);
 }
 
 .gallery .photo .words {
