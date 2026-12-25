@@ -728,22 +728,22 @@ body {
   }
 }
 
+/* A card's name is written as a name, in the colour of its list, and not as a label in capitals. */
 .card h2 {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   margin: 0 0 0.5rem;
-  font-size: var(--t-small);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-soft);
+  font-size: var(--t-body);
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  color: var(--kind, var(--text-soft));
 }
 
 .card h2 span {
+  font-size: var(--t-small);
   font-weight: 500;
   letter-spacing: 0;
-  text-transform: none;
 }
 
 /*
@@ -868,8 +868,8 @@ body[data-arranging] .board-col {
   pointer-events: none;
 }
 
-.card[data-kind='calendar'] h2 {
-  color: #b9a7ff;
+.card[data-kind='calendar'] {
+  --kind: var(--calendar);
 }
 
 .card h3 {
@@ -926,16 +926,16 @@ body[data-arranging] .board-col {
   color: var(--accent);
 }
 
-.card[data-kind='medication'] h2 {
-  color: #8ff0b6;
+.card[data-kind='medication'] {
+  --kind: var(--medication);
 }
 
-.card[data-kind='task'] h2 {
-  color: var(--warn);
+.card[data-kind='task'] {
+  --kind: var(--task);
 }
 
-.card[data-kind='reminder'] h2 {
-  color: #ffa5b4;
+.card[data-kind='reminder'] {
+  --kind: var(--reminder);
 }
 
 .card h2 span {
@@ -1014,6 +1014,47 @@ body[data-arranging] .board-col {
   accent-color: var(--accent);
 }
 
+/* A tick is a ring that fills with the colour of its list. */
+.card li input[type='checkbox'] {
+  display: grid;
+  place-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition:
+    background var(--quick),
+    border-color var(--quick);
+}
+
+.card li input[type='checkbox']::after {
+  content: '';
+  width: 0.3rem;
+  height: 0.58rem;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.06rem) rotate(45deg) scale(0);
+  transition: transform var(--quick);
+}
+
+.card li label:hover input[type='checkbox'] {
+  border-color: var(--kind, var(--accent));
+}
+
+.card li input[type='checkbox']:checked {
+  border-color: var(--kind, var(--accent));
+  background: var(--kind, var(--accent));
+}
+
+.card li input[type='checkbox']:checked::after {
+  transform: translateY(-0.06rem) rotate(45deg) scale(1);
+}
+
 .card li[data-done='true'] label span {
   color: var(--text-faint);
   text-decoration: line-through;
@@ -1051,6 +1092,29 @@ body[data-arranging] .board-col {
     width: 2.4rem;
     height: 2.4rem;
     font-size: var(--t-title);
+  }
+
+  .card li input[type='checkbox'] {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+/*
+ * With a mouse, what can be done to a row waits until the row is pointed at
+ * or reached by the keyboard, so a list reads as a list. What is switched on
+ * (repeating, important) stays in sight, since it says something about the row.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .card li > button {
+    opacity: 0;
+    transition: opacity var(--quick);
+  }
+
+  .card li:hover > button,
+  .card li:focus-within > button,
+  .card li > button[aria-pressed='true'] {
+    opacity: 1;
   }
 }
 
@@ -1189,6 +1253,28 @@ body[data-arranging] .board-col {
 .card form button:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+/*
+ * At rest a card asks for one thing, what to add. When and how often come
+ * into sight once the field is in use or something has been set. Only the
+ * card's own form: the small one for another dose in a row is all time.
+ */
+.card > form:not(:focus-within, [data-open]) > input[type='time'],
+.card > form:not(:focus-within, [data-open]) > button.repeat {
+  display: none;
+}
+
+.card > form:not(:focus-within, [data-open]) > input:not([type='time']) {
+  flex: 1 1 0;
+}
+
+.card form input {
+  transition: border-color var(--quick);
+}
+
+.card form input:focus {
+  border-color: var(--accent-line-strong);
 }
 
 /* Narrow screens: the buttons run across the top, and the cards become one row to swipe through beneath them, above the character. */
@@ -1548,7 +1634,8 @@ body[data-arranging] .board-col {
     display: flex;
     flex: 0 1 auto;
     flex-direction: column;
-    min-height: 8.5rem;
+    /* The height of a card with nothing in it: its name, the line saying so, and the one field. */
+    min-height: 7.35rem;
   }
 
   .board-col .card[data-kind] > * {

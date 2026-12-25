@@ -58,6 +58,12 @@
   --wrong: #ffa494;
   --wrong-wash: rgb(255 164 148 / 0.12);
 
+  /* The four lists of the day, each known by a colour of its own: its name wears it, and so does a tick in it. */
+  --calendar: #b9a7ff;
+  --medication: #8ff0b6;
+  --task: #ffd27a;
+  --reminder: #ffa5b4;
+
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-2: 0 12px 40px rgb(2 6 16 / 0.45);
   --shadow-3: 0 24px 80px rgb(2 6 16 / 0.6);

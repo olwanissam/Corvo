@@ -23,6 +23,8 @@ export const RELEASES: Release[] = [
       { kind: 'improved', text: 'The typeface is the one your device uses for its own screens, as on the visitors\' page.' },
       { kind: 'improved', text: 'The headings inside a screen are quiet grey now. The bright colour is kept for what can be pressed and what is switched on, and a toolbar button that is on is tinted as well as outlined.' },
       { kind: 'improved', text: 'Under a finger, a row of the Menu and the cross that closes a screen are full-size targets, and the small buttons on every screen share one height.' },
+      { kind: 'improved', text: 'The Today cards are quieter. Each is named in plain letters in its own colour, a tick is a ring that fills with that colour, and a card at rest shows one field: the time and the repeat button appear once you start writing.' },
+      { kind: 'improved', text: 'With a mouse, the buttons on a row (repeat, important, remove) wait until you point at the row. A star or a repeat that is switched on stays in sight. On a phone they are always there.' },
       { kind: 'fixed', text: 'The line of explanation above the tracker on the Visitors screen was indented like a chat bubble.' },
     ],
   },

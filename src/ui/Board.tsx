@@ -590,7 +590,8 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
         </p>
       )}
 
-      <form onSubmit={onAdd}>
+      {/* Marked once anything has been written or set, so that the rest of the form stays in sight when the field is left. */}
+      <form onSubmit={onAdd} data-open={text || time || daily ? '' : undefined}>
         <input value={text} onChange={(event) => setText(event.target.value)} placeholder={add} aria-label={add} />
         {timed && (
           <input type="time" value={time} onChange={(event) => setTime(event.target.value)} aria-label="Time" />
