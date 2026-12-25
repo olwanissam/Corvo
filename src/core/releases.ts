@@ -17,7 +17,7 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-25',
-    title: 'The toolbar, the Menu and four screens redrawn',
+    title: 'The toolbar, the Menu and seven screens redrawn',
     changes: [
       { kind: 'improved', text: 'Today, Discuss and Menu are drawn as one control in three parts, not three separate buttons. The Menu carries a small arrow that turns over when it is open, since it opens a list and the other two are switches.' },
       { kind: 'improved', text: 'The switches for which cards show (Date, Calendar, Medication, Tasks, Reminders) are grey: filled when the card shows, an outline when it does not. The bright colour stays with the three main buttons.' },
@@ -27,6 +27,12 @@ export const RELEASES: Release[] = [
       { kind: 'improved', text: 'A day that was not done is a faint block, on the week of training and on a habit\'s calendar, where it used to be an empty outline. The days before a habit began are fainter still.' },
       { kind: 'improved', text: 'Guitar follows Health: its parts are named at the same size, the chords to pick from and the six strings of the tuner are blocks of shade with the outline kept for the one in use, and "flat", "sharp", "ahead" and "behind" are no longer in capitals.' },
       { kind: 'improved', text: 'In the Gallery a month is named quietly ("December 2026") so the photos lead. Post and Save are the filled buttons, the others are plain pills, and a photo being written about sits on a plain panel, not a tinted one.' },
+      { kind: 'improved', text: 'Jobs, Documents and To consider follow the other screens. A job or an idea is a block of shade without an outline, the buttons are pills, and the filled one is the one that finishes what you came to do: Prepare the application, Copy text, Save, Discuss.' },
+      { kind: 'improved', text: 'Section names ("Found for you", "Requests" on Visitors, the dates on What\'s new) are written as they are said, not in small capitals. On To consider a stage\'s name keeps its colour, and the coloured bar down the side of each idea is gone, since the name above already says it.' },
+      { kind: 'improved', text: 'On To consider, List and Map are one grey control with the part in use lighter. The labels on an idea\'s page (What it is, Open questions, Plan) are no longer in capitals, and a phase of the plan is a block of shade whose count turns green when it is finished.' },
+      { kind: 'improved', text: 'A found job no longer has a tint and a coloured edge: "Found for you" above it says what it is. The idea map sits on a plain ground without an outline.' },
+      { kind: 'fixed', text: 'Under a found job, how old the posting is and when it was found ran together ("posted 3 days agoFound 22 Dec"). There is a dot between them now.' },
+      { kind: 'fixed', text: 'On a phone, the settings of the morning search and the buttons under a found job were squeezed until their words broke onto three lines. They go onto a second row now, and a related idea\'s name is shown whole where it used to be cut off.' },
       { kind: 'fixed', text: 'On a phone, the list of guitar sessions put each day so close to the session above that it read as belonging to it. Each session now has its day over it and a line between it and the next.' },
       { kind: 'fixed', text: 'On a phone, the figures in the Health profile are one to a row, so "Goal weight" no longer breaks in two, and the form for a new habit is laid out in rows.' },
       { kind: 'fixed', text: 'A habit\'s line of standing ("Forming · 48 of 100") no longer breaks after the dot, and a trend pushed to a second line starts at the margin. On a phone the button to mark the day sits under the name.' },

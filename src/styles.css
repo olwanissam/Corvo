@@ -1430,14 +1430,13 @@ body[data-arranging] .board-col {
   color: var(--text-faint);
 }
 
-/* A section's name is quiet: the accent is kept for what can be done. */
+/* A section's name is quiet, and written as it is said: the accent is kept for what can be done. */
 .history h3 {
   margin: 1.5rem 0 0.5rem;
-  font-size: var(--t-caption);
+  font-size: var(--t-label);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-faint);
+  letter-spacing: 0;
+  color: var(--text-soft);
 }
 
 .history-body > h3:first-child {
@@ -2023,17 +2022,36 @@ body[data-arranging] .board-col {
   flex: 1;
 }
 
-.jobs button,
+/* What is typed into keeps its outline; what is pressed is a pill of shade. */
 .jobs select,
 .jobs input[type='date'],
 .jobs textarea {
-  padding: 0.4rem 0.8rem;
+  padding: 0.4rem 0.7rem;
   border: 1px solid var(--line-strong);
   border-radius: var(--round-s);
   background: var(--fill-2);
   color: inherit;
   font: inherit;
   font-size: var(--t-label);
+}
+
+.jobs select:focus-visible,
+.jobs input:focus-visible,
+.jobs textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.jobs button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: var(--round-full);
+  background: var(--fill-2);
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-label);
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .jobs header button {
@@ -2043,20 +2061,20 @@ body[data-arranging] .board-col {
   font-size: 1.5rem;
 }
 
-.jobs button {
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.jobs button:hover {
+.jobs button:hover:not(:disabled) {
   background: var(--fill-3);
 }
 
+/* The one that finishes the job (Save, Prepare the application) is the filled one. */
 .jobs button.primary {
-  border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: 650;
+}
+
+.jobs button.primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
 }
 
 .jobs button:disabled {
@@ -2065,14 +2083,19 @@ body[data-arranging] .board-col {
 }
 
 .jobs button.quiet {
-  border-color: transparent;
   background: none;
-  opacity: 0.6;
+  color: var(--text-faint);
 }
 
-.jobs button.quiet:hover {
-  opacity: 1;
+.jobs button.quiet:hover:not(:disabled) {
+  background: none;
   color: var(--wrong);
+}
+
+/* A job is a block of shade, as a panel is on the other screens: no outline, and none when it is open. */
+.jobs details {
+  border: 0;
+  background: var(--fill-1);
 }
 
 .jobs select option {
@@ -2093,7 +2116,7 @@ body[data-arranging] .board-col {
 .jobs .resume-line span {
   flex: 1;
   line-height: 1.4;
-  opacity: 0.85;
+  color: var(--text-soft);
 }
 
 .jobs .resume-edit {
@@ -2116,7 +2139,7 @@ body[data-arranging] .board-col {
 .jobs .resume-edit span {
   flex: 1;
   font-size: var(--t-label);
-  opacity: 0.7;
+  color: var(--text-faint);
 }
 
 .jobs .job {
@@ -2128,8 +2151,8 @@ body[data-arranging] .board-col {
 .jobs .job label {
   display: grid;
   gap: 0.25rem;
-  font-size: var(--t-caption);
-  opacity: 0.85;
+  font-size: var(--t-small);
+  color: var(--text-soft);
 }
 
 .jobs .job a {
@@ -2138,15 +2161,22 @@ body[data-arranging] .board-col {
 
 .jobs .job a.download {
   justify-self: start;
-  padding: 0.5rem 0.9rem;
-  border: 1px solid var(--accent-line);
-  border-radius: var(--round-s);
+  padding: 0.45rem 0.95rem;
+  border-radius: var(--round-full);
+  background: var(--fill-2);
+  color: inherit;
+  font-size: var(--t-label);
   font-weight: 600;
   text-decoration: none;
 }
 
 .jobs .job a.download:hover {
-  background: var(--accent-wash);
+  background: var(--fill-3);
+}
+
+.jobs .job a.download:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .jobs .note {
@@ -2178,7 +2208,7 @@ body[data-arranging] .board-col {
 .jobs details.inner .words {
   padding: 0 0.85rem 0.85rem;
   font-size: var(--t-label);
-  opacity: 0.9;
+  color: var(--text-soft);
 }
 
 /* Ideas worth building, and the release notes. Both borrow the history screen's frame. */
@@ -2322,15 +2352,32 @@ body[data-arranging] .board-col {
   accent-color: var(--accent);
 }
 
-.jobs details.find {
-  border-color: var(--accent-line);
-  border-left: 3px solid var(--accent);
-  background: var(--accent-wash);
+/* On a narrow screen a row of controls goes onto a second line before any of them is squeezed onto three. */
+.jobs .job-row a,
+.jobs .search-edit label {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .jobs .job-row,
+  .jobs .search-edit div {
+    flex-wrap: wrap;
+    row-gap: 0.6rem;
+  }
+
+  .jobs .job-row .quiet {
+    margin-inline-start: auto;
+  }
+}
+
+/* A found job says two things under its name: how old the posting is, and when it was found. */
+.jobs details.find summary span + span::before {
+  content: ' · ';
 }
 
 /* How old the posting is. One past a week is marked: it may be gone. */
 .jobs details.find .posted[data-old] {
-  color: #ffb86b;
+  color: var(--warn);
 }
 
 /* What the model has cost. It borrows the history screen's frame. */
@@ -5155,7 +5202,7 @@ body[data-arranging] .board-col {
   flex: 1;
   font-size: var(--t-small);
   text-align: right;
-  opacity: 0.7;
+  color: var(--text-faint);
 }
 
 .consider p {
@@ -5167,7 +5214,7 @@ body[data-arranging] .board-col {
 .consider .lead {
   margin: 0.9rem 0 0.4rem;
   line-height: 1.45;
-  opacity: 0.7;
+  color: var(--text-soft);
 }
 
 .consider h3 {
@@ -5178,11 +5225,9 @@ body[data-arranging] .board-col {
 }
 
 .consider h3 small {
-  font-size: var(--t-caption);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--paper);
-  opacity: 0.5;
+  font-size: var(--t-small);
+  font-weight: 400;
+  color: var(--text-faint);
 }
 
 .consider [data-stage='seed'] {
@@ -5205,14 +5250,10 @@ body[data-arranging] .board-col {
   --stage: var(--dropped);
 }
 
+/* An idea is a block of shade. Its stage is said once, by the coloured name above the group, and not again down the side of each one. */
 .consider details {
-  border-left: 3px solid var(--stage);
+  border: 0;
   background: var(--fill-1);
-}
-
-.consider details[open] {
-  border-color: color-mix(in srgb, var(--stage) 55%, transparent);
-  border-left-color: var(--stage);
 }
 
 .consider details[data-stage='dropped'] > summary {
@@ -5266,19 +5307,16 @@ body[data-arranging] .board-col {
 .consider .passage > span,
 .consider h4 {
   margin: 0;
-  font-size: var(--t-caption);
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  opacity: 0.6;
+  font-size: var(--t-small);
+  font-weight: 600;
+  color: var(--text-soft);
 }
 
 .consider h4 small,
 .consider h5 small {
   margin-left: 0.5rem;
   font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
+  color: var(--text-faint);
 }
 
 .consider .page input:not([type='checkbox']),
@@ -5327,7 +5365,7 @@ body[data-arranging] .board-col {
 
 .consider .none {
   font-size: var(--t-label);
-  opacity: 0.5;
+  color: var(--text-faint);
 }
 
 .consider .lines,
@@ -5366,7 +5404,7 @@ body[data-arranging] .board-col {
 .consider .page li small {
   flex: none;
   font-size: var(--t-caption);
-  opacity: 0.55;
+  color: var(--text-faint);
 }
 
 .consider .page li > button:last-child {
@@ -5409,9 +5447,9 @@ body[data-arranging] .board-col {
 .consider .page form button,
 .consider .ends button {
   flex: none;
-  padding: 0.4rem 0.85rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--round-s);
+  padding: 0.4rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: var(--round-full);
   background: var(--fill-2);
   color: inherit;
   font: inherit;
@@ -5429,26 +5467,23 @@ body[data-arranging] .board-col {
   cursor: default;
 }
 
+/* A phase of the plan is a block within the idea's block. One that is finished says so in its count. */
 .consider .phase {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--line);
+  gap: 0.4rem;
+  padding: 0.6rem 0.7rem 0.7rem;
   border-radius: var(--round-m);
+  background: var(--fill-1);
 }
 
-.consider .phase[data-done='true'] {
-  border-color: color-mix(in srgb, var(--seed) 40%, transparent);
+.consider .phase[data-done='true'] h5 small {
+  color: var(--good);
 }
 
 .consider h5 {
   margin: 0;
   font-size: var(--t-body);
-}
-
-.consider h5 small {
-  opacity: 0.6;
 }
 
 .consider .meter {
@@ -5493,10 +5528,10 @@ body[data-arranging] .board-col {
 .consider .related .chip {
   flex: none;
   max-width: 60%;
-  padding: 0.25rem 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  padding: 0.25rem 0.75rem;
+  border: 0;
   border-radius: var(--round-full);
-  background: var(--accent-wash);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
   font-size: var(--t-label);
@@ -5506,9 +5541,14 @@ body[data-arranging] .board-col {
   cursor: pointer;
 }
 
+.consider .related .chip:hover,
+.consider .picked .chip:hover {
+  background: var(--fill-3);
+}
+
 .consider .related li > span {
   font-size: var(--t-label);
-  opacity: 0.7;
+  color: var(--text-soft);
 }
 
 .consider .ends {
@@ -5522,29 +5562,28 @@ body[data-arranging] .board-col {
 }
 
 .consider .ends small {
-  opacity: 0.5;
+  color: var(--text-faint);
 }
 
 .consider .ends .quiet {
-  border-color: transparent;
   background: none;
-  opacity: 0.6;
+  color: var(--text-faint);
 }
 
 .consider .ends .quiet:hover {
-  opacity: 1;
+  background: none;
   color: var(--wrong);
 }
 
 .consider .ends .go {
-  border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .consider .ends .go:hover {
-  background: #a3f3ff;
+  background: var(--accent);
+  filter: brightness(1.08);
 }
 
 /* The idea loaded for discussion, beside the character: its page as it stands. */
@@ -5680,11 +5719,12 @@ body[data-arranging] .board-col {
   width: min(60rem, 100%);
 }
 
+/* List or Map: one control in two parts, the part in use lighter, as the card switches are. */
 .consider .views {
   display: flex;
   padding: 0.15rem;
-  border: 1px solid var(--line-strong);
   border-radius: var(--round-full);
+  background: var(--fill-2);
 }
 
 .consider header .views button {
@@ -5694,14 +5734,19 @@ body[data-arranging] .board-col {
   border-radius: var(--round-full);
   font-size: var(--t-label);
   line-height: 1.2;
-  opacity: 0.65;
+  color: var(--text-faint);
+  opacity: 1;
+}
+
+.consider header .views button:hover {
+  background: none;
+  color: var(--text);
 }
 
 .consider header .views button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
-  opacity: 1;
+  background: var(--fill-3);
+  color: var(--text);
+  font-weight: 600;
 }
 
 .consider .map {
@@ -5714,9 +5759,10 @@ body[data-arranging] .board-col {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid var(--line);
   border-radius: var(--round-l);
-  background: radial-gradient(ellipse at 50% 45%, rgb(116 236 255 / 0.05), transparent 70%);
+  background:
+    radial-gradient(ellipse at 50% 45%, rgb(116 236 255 / 0.05), transparent 70%),
+    var(--surface-sunk);
 }
 
 .consider .map .tie line {
@@ -5730,7 +5776,7 @@ body[data-arranging] .board-col {
   font-size: 11px;
   opacity: 0;
   paint-order: stroke;
-  stroke: #0a1322;
+  stroke: var(--surface-sunk);
   stroke-width: 4px;
   pointer-events: none;
 }
@@ -5815,7 +5861,7 @@ body[data-arranging] .board-col {
   font-size: 12.5px;
   font-weight: 600;
   paint-order: stroke;
-  stroke: #0a1322;
+  stroke: var(--surface-sunk);
   stroke-width: 4px;
   pointer-events: none;
 }
@@ -5835,7 +5881,7 @@ body[data-arranging] .board-col {
   flex-wrap: wrap;
   gap: 0.35rem 1rem;
   font-size: var(--t-small);
-  opacity: 0.75;
+  color: var(--text-soft);
 }
 
 .consider .legend li::before {
@@ -5852,19 +5898,16 @@ body[data-arranging] .board-col {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  padding: 0.8rem 0.9rem;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--stage);
+  padding: 0.9rem 1rem;
   border-radius: var(--round-m);
   background: var(--fill-1);
 }
 
 .consider .picked h3 {
   margin: 0;
-  font-size: 1.02rem;
-  letter-spacing: 0;
-  text-transform: none;
-  color: inherit;
+  font-size: var(--t-title);
+  font-weight: 650;
+  color: var(--text);
 }
 
 .consider .picked .standing {
@@ -5890,16 +5933,16 @@ body[data-arranging] .board-col {
 
 .consider .picked li span {
   font-size: var(--t-label);
-  opacity: 0.7;
+  color: var(--text-soft);
 }
 
 .consider .picked .chip {
   flex: none;
   max-width: 60%;
-  padding: 0.25rem 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  padding: 0.25rem 0.75rem;
+  border: 0;
   border-radius: var(--round-full);
-  background: var(--accent-wash);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
   font-size: var(--t-label);
@@ -5924,6 +5967,20 @@ body[data-arranging] .board-col {
 .consider .picked .ends {
   flex-wrap: wrap;
   row-gap: 0.5rem;
+}
+
+/* On a narrow screen a related idea's name is shown whole, with how it is related under it. */
+@media (max-width: 640px) {
+  .consider .related li {
+    flex-wrap: wrap;
+  }
+
+  .consider .related .chip,
+  .consider .picked .chip {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+  }
 }
 
 .consider .picked li {
@@ -5993,7 +6050,7 @@ body[data-arranging] .board-col {
 
 .documents nav small,
 .documents article small {
-  opacity: 0.6;
+  color: var(--text-faint);
 }
 
 .documents article {
@@ -6043,8 +6100,8 @@ body[data-arranging] .board-col {
 
 .documents .tools button {
   padding: 0.4rem 0.9rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--round-s);
+  border: 1px solid transparent;
+  border-radius: var(--round-full);
   background: var(--fill-2);
   color: inherit;
   font: inherit;
@@ -6061,25 +6118,30 @@ body[data-arranging] .board-col {
   cursor: default;
 }
 
+/* What a document is for is to be copied and sent, so Copy text is the filled one; while it is being corrected, Save is. */
 .documents .tools button.main {
-  border-color: var(--accent-line);
-  background: var(--accent-wash);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+}
+
+.documents .tools button.main:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
 }
 
 .documents .tools button.quiet {
-  border-color: transparent;
   background: none;
-  opacity: 0.6;
+  color: var(--text-faint);
 }
 
 .documents .tools button.quiet:hover {
-  opacity: 1;
+  background: none;
   color: var(--wrong);
 }
 
 .documents .tools .problem {
   color: var(--wrong);
-  opacity: 1;
 }
 
 /* The text itself, set as a page to be read: a comfortable measure, and the line breaks it was written with. */
@@ -6089,7 +6151,7 @@ body[data-arranging] .board-col {
   max-width: 44rem;
   margin: 0.4rem 0 0;
   padding: 1.5rem 1.75rem;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--round-m);
   background: var(--fill-1);
   color: inherit;
@@ -6101,8 +6163,10 @@ body[data-arranging] .board-col {
   user-select: text;
 }
 
+/* While it is being corrected the page is a field, and is outlined as one. */
 .documents textarea.sheet {
   min-height: 22rem;
+  border: 1px solid var(--line-strong);
   resize: vertical;
 }
 
@@ -6512,10 +6576,6 @@ body[data-arranging] .board-col {
 }
 
 /* An idea set aside for now: listed apart, fainter, with what it waits for and a way back at the top of its page. */
-.consider details[data-paused] {
-  border-left-style: dashed;
-}
-
 .consider details[data-paused] > summary {
   opacity: 0.7;
 }
@@ -6525,9 +6585,9 @@ body[data-arranging] .board-col {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.6rem;
-  padding: 0.6rem 0.7rem;
-  border: 1px dashed rgb(255 255 255 / 0.22);
-  border-radius: var(--round-s);
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--round-m);
+  background: var(--fill-1);
 }
 
 .consider .paused .passage {
@@ -6537,9 +6597,9 @@ body[data-arranging] .board-col {
 
 .consider .paused button {
   flex: none;
-  padding: 0.4rem 0.85rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--round-s);
+  padding: 0.4rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: var(--round-full);
   background: var(--fill-2);
   color: inherit;
   font: inherit;
