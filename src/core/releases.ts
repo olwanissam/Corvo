@@ -17,6 +17,20 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-25',
+    title: 'The visitors\' page redrawn, a tracker for their requests, and what they say of the page',
+    changes: [
+      { kind: 'improved', text: 'The page your visitors see has been redrawn. It is light or dark with their device, a sheet in the middle of a wide screen and the whole of a phone\'s, and it keeps the line being written above a phone\'s keyboard.' },
+      { kind: 'improved', text: 'Both languages are always in sight on it, as English and العربية side by side, and a line under the message field says that either can be written. Visitors had not seen that the page speaks Arabic.' },
+      { kind: 'improved', text: 'Reading aloud is now a switch with its name beside it and a line saying what it does, and every reply has a Listen button of its own. Visitors had not understood the old Read aloud button.' },
+      { kind: 'new', text: 'The page offers two ways to begin, "Leave a message" and "Ask for a meeting", and marks a request passed on with a card that says what happens next.' },
+      { kind: 'new', text: 'After a request, the page asks the visitor whether it was easy to use, with room for a word. What they answer reaches you on Telegram and on the Visitors screen, without their name, and Corvo never reads it.' },
+      { kind: 'new', text: 'A tracker on the Visitors screen. Every request shows where it has got to, and moves on by itself: a meeting you accept is upcoming until its time and held after it, and one you do not answer lapses when none of its times is left. Press a stage to see only those requests.' },
+      { kind: 'new', text: 'Anything still waiting for you after a day is brought up once on Telegram, between nine in the morning and nine at night.' },
+      { kind: 'new', text: 'The tracker counts, for each of your links over the last 30 days, how many conversations were begun, how many requests were left and how many meetings you accepted. These are numbers only, and stay after the requests themselves are deleted.' },
+    ],
+  },
+  {
+    date: '2026-12-25',
     title: 'A meeting by phone goes on your calendar too',
     changes: [
       { kind: 'improved', text: 'When you accept a meeting from a visitor who left a phone number, it now goes on your Google Calendar as well as setting the reminder to call, with a Google Meet link that you are given to send them yourself, since there is no address for Google to write to. It used to set the reminder alone.' },

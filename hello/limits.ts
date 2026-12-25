@@ -27,6 +27,9 @@ export const LIMITS = {
   requestsPerDay: 40,
   /** Minutes a conversation left alone is kept. */
   idleMinutes: 45,
+  /** Characters in a word of feedback about the page, and how many such notes are taken in a day from everybody together. */
+  feedbackLength: 300,
+  feedbackPerDay: 80,
 } as const;
 
 /** List prices in US dollars per million tokens: in, out, read from the cache. Anything not listed is charged as the dearest, to err on the side of stopping early. */
@@ -60,12 +63,16 @@ interface Day {
   answers: number;
   visits: number;
   requests: number;
+  /** Notes of feedback about the page. */
+  feedback: number;
   /** By hashed address. */
   by: Record<string, { visits: number; messages: number; requests: number }>;
+  /** By the link they came by, in numbers alone: what the owner's tracker is made of. */
+  links: Record<string, { visits: number; requests: number }>;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
-const fresh = (): Day => ({ day: today(), spent: 0, answers: 0, visits: 0, requests: 0, by: {} });
+const fresh = (): Day => ({ day: today(), spent: 0, answers: 0, visits: 0, requests: 0, feedback: 0, by: {}, links: {} });
 
 export type Counted = 'visits' | 'messages' | 'requests';
 
@@ -111,10 +118,17 @@ export function counters(folder: string, dailyDollars: number) {
       if (what === 'requests') return now().requests < LIMITS.requestsPerDay;
       return true;
     },
-    count(address: string, what: Counted) {
+    count(address: string, what: Counted, link?: string) {
       of(address)[what] += 1;
       if (what === 'visits') state.visits += 1;
       if (what === 'requests') state.requests += 1;
+      if (link && what !== 'messages') (state.links[link] ??= { visits: 0, requests: 0 })[what] += 1;
+      save();
+    },
+    /** Whether one more note of feedback is taken today. */
+    feedbackAllowed: () => now().feedback < LIMITS.feedbackPerDay,
+    countFeedback() {
+      now().feedback += 1;
       save();
     },
   };

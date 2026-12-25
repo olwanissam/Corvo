@@ -1,0 +1,173 @@
+/*
+ * What every page of the door is drawn with: colour, type, spacing, corners
+ * and shadow, named by what they are for and not by what they look like.
+ * A page uses these names and never a colour of its own, so the light and
+ * the dark of it, and any later change of taste, are made here once.
+ *
+ * The rules they serve, kept short:
+ *   - The words come first. Surfaces are quiet, and one colour, the accent,
+ *     is kept for the one thing to do next and for what is switched on.
+ *   - Light or dark follows the device. Nothing asks.
+ *   - Sizes are in rem, so a reader who has asked their device for larger
+ *     text gets it. Nothing typed into is smaller than 16px, or an iPhone
+ *     zooms the page.
+ *   - Anything pressed is at least 44px in one direction.
+ *   - Layout is written with start and end, never left and right, so the
+ *     Arabic page is the English one mirrored, without a second stylesheet.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces, from the page behind everything to what sits on top of it. */
+  --page: #f4f6f9;
+  --glow-1: rgb(14 116 144 / 0.1);
+  --glow-2: rgb(99 102 241 / 0.07);
+  --surface: #ffffff;
+  --surface-sunk: #f1f4f8;
+  --surface-raised: #ffffff;
+  --line: rgb(13 32 56 / 0.1);
+  --line-strong: rgb(13 32 56 / 0.18);
+
+  /* Words: what is read, what explains it, and what may be passed over. */
+  --text: #0c1b2c;
+  --text-soft: #46566a;
+  --text-faint: #627286;
+
+  /* The accent, what is written on it, and a wash of it. */
+  --accent: #0e7490;
+  --accent-strong: #155e75;
+  --on-accent: #ffffff;
+  --accent-wash: rgb(14 116 144 / 0.09);
+  --accent-line: rgb(14 116 144 / 0.32);
+
+  --good: #15803d;
+  --good-wash: rgb(21 128 61 / 0.1);
+  --wrong: #b42318;
+  --wrong-wash: rgb(180 35 24 / 0.08);
+
+  --shadow-1: 0 1px 2px rgb(13 32 56 / 0.06), 0 1px 1px rgb(13 32 56 / 0.04);
+  --shadow-2: 0 1px 2px rgb(13 32 56 / 0.05), 0 12px 28px -8px rgb(13 32 56 / 0.14), 0 28px 56px -20px rgb(13 32 56 / 0.14);
+
+  --round-s: 10px;
+  --round-m: 14px;
+  --round-l: 22px;
+  --round-full: 999px;
+
+  /* Space, in steps of four. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  --font: system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', 'Geeza Pro', sans-serif;
+  --small: 0.8125rem;
+  --body: 1rem;
+  --title: 1.0625rem;
+  --large: 1.375rem;
+
+  --quick: 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #050a14;
+    --glow-1: rgb(116 236 255 / 0.1);
+    --glow-2: rgb(129 140 248 / 0.08);
+    --surface: #0b1424;
+    --surface-sunk: #141f33;
+    --surface-raised: #1a2740;
+    --line: rgb(255 255 255 / 0.1);
+    --line-strong: rgb(255 255 255 / 0.2);
+
+    --text: #f1f6fb;
+    --text-soft: #b4c0cf;
+    --text-faint: #8c9aad;
+
+    --accent: #74ecff;
+    --accent-strong: #a5f3ff;
+    --on-accent: #04202a;
+    --accent-wash: rgb(116 236 255 / 0.1);
+    --accent-line: rgb(116 236 255 / 0.36);
+
+    --good: #6ee7a0;
+    --good-wash: rgb(110 231 160 / 0.12);
+    --wrong: #ffa494;
+    --wrong-wash: rgb(255 164 148 / 0.1);
+
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 24px 60px -20px rgb(0 0 0 / 0.7);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(60rem 28rem at 12% -8%, var(--glow-1), transparent 70%),
+    radial-gradient(50rem 26rem at 96% -12%, var(--glow-2), transparent 70%),
+    var(--page);
+  background-attachment: fixed;
+  color: var(--text);
+  font: var(--body) / 1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Arabic is not letter-spaced, since that pulls its joined letters apart, and it needs more room between lines. */
+:lang(ar) {
+  letter-spacing: 0 !important;
+}
+
+html:lang(ar) body {
+  line-height: 1.75;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* For a screen reader alone. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* One drawing style for every icon: a line the colour of the words beside it. */
+.icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sprites {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}

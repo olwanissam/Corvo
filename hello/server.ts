@@ -190,7 +190,7 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     if (!named()) return send(res, 200, { closed: true });
     if (!proven(body.challenge, body.nonce)) return send(res, 400, { error: 'proof' });
     if (!counts.allows(address, 'visits') || visits.size >= MOST_VISITS) return send(res, 429, { error: 'full' });
-    counts.count(address, 'visits');
+    counts.count(address, 'visits', link);
     const visit: Visit = { id: randomBytes(16).toString('hex'), link, address, language: body.language === 'ar' ? 'ar' : 'en', ...(isZone(body.zone) && { zone: body.zone }), messages: [], sent: 0, requests: 0, lastAt: Date.now() };
     visits.set(visit.id, visit);
     return send(res, 200, { ok: true, assistant: answering(), left: LIMITS.messagesPerVisit }, { 'Set-Cookie': `visit=${visit.id}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${LIMITS.idleMinutes * 60}` });
@@ -230,8 +230,30 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
       return send(res, 500, { error: 'fault' });
     }
     visit.requests += 1;
+    visit.did = 'form';
     visit.lastAt = Date.now();
-    counts.count(address, 'requests');
+    counts.count(address, 'requests', visit.link);
+    return send(res, 200, { ok: true });
+  }
+
+  /*
+   * A word about the page itself, with no name on it: one note from a
+   * conversation. The rating comes first, at a press; what they write, if
+   * they write anything, follows once and is added to the same note.
+   */
+  if (path === '/api/feedback') {
+    const words = typeof body.words === 'string' ? body.words.trim() : '';
+    if (visit.noted ? visit.noted.worded || !words : !counts.feedbackAllowed()) return send(res, 429, { error: 'full' });
+    try {
+      const note = requests.feedback({ rating: body.rating, words, language: visit.language, after: visit.did }, visit.link, visit.noted?.id);
+      if (!visit.noted) counts.countFeedback();
+      visit.noted = { id: note.id, worded: words !== '' };
+    } catch (error) {
+      if (error instanceof RequestError) return send(res, 400, { error: 'feedback' });
+      console.error('[hello] a note of feedback could not be written:', error instanceof Error ? error.message : error);
+      return send(res, 500, { error: 'fault' });
+    }
+    visit.lastAt = Date.now();
     return send(res, 200, { ok: true });
   }
 
@@ -241,6 +263,8 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
 const FILES: Record<string, [string, string]> = {
   /* The bare address says what this is, for anyone who arrives without a link, Google's reviewers among them. */
   '/': ['home.html', 'text/html; charset=utf-8'],
+  /* What every page here is drawn with: colour, type and spacing, in one place. */
+  '/tokens.css': ['tokens.css', 'text/css; charset=utf-8'],
   '/hello.css': ['hello.css', 'text/css; charset=utf-8'],
   '/hello.js': ['hello.js', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
@@ -259,7 +283,7 @@ const FILES: Record<string, [string, string]> = {
  * above all, stays out of every index.
  */
 const PAGES = ['/', '/privacy', '/terms'];
-const OPEN = new Set([...PAGES, '/llms.txt', '/og.png', '/favicon.svg', '/legal.css']);
+const OPEN = new Set([...PAGES, '/llms.txt', '/og.png', '/favicon.svg', '/legal.css', '/tokens.css']);
 const READABLE = { 'X-Robots-Tag': 'all', 'Cache-Control': 'public, max-age=600' };
 
 /** The address this site was asked for by, for the pages to name themselves with. It is not written into the code. */

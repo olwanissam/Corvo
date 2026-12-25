@@ -38,6 +38,10 @@ export interface Visit {
   /** Messages from the visitor so far, and requests passed on. */
   sent: number;
   requests: number;
+  /** The last thing they had passed on here, for a note of feedback to say what it follows. */
+  did?: 'message' | 'meeting' | 'form';
+  /** Their note of feedback: its id, and whether they have added their words to it. One note to a conversation. */
+  noted?: { id: string; worded: boolean };
   lastAt: number;
 }
 
@@ -150,12 +154,14 @@ export function mind(options: { key: string | undefined; model: string; door: Re
       if (name === 'leave_message') {
         requests.message(given, visit.link);
         visit.requests += 1;
-        counts.count(visit.address, 'requests');
+        visit.did = 'message';
+        counts.count(visit.address, 'requests', visit.link);
         return { text: `Passed on. Tell them ${owner} has been notified of their message and will get in touch personally if they take it up, and that no confirmation is sent from here.`, passed: 'message' };
       }
       const request = requests.meeting(given, visit.link);
       visit.requests += 1;
-      counts.count(visit.address, 'requests');
+      visit.did = 'meeting';
+      counts.count(visit.address, 'requests', visit.link);
       const times = (request.times ?? []).map((at) => clockIn(request.zone ?? 'UTC', new Date(at))).join('; ');
       return { text: `Passed on as a request, not a booking, for: ${times} (${request.zone}). Tell them ${owner} has been notified of their request and will get in touch personally if they accept it, and that no confirmation is sent from here.`, passed: 'meeting' };
     } catch (error) {

@@ -6299,6 +6299,94 @@ body[data-arranging] .board-col {
   opacity: 0.72;
 }
 
+.visitors .change[data-status='lapsed'] {
+  opacity: 0.72;
+}
+
+.visitors .change[data-stage='upcoming'] small span,
+.visitors .change[data-stage='now'] small span {
+  color: #9be28f;
+  font-weight: 600;
+}
+
+.visitors .change .trail {
+  display: block;
+  margin-top: 0.2rem;
+  opacity: 0.7;
+}
+
+.visitors .change.feedback[data-rating='bad'] small i {
+  color: #ff9d8a;
+}
+
+.visitors .change.feedback[data-rating='good'] small i {
+  color: #9be28f;
+}
+
+.visitors .lead {
+  margin: 0.2rem 0 0.7rem;
+  font-size: 0.88rem;
+  opacity: 0.7;
+}
+
+/* The tracker: how many requests are at each stage, pressed to see only those, and the numbers by link. */
+.visitors .stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.8rem;
+}
+
+.visitors .stages button {
+  border-color: rgb(255 255 255 / 0.16);
+  background: none;
+  color: inherit;
+}
+
+.visitors .stages button b {
+  margin-inline-start: 0.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.visitors .stages button[aria-pressed='true'] {
+  border-color: rgb(116 236 255 / 0.6);
+  background: rgb(116 236 255 / 0.12);
+  color: var(--accent);
+}
+
+.visitors .tally {
+  width: 100%;
+  margin: 0 0 0.6rem;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.visitors .tally caption {
+  padding-bottom: 0.3rem;
+  text-align: start;
+  opacity: 0.7;
+}
+
+.visitors .tally th,
+.visitors .tally td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  text-align: end;
+  font-weight: 400;
+}
+
+.visitors .tally th:first-child {
+  padding-inline-start: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.visitors .tally thead th {
+  opacity: 0.7;
+  font-size: 0.8rem;
+}
+
 .visitors .change .when {
   color: #9be28f;
 }

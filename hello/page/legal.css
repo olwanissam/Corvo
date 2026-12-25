@@ -1,92 +1,114 @@
-/* The two pages of plain text beside the door: the privacy policy and the terms. */
-:root {
-  --night: #060b16;
-  --line: rgb(255 255 255 / 0.1);
-  --paper: #f1f6fb;
-  --soft: rgb(241 246 251 / 0.72);
-  --accent: #74ecff;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--night);
-  color: var(--paper);
-  font: 17px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-}
+/* The pages of plain text beside the door: the front page, the privacy policy and the terms. Drawn with tokens.css. */
 
 .paper {
-  max-width: 42rem;
+  max-width: 44rem;
   margin: 0 auto;
-  padding: 2.5rem 1.25rem 4rem;
+  padding: var(--s7) var(--s5) 5rem;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+
+@media (min-width: 720px) {
+  .paper {
+    margin: var(--s6) auto;
+    padding: var(--s7) 3.5rem 4rem;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: var(--surface);
+    box-shadow: var(--shadow-2);
+  }
 }
 
 .over {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
   margin: 0;
   color: var(--accent);
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.over::before {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: url('/favicon.svg') center / cover no-repeat;
+  content: '';
 }
 
 h1 {
-  margin: 0.2rem 0 0;
-  font-size: 2rem;
-  line-height: 1.2;
+  margin: var(--s3) 0 0;
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
 }
 
 .dated {
-  margin: 0.4rem 0 0;
-  color: var(--soft);
-  font-size: 0.95rem;
+  margin: var(--s2) 0 0;
+  color: var(--text-soft);
+  font-size: 1rem;
 }
 
 /* The owner's own line on the front page. */
 .front {
-  margin: 1.4rem 0 0;
-  font-size: 1.1rem;
-  font-style: italic;
+  margin: var(--s5) 0 0;
+  padding: var(--s3) var(--s4);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 var(--round-s) var(--round-s) 0;
+  background: var(--accent-wash);
+  color: var(--text);
+  font-size: 1.125rem;
 }
 
 h2 {
-  margin: 2.2rem 0 0.4rem;
-  padding-top: 1.2rem;
+  margin: var(--s6) 0 var(--s2);
+  padding-top: var(--s5);
   border-top: 1px solid var(--line);
-  font-size: 1.2rem;
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 
 p,
 ul {
-  margin: 0.6rem 0;
-  color: var(--soft);
+  margin: 0.65rem 0;
+  color: var(--text-soft);
 }
 
 ul {
-  padding-left: 1.2rem;
+  padding-inline-start: 1.25rem;
 }
 
 li {
   margin: 0.5rem 0;
 }
 
+li::marker {
+  color: var(--text-faint);
+}
+
 strong {
-  color: var(--paper);
+  color: var(--text);
   font-weight: 600;
 }
 
 a {
   color: var(--accent);
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
 }
 
-a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+a:hover {
+  text-decoration-color: currentColor;
 }
 
 .other {
-  margin-top: 2.4rem;
-  padding-top: 1.2rem;
+  margin-top: var(--s6);
+  padding-top: var(--s5);
   border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
 }

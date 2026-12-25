@@ -741,8 +741,10 @@ export interface VisitorRequest {
   link: string;
   /** Left on the plain form, without the public assistant. */
   form?: boolean;
-  /** new: waiting. seen: a message that was read. accepted and declined: a meeting request answered. */
-  status: 'new' | 'seen' | 'accepted' | 'declined';
+  /** new: waiting. seen: a message that was read. accepted and declined: a meeting request answered. lapsed: one that was not, until none of its times was left. */
+  status: 'new' | 'seen' | 'accepted' | 'declined' | 'lapsed';
+  /** The owner has been reminded once that it is still waiting. */
+  nudged?: boolean;
   /** For an accepted meeting: the time chosen. */
   when?: string;
   decidedAt?: string;
@@ -752,6 +754,37 @@ export interface VisitorRequest {
   booked?: boolean;
   /** The meeting's link, when it went on the calendar. */
   meet?: string;
+}
+
+/**
+ * Where a request has got to, which follows from what was done with it and
+ * from the clock, so that nobody has to keep it up: a meeting accepted is
+ * upcoming until its time, on now for its half hour, and held after that.
+ */
+export type VisitorStage = 'waiting' | 'read' | 'upcoming' | 'now' | 'held' | 'declined' | 'lapsed';
+export const VISITOR_STAGES: VisitorStage[] = ['waiting', 'upcoming', 'now', 'held', 'read', 'declined', 'lapsed'];
+const VISITOR_MEETING_MS = 30 * 60_000;
+export function visitorStage(request: VisitorRequest, now = Date.now()): VisitorStage {
+  if (request.status === 'new') return 'waiting';
+  if (request.status === 'seen') return 'read';
+  if (request.status !== 'accepted') return request.status;
+  const at = Date.parse(request.when ?? '');
+  if (Number.isNaN(at) || now < at) return 'upcoming';
+  return now < at + VISITOR_MEETING_MS ? 'now' : 'held';
+}
+
+/** A word a visitor left about the door's page itself. It carries no name and no contact. */
+export interface VisitorFeedback {
+  id: string;
+  at: string;
+  rating: 'good' | 'bad';
+  /** What they added, if anything. */
+  words: string;
+  language: 'en' | 'ar';
+  /** The label of the link they came by. */
+  link: string;
+  /** What they had done at the door when they left it. */
+  after: 'message' | 'meeting' | 'form' | 'nothing';
 }
 
 /** A link that opens the public door, known to the owner by its label. */
@@ -787,4 +820,12 @@ export interface Visitors {
   calendar: 'unset' | 'ready' | 'connected' | 'lapsed';
   /** The account it is connected as. */
   calendarAccount: string;
+  /** What visitors said of the page itself, newest first. */
+  feedback: VisitorFeedback[];
+  /**
+   * The door over the last so many days, in numbers alone: by link, how
+   * many conversations were begun, how many requests were left and how many
+   * meetings were accepted; and how the page was rated.
+   */
+  tally: { days: number; links: { label: string; visits: number; requests: number; accepted: number }[]; good: number; bad: number };
 }

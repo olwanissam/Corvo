@@ -19,7 +19,7 @@ export const MEETING_MINUTES = 30;
 const SOONEST_HOURS = 2;
 const FURTHEST_DAYS = 90;
 export const MOST_TIMES = 3;
-const MOST = { name: 80, contact: 200, words: 700 };
+const MOST = { name: 80, contact: 200, words: 700, feedback: 300 };
 
 export interface Request {
   id: string;
@@ -40,6 +40,23 @@ export interface Request {
   link: string;
   /** Left on the plain form, without the assistant. */
   form?: boolean;
+}
+
+/**
+ * A word about the page itself: whether it was easy to use, and anything
+ * they care to add. It has no name and no contact on it, and goes the same
+ * way as a request, as a file for the private app to pick up.
+ */
+export interface Feedback {
+  id: string;
+  at: string;
+  kind: 'feedback';
+  rating: 'good' | 'bad';
+  words: string;
+  language: string;
+  link: string;
+  /** What they had done here when they left it. */
+  after: 'message' | 'meeting' | 'form' | 'nothing';
 }
 
 /** Thrown with a sentence for whoever asked: the assistant, which rewords it for the visitor, or the form. */
@@ -104,7 +121,7 @@ export function door(folder: string) {
     }
   };
 
-  function write(request: Request) {
+  function write(request: Request | Feedback) {
     mkdirSync(inbox, { recursive: true });
     writeFileSync(`${inbox}${request.id}.tmp`, JSON.stringify(request));
     renameSync(`${inbox}${request.id}.tmp`, `${inbox}${request.id}.json`);
@@ -141,6 +158,20 @@ export function door(folder: string) {
       const request: Request = { ...start, kind: 'message', contact, words, ...(form && { form: true }) };
       if (standing(contact) !== 'blocked') write(request);
       return request;
+    },
+
+    /**
+     * Leave a word about the page. Given the id of an earlier note, it is
+     * that note said again with more in it: the rating first, at a press,
+     * and then whatever they wrote.
+     */
+    feedback(given: Record<string, unknown>, link: string, id?: string): Feedback {
+      const rating = given.rating === 'good' ? 'good' : given.rating === 'bad' ? 'bad' : null;
+      if (!rating) throw new RequestError('A rating is needed.');
+      const after = given.after === 'message' || given.after === 'meeting' || given.after === 'form' ? given.after : 'nothing';
+      const note: Feedback = { id: id ?? randomBytes(6).toString('hex'), at: new Date().toISOString(), kind: 'feedback', rating, words: tidy(given.words, MOST.feedback), language: given.language === 'ar' ? 'ar' : 'en', link, after };
+      write(note);
+      return note;
     },
 
     /** Ask for a meeting. */

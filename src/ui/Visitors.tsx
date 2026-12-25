@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import { copyText } from '../core/clipboard';
-import { VISITOR_KEEP_DAYS, type VisitorRequest } from '../core/items';
+import { VISITOR_KEEP_DAYS, VISITOR_STAGES, visitorStage, type VisitorFeedback, type VisitorRequest, type VisitorStage } from '../core/items';
 import { session } from '../core/session';
 import { visitors } from '../core/visitors';
 import { usePresence } from './motion';
@@ -9,7 +9,18 @@ import { usePresence } from './motion';
 const day = (at: string) => new Date(at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const money = (dollars: number) => `$${dollars.toFixed(2)}`;
 
-const STATUS: Record<VisitorRequest['status'], string> = { new: 'waiting', seen: 'read', accepted: 'accepted', declined: 'declined' };
+/** Where a request has got to, as it is named on the screen. */
+const STAGE: Record<VisitorStage, string> = { waiting: 'Waiting', upcoming: 'Upcoming', now: 'On now', held: 'Held', read: 'Read', declined: 'Declined', lapsed: 'Lapsed' };
+const DECIDED: Record<VisitorRequest['status'], string> = { new: '', seen: 'read', accepted: 'accepted', declined: 'declined', lapsed: 'lapsed' };
+const AFTER: Record<VisitorFeedback['after'], string> = { message: 'after leaving a message', meeting: 'after asking for a meeting', form: 'after using the form', nothing: 'before leaving anything' };
+
+/** A request's days in order: when it was left, what was done with it, and when the meeting is. */
+function trail(request: VisitorRequest): string {
+  const steps = [`left ${day(request.at)}`];
+  if (request.decidedAt && DECIDED[request.status]) steps.push(`${DECIDED[request.status]} ${day(request.decidedAt)}`);
+  if (request.status === 'accepted' && request.when) steps.push(`meeting ${day(request.when)}`);
+  return steps.join(' → ');
+}
 
 /**
  * The owner's side of the public door: what visitors have left, each to
@@ -27,6 +38,15 @@ export function Visitors() {
   const [brief, setBrief] = useState<string | null>(null);
   const [front, setFront] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [stage, setStage] = useState<VisitorStage | 'all'>('all');
+  /* The stages follow the clock, so the screen looks at it again each minute. */
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!open) return;
+    setNow(Date.now());
+    const ticking = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(ticking);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -48,6 +68,12 @@ export function Visitors() {
   const run = (doing: Promise<string>) => void doing.then(setTrouble);
   const told = { owner: owner ?? view?.owner ?? '', brief: brief ?? view?.brief ?? '', front: front ?? view?.front ?? '' };
   const changed = view !== null && (told.owner !== view.owner || told.brief !== view.brief || told.front !== view.front);
+  const staged = (view?.requests ?? []).map((request) => ({ request, at: visitorStage(request, now) }));
+  const count = (which: VisitorStage) => staged.filter((entry) => entry.at === which).length;
+  /* A stage with nothing left in it is not left chosen. */
+  const showing = stage !== 'all' && count(stage) === 0 ? 'all' : stage;
+  const listed = staged.filter((entry) => showing === 'all' || entry.at === showing);
+  const rated = (view?.tally.good ?? 0) + (view?.tally.bad ?? 0);
 
   return (
     <div className="history activity visitors" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label="Visitors" onClick={() => session.showVisitors(false)}>
@@ -80,16 +106,56 @@ export function Visitors() {
                 </button>
               </section>
 
+              <h3>Tracker</h3>
+              <p className="lead">
+                Each request moves on by itself. A meeting you accept is upcoming until its time and held after it; one you do not answer lapses when none of its times is left; and anything still waiting after a day is brought up once on Telegram.
+              </p>
+              {view.requests.length > 0 && (
+                <div className="stages" role="group" aria-label="Requests by where they have got to">
+                  <button data-stage="all" aria-pressed={showing === 'all'} onClick={() => setStage('all')}>
+                    All <b>{view.requests.length}</b>
+                  </button>
+                  {VISITOR_STAGES.filter((which) => count(which) > 0).map((which) => (
+                    <button key={which} data-stage={which} aria-pressed={showing === which} onClick={() => setStage(which)}>
+                      {STAGE[which]} <b>{count(which)}</b>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {view.tally.links.length > 0 && (
+                <table className="tally">
+                  <caption>The last {view.tally.days} days, by link</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Link</th>
+                      <th scope="col">Visits</th>
+                      <th scope="col">Requests</th>
+                      <th scope="col">Accepted</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {view.tally.links.map((link) => (
+                      <tr key={link.label}>
+                        <th scope="row">{link.label}</th>
+                        <td>{link.visits}</td>
+                        <td>{link.requests}</td>
+                        <td>{link.accepted}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+
               <h3>Requests</h3>
               {view.requests.length === 0 && (
                 <p className="hint">
                   Nothing yet. What a visitor leaves shows here and is sent to you on Telegram. {ASSISTANT_NAME} never reads it, and it is deleted {VISITOR_KEEP_DAYS} days after it is dealt with.
                 </p>
               )}
-              {view.requests.map((request) => (
-                <div className="change request" key={request.id} data-id={request.id} data-status={request.status} data-kind={request.kind}>
+              {listed.map(({ request, at }) => (
+                <div className="change request" key={request.id} data-id={request.id} data-status={request.status} data-stage={at} data-kind={request.kind}>
                   <small>
-                    <i>{request.kind === 'meeting' ? 'Meeting request' : request.form ? 'Message, on the form' : 'Message'}</i> · {day(request.at)} · by the link “{request.link}” · <span>{STATUS[request.status]}</span>
+                    <i>{request.kind === 'meeting' ? 'Meeting request' : request.form ? 'Message, on the form' : 'Message'}</i> · {day(request.at)} · by the link “{request.link}” · <span>{STAGE[at].toLowerCase()}</span>
                   </small>
                   <p dir="auto">
                     <b>{request.name}</b> · <a href={request.contact.includes('@') ? `mailto:${request.contact}` : `tel:${request.contact}`}>{request.contact}</a>
@@ -166,6 +232,22 @@ export function Visitors() {
                     </button>
                   </div>
                   {request.kind === 'meeting' && request.zone && <small>Times are on your clock. Their zone: {request.zone}.</small>}
+                  {request.status !== 'new' && <small className="trail">{trail(request)}</small>}
+                </div>
+              ))}
+
+              <h3>What visitors said of the page</h3>
+              <p className={rated === 0 ? 'hint' : 'lead'}>
+                {rated === 0
+                  ? `Nothing yet. Once a visitor has left a request, the page asks whether it was easy to use. What they answer shows here without a name, and ${ASSISTANT_NAME} never reads it.`
+                  : `${view.tally.good} of ${rated} found the page easy to use in the last ${view.tally.days} days.`}
+              </p>
+              {view.feedback.map((feedback) => (
+                <div className="change feedback" key={feedback.id} data-rating={feedback.rating}>
+                  <small>
+                    <i>{feedback.rating === 'good' ? 'Easy' : 'Not easy'}</i> · {day(feedback.at)} · by the link “{feedback.link}” · {AFTER[feedback.after]}
+                  </small>
+                  {feedback.words && <p dir="auto">{feedback.words}</p>}
                 </div>
               ))}
 
