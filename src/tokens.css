@@ -1,0 +1,92 @@
+/*
+ * What the private app is drawn with: colour, type, spacing, corners and
+ * shadow, named by what they are for and not by what they look like. The
+ * names are the ones the public door uses (hello/page/tokens.css), so the
+ * two read as one product; the values here are the door's dark ones, since
+ * the app is a night scene the character stands in.
+ *
+ * The rules they serve, kept short:
+ *   - The character and the words come first. Surfaces are quiet, and one
+ *     colour, the accent, is kept for the thing to do next and for what is
+ *     switched on. Green, amber and red say how something stands and
+ *     nothing else.
+ *   - One scale each for type, corners and space. A rule that needs a size
+ *     takes the nearest step and not a number of its own.
+ *   - What floats over the character is a material: dark, see-through and
+ *     blurred, with a hairline edge. What opens over the whole scene is a
+ *     sheet: solid, with a deeper shadow.
+ *   - Anything pressed is at least 44px in one direction under a finger.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, from the scene behind everything to what sits on top of it. */
+  --night: #060b16;
+  --surface: #0b1424;
+  --surface-sunk: #101b2e;
+  --surface-raised: #1a2740;
+  --material: rgb(10 19 34 / 0.72);
+  --scrim: rgb(4 9 18 / 0.6);
+
+  /* Hairlines, and the faint fills of what can be pressed: at rest, pointed at, held down. */
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.16);
+  --fill-1: rgb(255 255 255 / 0.05);
+  --fill-2: rgb(255 255 255 / 0.08);
+  --fill-3: rgb(255 255 255 / 0.12);
+
+  /* Words: what is read, what explains it, and what may be passed over. */
+  --paper: #f1f6fb;
+  --ink: #0f1b2e;
+  --text: var(--paper);
+  --text-soft: #b4c0cf;
+  --text-faint: #8c9aad;
+
+  /* The accent, what is written on it, and washes and edges of it. */
+  --accent: #74ecff;
+  --on-accent: #04202a;
+  --accent-wash: rgb(116 236 255 / 0.1);
+  --accent-wash-strong: rgb(116 236 255 / 0.2);
+  --accent-line: rgb(116 236 255 / 0.36);
+  --accent-line-strong: rgb(116 236 255 / 0.6);
+
+  /* How something stands. */
+  --good: #8ee6a4;
+  --good-wash: rgb(142 230 164 / 0.12);
+  --warn: #ffd27a;
+  --warn-wash: rgb(255 210 122 / 0.12);
+  --wrong: #ffa494;
+  --wrong-wash: rgb(255 164 148 / 0.12);
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 12px 40px rgb(2 6 16 / 0.45);
+  --shadow-3: 0 24px 80px rgb(2 6 16 / 0.6);
+
+  --round-xs: 8px;
+  --round-s: 10px;
+  --round-m: 14px;
+  --round-l: 20px;
+  --round-full: 999px;
+
+  /* Space, in steps of four. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  /* Type: seven steps. Nothing read is smaller than the first; nothing typed into is smaller than 16px on a phone. */
+  --font: system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', 'Geeza Pro', sans-serif;
+  --t-micro: 0.6875rem;
+  --t-caption: 0.75rem;
+  --t-small: 0.8125rem;
+  --t-label: 0.875rem;
+  --t-body: 0.9375rem;
+  --t-title: 1.0625rem;
+  --t-large: 1.375rem;
+
+  --quick: 160ms cubic-bezier(0.2, 0, 0, 1);
+  --target: 44px;
+}

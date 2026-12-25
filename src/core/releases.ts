@@ -17,6 +17,17 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-25',
+    title: 'One look for the app and the visitors\' page',
+    changes: [
+      { kind: 'improved', text: 'The app is now drawn from the same short list of colours, type sizes, corners and spacing as the visitors\' page, so the two read as one. Sizes that differed by a hair from screen to screen are now the same.' },
+      { kind: 'improved', text: 'The typeface is the one your device uses for its own screens, as on the visitors\' page.' },
+      { kind: 'improved', text: 'The headings inside a screen are quiet grey now. The bright colour is kept for what can be pressed and what is switched on, and a toolbar button that is on is tinted as well as outlined.' },
+      { kind: 'improved', text: 'Under a finger, a row of the Menu and the cross that closes a screen are full-size targets, and the small buttons on every screen share one height.' },
+      { kind: 'fixed', text: 'The line of explanation above the tracker on the Visitors screen was indented like a chat bubble.' },
+    ],
+  },
+  {
+    date: '2026-12-25',
     title: 'The visitors\' page redrawn, a tracker for their requests, and what they say of the page',
     changes: [
       { kind: 'improved', text: 'The page your visitors see has been redrawn. It is light or dark with their device, a sheet in the middle of a wide screen and the whole of a phone\'s, and it keeps the line being written above a phone\'s keyboard.' },

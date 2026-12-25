@@ -1,11 +1,9 @@
+/* Colour, type, corners and space are named in tokens.css; a rule here takes a step from there and not a number of its own. */
+@import './tokens.css';
+
 :root {
-  --ink: #0f1b2e;
-  --paper: #f1f6fb;
-  --night: #060b16;
-  --accent: #74ecff;
-  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  color: var(--paper);
-  color-scheme: dark;
+  font-family: var(--font);
+  color: var(--text);
 }
 
 * {
@@ -84,7 +82,7 @@ body {
   border-radius: 0.9rem 0.9rem 0.25rem 0.9rem;
   background: rgb(22 50 68 / 0.88);
   color: rgb(255 255 255 / 0.85);
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   line-height: 1.4;
 }
 
@@ -102,8 +100,8 @@ body {
 .exchange .said {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  border-radius: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round-m);
   background: rgb(6 11 22 / 0.86);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -142,7 +140,7 @@ body {
 }
 
 .exchange .said button:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--fill-3);
   color: #fff;
 }
 
@@ -162,10 +160,10 @@ body {
 .exchange .working {
   margin: 0;
   padding: 0.3rem 0.85rem;
-  border-radius: 1.1rem;
+  border-radius: var(--round-l);
   background: rgb(6 11 22 / 0.8);
   color: rgb(255 255 255 / 0.9);
-  font-size: 0.92rem;
+  font-size: var(--t-body);
   animation: working 1.6s ease-in-out infinite;
 }
 
@@ -179,7 +177,7 @@ body {
   width: max-content;
   max-width: 100%;
   padding: 0.25rem 0.9rem;
-  border-radius: 0.45rem;
+  border-radius: var(--round-xs);
   background: rgb(4 8 16 / 0.72);
   color: #fff;
   font-size: clamp(1.1rem, 0.95rem + 0.8vw, 1.65rem);
@@ -241,9 +239,9 @@ body {
   gap: 0.35rem;
   width: min(36rem, calc(100vw - 2rem));
   padding: 0.4rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
+  border: 1px solid var(--line-strong);
   border-radius: 1.7rem;
-  background: rgb(10 19 34 / 0.65);
+  background: var(--material);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 12px 40px rgb(2 6 16 / 0.5);
@@ -255,7 +253,7 @@ body {
 
 /* In discussion mode the box is edged in the accent colour, so the mode is visible where the typing happens. */
 .composer[data-mode='discuss'] {
-  border-color: rgb(116 236 255 / 0.55);
+  border-color: var(--accent-line-strong);
 }
 
 .composer[data-drop='true'] {
@@ -291,7 +289,7 @@ body {
 
 .composer textarea::placeholder {
   overflow: hidden;
-  color: rgb(241 246 251 / 0.55);
+  color: var(--text-faint);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -303,9 +301,9 @@ body {
   gap: 0.4rem;
   margin: 0.1rem 0.2rem 0;
   padding: 0.25rem 0.35rem 0.25rem 0.8rem;
-  border-radius: 1rem;
-  background: rgb(255 255 255 / 0.08);
-  font-size: 0.9rem;
+  border-radius: var(--round-l);
+  background: var(--fill-2);
+  font-size: var(--t-label);
 }
 
 .composer .attached span {
@@ -320,14 +318,14 @@ body {
   width: 1.7rem;
   height: 1.7rem;
   background: none;
-  color: rgb(241 246 251 / 0.7);
+  color: var(--text-soft);
   font: inherit;
-  font-size: 1.1rem;
+  font-size: var(--t-title);
   line-height: 1;
 }
 
 .composer .attached button:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--fill-3);
   color: #fff;
 }
 
@@ -340,7 +338,7 @@ body {
   border: 0;
   border-radius: 50%;
   background: var(--accent);
-  color: #06202a;
+  color: var(--on-accent);
   cursor: pointer;
   transition:
     opacity 0.2s ease,
@@ -350,12 +348,12 @@ body {
 .composer button.quiet,
 .composer button.attach,
 .composer button.mic {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--fill-2);
   color: var(--paper);
 }
 
 .composer button.quiet[aria-pressed='false'] {
-  color: rgb(241 246 251 / 0.45);
+  color: var(--text-faint);
 }
 
 .composer button.mic[data-live='true'] {
@@ -443,9 +441,9 @@ body {
 
 .toggles button {
   padding: 0.55rem 1.1rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
-  background: rgb(10 19 34 / 0.65);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
+  background: var(--material);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   color: inherit;
@@ -454,8 +452,10 @@ body {
   cursor: pointer;
 }
 
+/* What is switched on is washed in the accent as well as edged in it, so it reads at a glance and not only by its outline. */
 .toggles button[aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: var(--accent-line-strong);
+  background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--material);
   color: var(--accent);
 }
 
@@ -487,12 +487,12 @@ body {
 .findings {
   flex: none;
   padding: 0.9rem 1rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 1.1rem;
-  background: rgb(10 19 34 / 0.72);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-l);
+  background: var(--material);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 12px 40px rgb(2 6 16 / 0.45);
+  box-shadow: var(--shadow-2);
   animation: card-in 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 
@@ -501,10 +501,10 @@ body {
   min-width: 1.35rem;
   margin-left: 0.45rem;
   padding: 0 0.35rem;
-  border-radius: 999px;
+  border-radius: var(--round-full);
   background: var(--accent);
-  color: #06121f;
-  font-size: 0.78rem;
+  color: var(--on-accent);
+  font-size: var(--t-caption);
   line-height: 1.35rem;
   text-align: center;
   /* Taller than the label beside it; this keeps a button with a count the same height as one without. */
@@ -513,18 +513,18 @@ body {
 
 .findings details {
   margin-top: 0.5rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round-m);
 }
 
 .findings details[open] {
-  border-color: rgb(116 236 255 / 0.4);
+  border-color: var(--accent-line);
 }
 
 .findings summary {
   display: block;
   padding: 0.55rem 0.7rem;
-  border-radius: 0.8rem;
+  border-radius: var(--round-m);
   cursor: pointer;
   list-style: none;
 }
@@ -534,7 +534,7 @@ body {
 }
 
 .findings summary:hover {
-  background: rgb(255 255 255 / 0.06);
+  background: var(--fill-2);
 }
 
 .findings summary:focus-visible,
@@ -545,12 +545,12 @@ body {
 
 .findings summary strong {
   display: block;
-  font-size: 0.97rem;
+  font-size: var(--t-body);
   line-height: 1.3;
 }
 
 .findings summary span {
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--accent);
   opacity: 0.85;
 }
@@ -565,7 +565,7 @@ body {
 
 .findings .note {
   margin: 0.2rem 0.7rem 0;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   line-height: 1.45;
   opacity: 0.85;
 }
@@ -582,12 +582,12 @@ body {
 
 .findings .actions button {
   padding: 0.35rem 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   cursor: pointer;
 }
 
@@ -601,7 +601,7 @@ body {
   align-items: center;
   justify-content: space-between;
   margin: 0;
-  font-size: 0.78rem;
+  font-size: var(--t-caption);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
@@ -632,12 +632,12 @@ body {
 
 .findings h2 button:hover {
   opacity: 1;
-  background: rgb(255 255 255 / 0.08);
+  background: var(--fill-2);
 }
 
 .findings .query {
   margin: 0.35rem 0 0;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   opacity: 0.65;
 }
 
@@ -652,13 +652,13 @@ body {
 .findings a {
   display: block;
   padding: 0.5rem 0.6rem;
-  border-radius: 0.7rem;
+  border-radius: var(--round-s);
   color: inherit;
   text-decoration: none;
 }
 
 .findings a:hover {
-  background: rgb(255 255 255 / 0.07);
+  background: var(--fill-2);
 }
 
 .findings a strong {
@@ -667,13 +667,13 @@ body {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  font-size: 0.95rem;
+  font-size: var(--t-body);
   font-weight: 600;
   line-height: 1.3;
 }
 
 .findings a span {
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--accent);
   opacity: 0.85;
 }
@@ -702,12 +702,12 @@ body {
 .card {
   flex: none;
   padding: 0.9rem 1rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 1.1rem;
-  background: rgb(10 19 34 / 0.72);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-l);
+  background: var(--material);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 12px 40px rgb(2 6 16 / 0.45);
+  box-shadow: var(--shadow-2);
   animation: card-in 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
   transition:
     border-color 0.25s ease,
@@ -733,11 +733,11 @@ body {
   justify-content: space-between;
   align-items: baseline;
   margin: 0 0 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgb(241 246 251 / 0.7);
+  color: var(--text-soft);
 }
 
 .card h2 span {
@@ -764,7 +764,7 @@ body {
   margin: -0.2rem auto -0.2rem -0.3rem;
   padding: 0.2rem 0.4rem 0.2rem 0.3rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--round-xs);
   background: none;
   color: inherit;
   font: inherit;
@@ -774,7 +774,7 @@ body {
 }
 
 .card h2 button.fold:hover {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--fill-2);
 }
 
 .card h2 button.fold svg {
@@ -806,7 +806,7 @@ body {
   align-self: center;
   margin: -0.3rem -0.45rem -0.3rem 0;
   padding: 0.3rem 0.45rem;
-  border-radius: 0.4rem;
+  border-radius: var(--round-xs);
   color: rgb(241 246 251 / 0.32);
   cursor: grab;
   /* A finger on the grip moves the card, not the page. */
@@ -862,7 +862,7 @@ body[data-arranging] .board-col {
   position: fixed;
   z-index: 40;
   display: none;
-  border-radius: 999px;
+  border-radius: var(--round-full);
   background: var(--accent);
   box-shadow: 0 0 14px rgb(116 236 255 / 0.75);
   pointer-events: none;
@@ -874,7 +874,7 @@ body[data-arranging] .board-col {
 
 .card h3 {
   margin: 0.7rem 0 0;
-  font-size: 0.72rem;
+  font-size: var(--t-caption);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.55;
@@ -890,7 +890,7 @@ body[data-arranging] .board-col {
 }
 
 .card h3[data-group='overdue'] {
-  color: #ff9d8a;
+  color: var(--wrong);
   opacity: 1;
 }
 
@@ -903,7 +903,7 @@ body[data-arranging] .board-col {
 }
 
 .card ul[data-group='overdue'] time {
-  color: #ff9d8a;
+  color: var(--wrong);
 }
 
 /* By date or by name. */
@@ -912,11 +912,11 @@ body[data-arranging] .board-col {
   margin-right: 0.3rem;
   padding: 0.05rem 0.45rem;
   border: 1px solid rgb(241 246 251 / 0.25);
-  border-radius: 999px;
+  border-radius: var(--round-full);
   background: none;
-  color: rgb(241 246 251 / 0.6);
+  color: var(--text-faint);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: var(--t-micro);
   letter-spacing: 0.04em;
   cursor: pointer;
 }
@@ -931,7 +931,7 @@ body[data-arranging] .board-col {
 }
 
 .card[data-kind='task'] h2 {
-  color: #ffd27a;
+  color: var(--warn);
 }
 
 .card[data-kind='reminder'] h2 {
@@ -939,7 +939,7 @@ body[data-arranging] .board-col {
 }
 
 .card h2 span {
-  color: rgb(241 246 251 / 0.6);
+  color: var(--text-faint);
 }
 
 .date-card {
@@ -974,7 +974,7 @@ body[data-arranging] .board-col {
 }
 
 .date-card span {
-  color: rgb(241 246 251 / 0.7);
+  color: var(--text-soft);
 }
 
 .date-card time {
@@ -1015,16 +1015,16 @@ body[data-arranging] .board-col {
 }
 
 .card li[data-done='true'] label span {
-  color: rgb(241 246 251 / 0.45);
+  color: var(--text-faint);
   text-decoration: line-through;
 }
 
 .card li time {
   display: block;
   margin-top: 0.05rem;
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   font-variant-numeric: tabular-nums;
-  color: rgb(241 246 251 / 0.65);
+  color: var(--text-soft);
 }
 
 .card li button {
@@ -1034,7 +1034,7 @@ body[data-arranging] .board-col {
   border: 0;
   border-radius: 50%;
   background: none;
-  color: rgb(241 246 251 / 0.62);
+  color: var(--text-soft);
   font: inherit;
   line-height: 1;
   cursor: pointer;
@@ -1050,7 +1050,7 @@ body[data-arranging] .board-col {
   .card li button {
     width: 2.4rem;
     height: 2.4rem;
-    font-size: 1.1rem;
+    font-size: var(--t-title);
   }
 }
 
@@ -1061,11 +1061,11 @@ body[data-arranging] .board-col {
   margin: 0 0 0.5rem -0.45rem;
   padding: 0.2rem 0.45rem;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--round-s);
   background: none;
-  color: rgb(241 246 251 / 0.55);
+  color: var(--text-faint);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   cursor: pointer;
 }
 
@@ -1082,7 +1082,7 @@ body[data-arranging] .board-col {
 }
 
 .card button.finished:hover {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--fill-2);
   color: var(--paper);
 }
 
@@ -1093,9 +1093,9 @@ body[data-arranging] .board-col {
   gap: 0.5rem;
   margin: 0 0 0.6rem;
   padding: 0.3rem 0.35rem 0.3rem 0.7rem;
-  border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.07);
-  font-size: 0.88rem;
+  border-radius: var(--round-s);
+  background: var(--fill-2);
+  font-size: var(--t-label);
 }
 
 .card .undo span {
@@ -1110,7 +1110,7 @@ body[data-arranging] .board-col {
   flex: none;
   padding: 0.25rem 0.6rem;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--round-s);
   background: none;
   color: var(--accent);
   font: inherit;
@@ -1119,11 +1119,11 @@ body[data-arranging] .board-col {
 }
 
 .card .undo button:hover {
-  background: rgb(116 236 255 / 0.12);
+  background: var(--accent-wash);
 }
 
 .card li button:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--fill-3);
   color: var(--paper);
 }
 
@@ -1132,12 +1132,12 @@ body[data-arranging] .board-col {
 }
 
 .card li button.star[aria-pressed='true'] {
-  color: #ffd27a;
+  color: var(--warn);
 }
 
 .card .empty {
   margin: 0 0 0.6rem;
-  color: rgb(241 246 251 / 0.5);
+  color: var(--text-faint);
 }
 
 .card form {
@@ -1149,12 +1149,12 @@ body[data-arranging] .board-col {
 .card form input {
   min-width: 0;
   padding: 0.4rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 0.6rem;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: var(--t-body);
 }
 
 .card form input:not([type='time']) {
@@ -1170,7 +1170,7 @@ body[data-arranging] .board-col {
 }
 
 .card form input::placeholder {
-  color: rgb(241 246 251 / 0.45);
+  color: var(--text-faint);
 }
 
 .card form button {
@@ -1178,9 +1178,9 @@ body[data-arranging] .board-col {
   width: 2.1rem;
   min-height: 2.1rem;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--round-s);
   background: var(--accent);
-  color: #06202a;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -1266,10 +1266,10 @@ body[data-arranging] .board-col {
   flex-direction: column;
   width: min(46rem, 100%);
   height: min(52rem, 100%);
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 1.25rem;
-  background: #0a1322;
-  box-shadow: 0 24px 80px rgb(2 6 16 / 0.6);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
   outline: none;
   overflow: hidden;
 }
@@ -1279,21 +1279,23 @@ body[data-arranging] .board-col {
   align-items: center;
   gap: 0.75rem;
   padding: 0.9rem 1rem 0.9rem 1.25rem;
-  border-bottom: 1px solid rgb(255 255 255 / 0.1);
+  border-bottom: 1px solid var(--line);
 }
 
 .history header h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--t-title);
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
 .history header input {
   flex: 1;
   min-width: 0;
   padding: 0.5rem 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
 }
@@ -1318,7 +1320,7 @@ body[data-arranging] .board-col {
 
 .history header button:hover {
   opacity: 1;
-  background: rgb(255 255 255 / 0.08);
+  background: var(--fill-2);
 }
 
 .history header input:focus-visible,
@@ -1338,31 +1340,37 @@ body[data-arranging] .board-col {
 .history .hint {
   margin: 2rem 0;
   text-align: center;
-  opacity: 0.65;
+  color: var(--text-faint);
 }
 
+/* A section's name is quiet: the accent is kept for what can be done. */
 .history h3 {
-  margin: 1.1rem 0 0.5rem;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
+  margin: 1.5rem 0 0.5rem;
+  font-size: var(--t-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--text-faint);
+}
+
+.history-body > h3:first-child {
+  margin-top: 0.9rem;
 }
 
 .history details {
   margin-bottom: 0.5rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round-m);
 }
 
 .history details[open] {
-  border-color: rgb(116 236 255 / 0.35);
+  border-color: var(--accent-line);
 }
 
 .history summary {
   display: block;
   padding: 0.65rem 0.9rem;
-  border-radius: 0.9rem;
+  border-radius: var(--round-m);
   cursor: pointer;
   list-style: none;
 }
@@ -1372,7 +1380,7 @@ body[data-arranging] .board-col {
 }
 
 .history summary:hover {
-  background: rgb(255 255 255 / 0.05);
+  background: var(--fill-1);
 }
 
 .history summary strong {
@@ -1384,7 +1392,7 @@ body[data-arranging] .board-col {
 }
 
 .history summary span {
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   opacity: 0.65;
 }
 
@@ -1410,7 +1418,7 @@ body[data-arranging] .board-col {
   margin: 0;
   max-width: 85%;
   padding: 0.6rem 0.85rem;
-  border-radius: 1rem;
+  border-radius: var(--round-l);
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1419,14 +1427,14 @@ body[data-arranging] .board-col {
 .history p small {
   display: block;
   margin-bottom: 0.15rem;
-  font-size: 0.75rem;
+  font-size: var(--t-caption);
   opacity: 0.65;
 }
 
 .history .you {
   justify-self: end;
   border-bottom-right-radius: 0.3rem;
-  background: rgb(116 236 255 / 0.14);
+  background: var(--accent-wash);
 }
 
 .history .them {
@@ -1444,24 +1452,24 @@ body[data-arranging] .board-col {
 
 .history .deeds li {
   padding: 0.2rem 0.65rem;
-  border: 1px solid rgb(116 236 255 / 0.3);
-  border-radius: 999px;
-  font-size: 0.8rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--round-full);
+  font-size: var(--t-small);
   color: var(--accent);
 }
 
 .history .trouble {
   padding: 0;
-  font-size: 0.82rem;
-  color: #ffb4a8;
+  font-size: var(--t-small);
+  color: var(--wrong);
 }
 
 .history .older {
   display: block;
   margin: 1rem auto 0;
   padding: 0.5rem 1.1rem;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
   background: none;
   color: inherit;
   font: inherit;
@@ -1488,20 +1496,20 @@ body[data-arranging] .board-col {
 }
 
 .history .deeds li[data-failed='true'] {
-  border-color: rgb(255 255 255 / 0.2);
+  border-color: var(--line-strong);
   color: inherit;
   opacity: 0.6;
 }
 
 /* The "repeat every day" switch in a card's add form looks off until pressed. */
 .card form button.repeat {
-  background: rgb(255 255 255 / 0.08);
-  color: rgb(241 246 251 / 0.55);
+  background: var(--fill-2);
+  color: var(--text-faint);
   font-weight: 400;
 }
 
 .card form button.repeat[aria-pressed='true'] {
-  background: rgb(116 236 255 / 0.2);
+  background: var(--accent-wash-strong);
   color: var(--accent);
 }
 
@@ -1513,8 +1521,8 @@ body[data-arranging] .board-col {
   gap: 0.6rem;
   margin: 0;
   padding-top: 0.6rem;
-  border-top: 1px solid rgb(255 255 255 / 0.1);
-  font-size: 0.9rem;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-label);
 }
 
 .date-card .weather strong {
@@ -1598,10 +1606,10 @@ body[data-arranging] .board-col {
   overflow-y: auto;
   scrollbar-width: thin;
   padding: 0.35rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 1rem;
-  background: #0c1728;
-  box-shadow: 0 16px 48px rgb(2 6 16 / 0.6);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-l);
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
 }
 
 .toggles .menu button {
@@ -1612,7 +1620,7 @@ body[data-arranging] .board-col {
   width: 100%;
   padding: 0.55rem 0.8rem;
   border: 0;
-  border-radius: 0.7rem;
+  border-radius: var(--round-s);
   background: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -1628,15 +1636,27 @@ body[data-arranging] .board-col {
 
 .menu .menu-head {
   padding: 0.5rem 0.8rem 0.25rem;
-  font-size: 0.68rem;
+  font-size: var(--t-micro);
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: rgb(241 246 251 / 0.5);
+  color: var(--text-faint);
 }
 
 .toggles .menu button:hover {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--fill-2);
+}
+
+/* Under a finger, a row of the menu and the way out of a screen are a full target. */
+@media (pointer: coarse) {
+  .toggles .menu button {
+    min-height: var(--target);
+  }
+
+  .history header button {
+    width: var(--target);
+    height: var(--target);
+  }
 }
 
 .toggles .menu button span {
@@ -1677,7 +1697,7 @@ body[data-arranging] .board-col {
 
   .tabs button {
     padding: 0.42rem 0.8rem;
-    font-size: 0.9rem;
+    font-size: var(--t-label);
   }
 
   .toggles .switches {
@@ -1711,7 +1731,7 @@ body[data-arranging] .board-col {
 
 .toggles .switches button {
   padding: 0.3rem 0.7rem;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   font-weight: 500;
   opacity: 0.55;
 }
@@ -1744,8 +1764,8 @@ body[data-arranging] .board-col {
   align-items: flex-start;
   gap: 0.5rem;
   padding: 0.55rem 0.5rem 0.55rem 0.85rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round-m);
   line-height: 1.4;
 }
 
@@ -1762,7 +1782,7 @@ body[data-arranging] .board-col {
   border-radius: 50%;
   background: none;
   color: inherit;
-  font-size: 1.1rem;
+  font-size: var(--t-title);
   line-height: 1;
   cursor: pointer;
   opacity: 0.5;
@@ -1770,23 +1790,23 @@ body[data-arranging] .board-col {
 
 .memory .memories button:hover {
   opacity: 1;
-  background: rgb(255 255 255 / 0.08);
+  background: var(--fill-2);
 }
 
 .memory-add {
   display: flex;
   gap: 0.4rem;
   padding: 0.8rem 1.25rem;
-  border-top: 1px solid rgb(255 255 255 / 0.1);
+  border-top: 1px solid var(--line);
 }
 
 .memory-add select,
 .memory-add input,
 .memory-add button {
   padding: 0.5rem 0.8rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
 }
@@ -1803,7 +1823,7 @@ body[data-arranging] .board-col {
 .memory-add button {
   border-color: transparent;
   background: var(--accent);
-  color: #06202a;
+  color: var(--on-accent);
   font-weight: 700;
   cursor: pointer;
 }
@@ -1814,7 +1834,7 @@ body[data-arranging] .board-col {
 }
 
 .memory header .spacer {
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   text-align: right;
   opacity: 0.7;
 }
@@ -1823,9 +1843,9 @@ body[data-arranging] .board-col {
   width: auto;
   height: auto;
   padding: 0.4rem 0.85rem;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: 999px;
-  font-size: 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
+  font-size: var(--t-label);
   white-space: nowrap;
 }
 
@@ -1840,12 +1860,12 @@ body[data-arranging] .board-col {
 .jobs input[type='date'],
 .jobs textarea {
   padding: 0.4rem 0.8rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
 }
 
 .jobs header button {
@@ -1861,13 +1881,13 @@ body[data-arranging] .board-col {
 }
 
 .jobs button:hover {
-  background: rgb(255 255 255 / 0.12);
+  background: var(--fill-3);
 }
 
 .jobs button.primary {
   border-color: transparent;
   background: var(--accent);
-  color: #06202a;
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -1884,7 +1904,7 @@ body[data-arranging] .board-col {
 
 .jobs button.quiet:hover {
   opacity: 1;
-  color: #ffb4a8;
+  color: var(--wrong);
 }
 
 .jobs select option {
@@ -1927,7 +1947,7 @@ body[data-arranging] .board-col {
 
 .jobs .resume-edit span {
   flex: 1;
-  font-size: 0.85rem;
+  font-size: var(--t-label);
   opacity: 0.7;
 }
 
@@ -1940,7 +1960,7 @@ body[data-arranging] .board-col {
 .jobs .job label {
   display: grid;
   gap: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--t-caption);
   opacity: 0.85;
 }
 
@@ -1951,22 +1971,22 @@ body[data-arranging] .board-col {
 .jobs .job a.download {
   justify-self: start;
   padding: 0.5rem 0.9rem;
-  border: 1px solid rgb(116 236 255 / 0.4);
-  border-radius: 0.7rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--round-s);
   font-weight: 600;
   text-decoration: none;
 }
 
 .jobs .job a.download:hover {
-  background: rgb(116 236 255 / 0.1);
+  background: var(--accent-wash);
 }
 
 .jobs .note {
   display: grid;
   gap: 0.5rem;
   padding: 0.7rem 0.85rem;
-  border-radius: 0.8rem;
-  background: rgb(255 255 255 / 0.05);
+  border-radius: var(--round-m);
+  background: var(--fill-1);
 }
 
 .jobs .words {
@@ -1984,12 +2004,12 @@ body[data-arranging] .board-col {
 
 .jobs details.inner summary {
   padding: 0.5rem 0.85rem;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
 }
 
 .jobs details.inner .words {
   padding: 0 0.85rem 0.85rem;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   opacity: 0.9;
 }
 
@@ -2015,10 +2035,10 @@ body[data-arranging] .board-col {
 
 .ideas li {
   padding: 0.8rem 0.9rem 0.6rem 1rem;
-  border: 1px solid rgb(116 236 255 / 0.3);
+  border: 1px solid var(--accent-line);
   border-left: 3px solid var(--accent);
-  border-radius: 0.9rem;
-  background: rgb(116 236 255 / 0.05);
+  border-radius: var(--round-m);
+  background: var(--accent-wash);
 }
 
 .ideas li p {
@@ -2041,17 +2061,17 @@ body[data-arranging] .board-col {
 
 .ideas li button {
   padding: 0.3rem 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--t-label);
   cursor: pointer;
 }
 
 .ideas li button:hover {
-  background: rgb(255 255 255 / 0.12);
+  background: var(--fill-3);
 }
 
 .ideas li button.quiet {
@@ -2062,12 +2082,12 @@ body[data-arranging] .board-col {
 
 .ideas li button.quiet:hover {
   opacity: 1;
-  color: #ffb4a8;
+  color: var(--wrong);
 }
 
 .news section {
   padding: 0.2rem 0 0.9rem;
-  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  border-bottom: 1px solid var(--line);
 }
 
 .news section:last-child {
@@ -2077,16 +2097,16 @@ body[data-arranging] .board-col {
 .news h3 span {
   margin-left: 0.5rem;
   padding: 0.05rem 0.45rem;
-  border-radius: 999px;
+  border-radius: var(--round-full);
   background: var(--accent);
-  color: #06121f;
+  color: var(--on-accent);
   letter-spacing: 0;
   text-transform: none;
 }
 
 .news h4 {
   margin: 0 0 0.55rem;
-  font-size: 1.05rem;
+  font-size: var(--t-title);
 }
 
 .news ul {
@@ -2104,7 +2124,7 @@ body[data-arranging] .board-col {
 .news li b {
   flex: none;
   width: 4.6rem;
-  font-size: 0.72rem;
+  font-size: var(--t-caption);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--accent);
@@ -2127,7 +2147,7 @@ body[data-arranging] .board-col {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
 }
 
 .jobs .search-edit input[type='checkbox'] {
@@ -2135,9 +2155,9 @@ body[data-arranging] .board-col {
 }
 
 .jobs details.find {
-  border-color: rgb(116 236 255 / 0.3);
+  border-color: var(--accent-line);
   border-left: 3px solid var(--accent);
-  background: rgb(116 236 255 / 0.04);
+  background: var(--accent-wash);
 }
 
 /* How old the posting is. One past a week is marked: it may be gone. */
@@ -2173,9 +2193,9 @@ body[data-arranging] .board-col {
   align-items: flex-start;
   gap: 0.25rem;
   padding: 0.7rem 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 0.9rem;
-  background: rgb(255 255 255 / 0.04);
+  border: 1px solid var(--line);
+  border-radius: var(--round-m);
+  background: var(--fill-1);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -2183,7 +2203,7 @@ body[data-arranging] .board-col {
 }
 
 .usage .model button:hover {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--fill-2);
 }
 
 .usage .model button[aria-pressed='true'] {
@@ -2196,7 +2216,7 @@ body[data-arranging] .board-col {
 }
 
 .usage .model strong {
-  font-size: 1.05rem;
+  font-size: var(--t-title);
 }
 
 .usage .totals {
@@ -2208,13 +2228,13 @@ body[data-arranging] .board-col {
 
 .usage .totals div {
   padding: 0.7rem 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 0.9rem;
-  background: rgb(255 255 255 / 0.04);
+  border: 1px solid var(--line);
+  border-radius: var(--round-m);
+  background: var(--fill-1);
 }
 
 .usage dt {
-  font-size: 0.74rem;
+  font-size: var(--t-caption);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.65;
@@ -2229,7 +2249,7 @@ body[data-arranging] .board-col {
 
 .usage section {
   padding: 0.9rem 0 0.7rem;
-  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  border-bottom: 1px solid var(--line);
 }
 
 .usage h3 {
@@ -2250,7 +2270,7 @@ body[data-arranging] .board-col {
 .usage table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2262,7 +2282,7 @@ body[data-arranging] .board-col {
 }
 
 .usage thead th {
-  font-size: 0.72rem;
+  font-size: var(--t-caption);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   opacity: 0.6;
@@ -2308,7 +2328,7 @@ body[data-arranging] .board-col {
   margin: 0;
   padding: 0.9rem 0 0.9rem;
   border: 0;
-  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  border-bottom: 1px solid var(--line);
 }
 
 .voice fieldset:last-child {
@@ -2325,7 +2345,7 @@ body[data-arranging] .board-col {
   width: 100%;
   margin-bottom: 0.65rem;
   padding: 0;
-  font-size: 0.74rem;
+  font-size: var(--t-caption);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2366,7 +2386,7 @@ body[data-arranging] .board-col {
 .voice small {
   display: block;
   margin-top: 0.15rem;
-  font-size: 0.86rem;
+  font-size: var(--t-label);
   line-height: 1.4;
   opacity: 0.7;
 }
@@ -2379,7 +2399,7 @@ body[data-arranging] .board-col {
 
 .voice .status[data-status='blocked'],
 .voice .status[data-status='failed'] {
-  color: #ffb4a8;
+  color: var(--wrong);
 }
 
 .voice .status button {
@@ -2406,18 +2426,18 @@ body[data-arranging] .board-col {
 .voice .acts button {
   padding: 0.35rem 0.8rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--t-label);
   color: var(--paper);
-  background: rgb(255 255 255 / 0.07);
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
+  background: var(--fill-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
   cursor: pointer;
 }
 
 .voice .acts button:hover,
 .voice .acts button:focus-visible {
-  background: rgb(116 236 255 / 0.16);
-  border-color: rgb(116 236 255 / 0.5);
+  background: var(--accent-wash-strong);
+  border-color: var(--accent-line-strong);
 }
 
 .voice .choices {
@@ -2446,14 +2466,14 @@ body[data-arranging] .board-col {
 .voice .choices span {
   display: block;
   padding: 0.4rem 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
-  font-size: 0.92rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
+  font-size: var(--t-body);
 }
 
 .voice .choices input:checked + span {
   border-color: var(--accent);
-  background: rgb(116 236 255 / 0.14);
+  background: var(--accent-wash);
   color: var(--accent);
 }
 
@@ -2493,18 +2513,18 @@ body[data-arranging] .board-col {
 
 .activity .choices button {
   padding: 0.35rem 0.85rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   cursor: pointer;
 }
 
 .activity .choices button[aria-pressed='true'] {
   border-color: var(--accent);
-  background: rgb(116 236 255 / 0.14);
+  background: var(--accent-wash);
   color: var(--accent);
 }
 
@@ -2515,12 +2535,12 @@ body[data-arranging] .board-col {
   align-items: center;
   gap: 0.1rem 0.75rem;
   padding: 0.55rem 0;
-  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+  border-bottom: 1px solid var(--line);
 }
 
 .activity .change small {
   grid-column: 1;
-  font-size: 0.78rem;
+  font-size: var(--t-caption);
   opacity: 0.7;
 }
 
@@ -2553,18 +2573,18 @@ body[data-arranging] .board-col {
 
 .activity .change > button {
   padding: 0.3rem 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
   background: none;
   color: var(--accent);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   font-weight: 600;
   cursor: pointer;
 }
 
 .activity .change > button:hover {
-  background: rgb(116 236 255 / 0.12);
+  background: var(--accent-wash);
 }
 
 .activity .change > button:disabled {
@@ -2573,7 +2593,7 @@ body[data-arranging] .board-col {
 }
 
 .activity .change > em {
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   font-style: normal;
   opacity: 0.6;
 }
@@ -2618,9 +2638,9 @@ body[data-arranging] .board-col {
   align-items: flex-start;
   gap: 0.25rem;
   padding: 0.3rem 0.35rem 0.3rem 0;
-  border: 1px solid rgb(255 255 255 / 0.16);
+  border: 1px solid var(--line-strong);
   border-left: 3px solid var(--accent);
-  border-radius: 0.9rem;
+  border-radius: var(--round-m);
   background: #0d1829;
   box-shadow: 0 12px 40px rgb(2 6 16 / 0.55);
   pointer-events: auto;
@@ -2643,18 +2663,18 @@ body[data-arranging] .board-col {
   gap: 0.15rem;
   padding: 0.4rem 0.4rem 0.4rem 0.8rem;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--round-s);
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   line-height: 1.35;
   text-align: left;
   cursor: pointer;
 }
 
 .toast-body strong {
-  font-size: 0.74rem;
+  font-size: var(--t-caption);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--accent);
@@ -2674,7 +2694,7 @@ body[data-arranging] .board-col {
 }
 
 .toast-body .trouble {
-  color: #ffb4a8;
+  color: var(--wrong);
 }
 
 .toast-actions {
@@ -2690,11 +2710,11 @@ body[data-arranging] .board-col {
   min-height: 2rem;
   padding: 0.25rem 0.6rem;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--round-s);
   background: none;
   color: var(--accent);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -2702,13 +2722,13 @@ body[data-arranging] .board-col {
 
 .toast-actions button:last-child {
   color: inherit;
-  font-size: 1.1rem;
+  font-size: var(--t-title);
   font-weight: 400;
   opacity: 0.7;
 }
 
 .toast-actions button:hover {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--fill-2);
 }
 
 .toast-actions button:disabled {
@@ -2726,13 +2746,13 @@ body[data-arranging] .board-col {
 .toast-skip {
   align-self: flex-end;
   padding: 0.3rem 0.8rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
   background: #0d1829;
   box-shadow: 0 8px 24px rgb(2 6 16 / 0.45);
   color: inherit;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   font-weight: 600;
   cursor: pointer;
   pointer-events: auto;
@@ -2763,14 +2783,14 @@ body[data-arranging] .board-col {
 
 /* Whatever is lit gets rounded corners, unless it has corners of its own. */
 :where([data-spot]) {
-  border-radius: 0.5rem;
+  border-radius: var(--round-xs);
 }
 
 /* The two parts that share the training panel get a little room, so the ring does not sit on their lettering. */
 .training > [data-region] {
   margin: -0.45rem;
   padding: 0.45rem;
-  border-radius: 0.7rem;
+  border-radius: var(--round-s);
 }
 
 .training > [data-region] + [data-region] {
@@ -2778,7 +2798,7 @@ body[data-arranging] .board-col {
 }
 
 .usage .totals[data-region] {
-  border-radius: 0.7rem;
+  border-radius: var(--round-s);
 }
 
 /* What a tour is on: lit for as long as the assistant speaks of it. */
@@ -2794,7 +2814,7 @@ body[data-arranging] .board-col {
  * ring alone: it is a panel with a surface of its own, which a tint would replace.
  */
 [data-spot='tour']:not([data-region]) {
-  background-color: rgb(116 236 255 / 0.14);
+  background-color: var(--accent-wash);
 }
 
 /*
@@ -2823,8 +2843,8 @@ body[data-arranging] .board-col {
   gap: 0.3rem;
   max-width: calc(100% - 1rem);
   padding: 0.35rem 0.4rem 0.35rem 0.9rem;
-  border: 1px solid rgb(116 236 255 / 0.35);
-  border-radius: 999px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--round-full);
   background: rgb(8 16 31 / 0.94);
   box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.45);
   transform: translateX(-50%);
@@ -2846,7 +2866,7 @@ body[data-arranging] .board-col {
 .tour-place {
   display: grid;
   margin-right: 0.35rem;
-  font-size: 0.85rem;
+  font-size: var(--t-label);
   font-weight: 600;
   line-height: 1.15;
   white-space: nowrap;
@@ -2880,12 +2900,12 @@ body[data-arranging] .board-col {
 
 .tour-bar button {
   padding: 0.4rem 0.7rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   cursor: pointer;
 }
 
@@ -2907,12 +2927,12 @@ body[data-arranging] .board-col {
 
   .tour-bar button {
     padding: 0.4rem 0.5rem;
-    font-size: 0.75rem;
+    font-size: var(--t-caption);
   }
 
   .tour-place {
     margin: 0 0.2rem 0 0.4rem;
-    font-size: 0.75rem;
+    font-size: var(--t-caption);
   }
 }
 
@@ -2931,7 +2951,7 @@ body[data-arranging] .board-col {
 }
 
 :where([data-fresh]) {
-  border-radius: 0.5rem;
+  border-radius: var(--round-xs);
 }
 
 [data-region][data-spot='true'],
@@ -2954,7 +2974,7 @@ body[data-arranging] .board-col {
 @keyframes spot {
   0%,
   70% {
-    background-color: rgb(116 236 255 / 0.14);
+    background-color: var(--accent-wash);
     box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
   }
 
@@ -2973,7 +2993,7 @@ body[data-arranging] .board-col {
 
   [data-spot='true']:not([data-region]),
   [data-fresh]:not([data-region], [data-panel]) {
-    background-color: rgb(116 236 255 / 0.14);
+    background-color: var(--accent-wash);
   }
 }
 
@@ -3178,9 +3198,9 @@ body[data-arranging] .board-col {
 .health section {
   min-width: 0;
   padding: 0.9rem 1rem 1rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 1rem;
-  background: rgb(255 255 255 / 0.03);
+  border: 1px solid var(--line);
+  border-radius: var(--round-l);
+  background: var(--fill-1);
 }
 
 .health .history-body {
@@ -3206,7 +3226,7 @@ body[data-arranging] .board-col {
 
 .health .label {
   display: block;
-  font-size: 0.74rem;
+  font-size: var(--t-caption);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-2);
@@ -3221,7 +3241,7 @@ body[data-arranging] .board-col {
   max-width: none;
   margin: 0.5rem 0 0;
   padding: 0;
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   line-height: 1.4;
 }
 
@@ -3236,15 +3256,15 @@ body[data-arranging] .board-col {
 .meter {
   display: block;
   height: 8px;
-  border-radius: 999px;
-  background: rgb(116 236 255 / 0.14);
+  border-radius: var(--round-full);
+  background: var(--accent-wash);
   overflow: hidden;
 }
 
 .meter i {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--round-full);
   background: var(--accent);
   transition: width 0.25s var(--ease, ease);
 }
@@ -3265,7 +3285,7 @@ body[data-arranging] .board-col {
 }
 
 .vitality .score strong small {
-  font-size: 0.95rem;
+  font-size: var(--t-body);
   font-weight: 500;
 }
 
@@ -3291,7 +3311,7 @@ body[data-arranging] .board-col {
 
 .vitality li small {
   grid-column: 2 / -1;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   line-height: 1.3;
 }
 
@@ -3311,7 +3331,7 @@ body[data-arranging] .board-col {
 
 .profile .weight small {
   display: block;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   line-height: 1.3;
 }
 
@@ -3346,20 +3366,20 @@ body[data-arranging] .board-col {
   grid-template-columns: 1fr 4.2rem;
   gap: 0 0.5rem;
   align-items: center;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
 }
 
 .profile .figures small {
   grid-column: 1 / -1;
-  font-size: 0.76rem;
+  font-size: var(--t-caption);
 }
 
 .health input {
   min-width: 0;
   padding: 0.4rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 0.6rem;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
 }
@@ -3398,9 +3418,9 @@ body[data-arranging] .board-col {
   align-items: center;
   gap: 0.2rem;
   padding: 0.2rem 0.3rem 0.2rem 0.7rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
-  font-size: 0.88rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
+  font-size: var(--t-label);
 }
 
 .chip button {
@@ -3417,15 +3437,15 @@ body[data-arranging] .board-col {
 }
 
 .chip button:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--fill-3);
   opacity: 1;
 }
 
 .profile .conditions input {
   width: 8rem;
   padding: 0.25rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.88rem;
+  border-radius: var(--round-full);
+  font-size: var(--t-label);
 }
 
 .log-weight {
@@ -3441,9 +3461,9 @@ body[data-arranging] .board-col {
 .log-weight button {
   padding: 0.4rem 0.9rem;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--round-s);
   background: var(--accent);
-  color: #06202a;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -3458,8 +3478,8 @@ body[data-arranging] .board-col {
   max-width: none;
   margin: 0.6rem 0 0;
   padding: 0;
-  font-size: 0.88rem;
-  color: #ffb4a8;
+  font-size: var(--t-label);
+  color: var(--wrong);
 }
 
 .medications li {
@@ -3519,7 +3539,7 @@ body[data-arranging] .board-col {
   grid-template-columns: repeat(7, 1fr);
   gap: 0.35rem;
   margin-top: 0.7rem;
-  font-size: 0.78rem;
+  font-size: var(--t-caption);
   text-align: center;
   color: var(--ink-2);
 }
@@ -3528,7 +3548,7 @@ body[data-arranging] .board-col {
   display: block;
   height: 1.5rem;
   margin-bottom: 0.2rem;
-  border-radius: 0.45rem;
+  border-radius: var(--round-xs);
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
 }
 
@@ -3553,7 +3573,7 @@ body[data-arranging] .board-col {
 }
 
 .chart figcaption {
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   font-weight: 600;
 }
 
@@ -3635,7 +3655,7 @@ body[data-arranging] .board-col {
   flex-wrap: wrap;
   gap: 0.2rem 1rem;
   margin: 0.35rem 0 0;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 
@@ -3682,7 +3702,7 @@ body[data-arranging] .board-col {
 
 .body-map figcaption {
   margin-top: 0.3rem;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 
@@ -3709,7 +3729,7 @@ body[data-arranging] .board-col {
   max-width: none;
   margin: 0.6rem 0 0;
   padding: 0;
-  font-size: 0.78rem;
+  font-size: var(--t-caption);
   color: var(--ink-2);
 }
 
@@ -3730,7 +3750,7 @@ body[data-arranging] .board-col {
   gap: 0.75rem;
   align-items: center;
   padding: 0.4rem 0;
-  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+  border-bottom: 1px solid var(--line);
 }
 
 .health .log li:last-child {
@@ -3739,17 +3759,17 @@ body[data-arranging] .board-col {
 
 .health .log time {
   color: var(--ink-2);
-  font-size: 0.88rem;
+  font-size: var(--t-label);
 }
 
 .health .log button {
   padding: 0.25rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   cursor: pointer;
   opacity: 0.75;
 }
@@ -3887,7 +3907,7 @@ body[data-arranging] .board-col {
 /* The habit's name is the title of its panel, not a label over part of it. */
 .habit .head h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--t-title);
   letter-spacing: 0;
   text-transform: none;
   color: var(--paper);
@@ -3898,7 +3918,7 @@ body[data-arranging] .board-col {
   max-width: none;
   margin: 0.15rem 0 0;
   padding: 0;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   color: var(--ink-2);
 }
 
@@ -3919,7 +3939,7 @@ body[data-arranging] .board-col {
 }
 
 .habit .standing [data-trend='slipping'] {
-  color: #ffb4a8;
+  color: var(--wrong);
 }
 
 .habit button,
@@ -3932,17 +3952,17 @@ body[data-arranging] .board-col {
 
 .habit .today {
   padding: 0.4rem 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.2);
-  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
   background: none;
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .habit .today[aria-pressed='true'] {
   border-color: var(--accent);
-  background: rgb(116 236 255 / 0.14);
+  background: var(--accent-wash);
   color: var(--accent);
 }
 
@@ -3956,7 +3976,7 @@ body[data-arranging] .board-col {
   gap: 0.75rem;
   align-items: center;
   margin-top: 0.9rem;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
 }
 
 /* A column for each week, its first day at the top; the first column and the first row are the lettering. */
@@ -3968,7 +3988,7 @@ body[data-arranging] .board-col {
   gap: 0.3rem;
   justify-content: start;
   margin-top: 0.9rem;
-  font-size: 0.7rem;
+  font-size: var(--t-micro);
   line-height: 1.35rem;
   color: var(--ink-2);
 }
@@ -3986,7 +4006,7 @@ body[data-arranging] .board-col {
   height: 100%;
   padding: 0;
   border: 0;
-  border-radius: 0.35rem;
+  border-radius: var(--round-xs);
   background: none;
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
 }
@@ -4027,15 +4047,15 @@ body[data-arranging] .board-col {
   margin: 0.8rem 0 0;
   border: 0;
   border-radius: 0;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
 }
 
 .habit .edit summary {
   display: inline-block;
   padding: 0.25rem 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
-  font-size: 0.82rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 
@@ -4066,8 +4086,8 @@ body[data-arranging] .board-col {
 .habits select {
   min-width: 0;
   padding: 0.4rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
   background: #111c2e;
 }
 
@@ -4082,8 +4102,8 @@ body[data-arranging] .board-col {
   width: 2.1rem;
   height: 2.1rem;
   padding: 0.35rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
   background: none;
 }
 
@@ -4106,15 +4126,15 @@ body[data-arranging] .board-col {
 .habit button.quiet {
   margin-top: 0.8rem;
   padding: 0.3rem 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
   background: none;
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   opacity: 0.75;
 }
 
 .habit button.quiet:hover {
-  border-color: #ffb4a8;
+  border-color: var(--wrong);
   opacity: 1;
 }
 
@@ -4131,9 +4151,9 @@ body[data-arranging] .board-col {
 .habits .add button {
   padding: 0.4rem 0.9rem;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--round-s);
   background: var(--accent);
-  color: #06202a;
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -4209,7 +4229,7 @@ body[data-arranging] .board-col {
 .guitar .head h3 {
   flex: 1;
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--t-title);
   letter-spacing: 0;
   text-transform: none;
   color: inherit;
@@ -4221,8 +4241,8 @@ body[data-arranging] .board-col {
 
 .guitar .go {
   padding: 0.4rem 1rem;
-  border: 1px solid rgb(116 236 255 / 0.5);
-  border-radius: 999px;
+  border: 1px solid var(--accent-line-strong);
+  border-radius: var(--round-full);
   background: none;
   color: var(--accent);
   font: inherit;
@@ -4232,7 +4252,7 @@ body[data-arranging] .board-col {
 
 .guitar .go[aria-pressed='true'] {
   background: var(--accent);
-  color: #06202a;
+  color: var(--on-accent);
 }
 
 .guitar .go:disabled {
@@ -4243,9 +4263,9 @@ body[data-arranging] .board-col {
 .guitar select,
 .guitar .chords button {
   padding: 0.3rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.2);
-  border-radius: 0.6rem;
-  background: rgb(255 255 255 / 0.05);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-1);
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -4270,7 +4290,7 @@ body[data-arranging] .board-col {
   align-items: center;
   gap: 0.45rem;
   color: var(--ink-2);
-  font-size: 0.9rem;
+  font-size: var(--t-label);
 }
 
 .guitar .chords {
@@ -4287,12 +4307,12 @@ body[data-arranging] .board-col {
 .guitar .chords button[aria-checked='true'],
 .guitar .chords button[aria-pressed='true'] {
   border-color: var(--accent);
-  background: rgb(116 236 255 / 0.16);
+  background: var(--accent-wash-strong);
   color: var(--accent);
 }
 
 .guitar .today .row strong {
-  font-size: 1.05rem;
+  font-size: var(--t-title);
 }
 
 .guitar .today .meter {
@@ -4303,8 +4323,8 @@ body[data-arranging] .board-col {
 .guitar .level {
   width: 3.5rem;
   height: 6px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.12);
+  border-radius: var(--round-full);
+  background: var(--fill-3);
   overflow: hidden;
 }
 
@@ -4318,7 +4338,7 @@ body[data-arranging] .board-col {
   max-width: none;
   margin: 0;
   padding: 0.55rem 0.9rem;
-  border-radius: 0.8rem;
+  border-radius: var(--round-m);
   background: rgb(95 214 160 / 0.12);
   color: var(--rings);
 }
@@ -4336,14 +4356,14 @@ body[data-arranging] .board-col {
   max-width: none;
   margin: 0;
   padding: 0.55rem 0.9rem;
-  border-radius: 0.8rem;
-  border: 1px solid rgb(116 236 255 / 0.35);
+  border-radius: var(--round-m);
+  border: 1px solid var(--accent-line);
   background: rgb(18 34 48 / 0.96);
 }
 
 .guitar p.coach span {
   margin-right: 0.6rem;
-  font-size: 0.72rem;
+  font-size: var(--t-caption);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
@@ -4355,12 +4375,12 @@ body[data-arranging] .board-col {
 
 .guitar .today button {
   padding: 0.35rem 0.85rem;
-  border: 1px solid rgb(116 236 255 / 0.4);
-  border-radius: 999px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--round-full);
   background: none;
   color: var(--accent);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   cursor: pointer;
 }
 
@@ -4403,8 +4423,8 @@ body[data-arranging] .board-col {
   position: relative;
   height: 1.9rem;
   margin-top: 0.5rem;
-  border-radius: 0.5rem;
-  background: rgb(255 255 255 / 0.05);
+  border-radius: var(--round-xs);
+  background: var(--fill-1);
 }
 
 .guitar .needle .middle,
@@ -4464,7 +4484,7 @@ body[data-arranging] .board-col {
   position: absolute;
   top: 0.35rem;
   left: 0.6rem;
-  font-size: 0.72rem;
+  font-size: var(--t-caption);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-2);
@@ -4489,8 +4509,8 @@ body[data-arranging] .board-col {
   display: grid;
   justify-items: center;
   padding: 0.3rem 0;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
   color: var(--ink-2);
 }
 
@@ -4500,7 +4520,7 @@ body[data-arranging] .board-col {
 }
 
 .guitar .strings small {
-  font-size: 0.7rem;
+  font-size: var(--t-micro);
 }
 
 /* The chord check. */
@@ -4581,7 +4601,7 @@ body[data-arranging] .board-col {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
 }
 
 .guitar .shape li {
@@ -4634,7 +4654,7 @@ body[data-arranging] .board-col {
 /* One-minute changes. */
 .guitar .best {
   color: var(--ink-2);
-  font-size: 0.9rem;
+  font-size: var(--t-label);
 }
 
 .guitar .count {
@@ -4703,7 +4723,7 @@ body[data-arranging] .board-col {
 
 .guitar .bar .next {
   color: var(--ink-2);
-  font-size: 1.1rem;
+  font-size: var(--t-title);
 }
 
 .guitar .bar .next b {
@@ -4735,7 +4755,7 @@ body[data-arranging] .board-col {
   min-width: 2.6rem;
   padding: 0.2rem 0.4rem;
   border: 1px solid var(--muffled);
-  border-radius: 0.6rem;
+  border-radius: var(--round-s);
   font-weight: 700;
 }
 
@@ -4744,7 +4764,7 @@ body[data-arranging] .board-col {
 }
 
 .guitar .bars li span {
-  font-size: 0.75rem;
+  font-size: var(--t-caption);
   font-weight: 400;
   color: var(--muffled);
 }
@@ -4804,7 +4824,7 @@ body[data-arranging] .board-col {
 
 .guitar thead th {
   color: var(--ink-2);
-  font-size: 0.8rem;
+  font-size: var(--t-small);
 }
 
 .guitar th:first-child {
@@ -4888,7 +4908,7 @@ body[data-arranging] .board-col {
 
 .consider header .spacer {
   flex: 1;
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   text-align: right;
   opacity: 0.7;
 }
@@ -4913,7 +4933,7 @@ body[data-arranging] .board-col {
 }
 
 .consider h3 small {
-  font-size: 0.78rem;
+  font-size: var(--t-caption);
   letter-spacing: 0;
   text-transform: none;
   color: var(--paper);
@@ -4942,7 +4962,7 @@ body[data-arranging] .board-col {
 
 .consider details {
   border-left: 3px solid var(--stage);
-  background: rgb(255 255 255 / 0.03);
+  background: var(--fill-1);
 }
 
 .consider details[open] {
@@ -4970,10 +4990,10 @@ body[data-arranging] .board-col {
 .consider > .history-panel > .problem {
   margin: 0;
   padding: 0.5rem 0.8rem;
-  border-radius: 0.7rem;
+  border-radius: var(--round-s);
   background: rgb(255 120 100 / 0.12);
-  color: #ffb4a8;
-  font-size: 0.88rem;
+  color: var(--wrong);
+  font-size: var(--t-label);
 }
 
 .consider > .history-panel > .problem {
@@ -5001,7 +5021,7 @@ body[data-arranging] .board-col {
 .consider .passage > span,
 .consider h4 {
   margin: 0;
-  font-size: 0.74rem;
+  font-size: var(--t-caption);
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -5022,12 +5042,12 @@ body[data-arranging] .board-col {
   width: 100%;
   min-width: 0;
   padding: 0.45rem 0.7rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.05);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-1);
   color: inherit;
   font: inherit;
-  font-size: 0.93rem;
+  font-size: var(--t-body);
 }
 
 .consider .page select option {
@@ -5061,7 +5081,7 @@ body[data-arranging] .board-col {
 }
 
 .consider .none {
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   opacity: 0.5;
 }
 
@@ -5084,9 +5104,9 @@ body[data-arranging] .board-col {
   align-items: baseline;
   gap: 0.5rem;
   padding: 0.3rem 0.3rem 0.3rem 0.7rem;
-  border-radius: 0.6rem;
-  background: rgb(255 255 255 / 0.04);
-  font-size: 0.93rem;
+  border-radius: var(--round-s);
+  background: var(--fill-1);
+  font-size: var(--t-body);
   line-height: 1.4;
   animation: card-in 0.25s ease both;
 }
@@ -5100,7 +5120,7 @@ body[data-arranging] .board-col {
 
 .consider .page li small {
   flex: none;
-  font-size: 0.76rem;
+  font-size: var(--t-caption);
   opacity: 0.55;
 }
 
@@ -5112,7 +5132,7 @@ body[data-arranging] .board-col {
   border-radius: 50%;
   background: none;
   color: inherit;
-  font-size: 1.05rem;
+  font-size: var(--t-title);
   line-height: 1;
   cursor: pointer;
   opacity: 0.45;
@@ -5120,8 +5140,8 @@ body[data-arranging] .board-col {
 
 .consider .page li > button:last-child:hover {
   opacity: 1;
-  color: #ffb4a8;
-  background: rgb(255 255 255 / 0.08);
+  color: var(--wrong);
+  background: var(--fill-2);
 }
 
 .consider .page form {
@@ -5145,18 +5165,18 @@ body[data-arranging] .board-col {
 .consider .ends button {
   flex: none;
   padding: 0.4rem 0.85rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   cursor: pointer;
 }
 
 .consider .page form button:hover:not(:disabled),
 .consider .ends button:hover {
-  background: rgb(255 255 255 / 0.12);
+  background: var(--fill-3);
 }
 
 .consider .page form button:disabled {
@@ -5169,8 +5189,8 @@ body[data-arranging] .board-col {
   flex-direction: column;
   gap: 0.3rem;
   padding: 0.5rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round-m);
 }
 
 .consider .phase[data-done='true'] {
@@ -5179,7 +5199,7 @@ body[data-arranging] .board-col {
 
 .consider h5 {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: var(--t-body);
 }
 
 .consider h5 small {
@@ -5189,8 +5209,8 @@ body[data-arranging] .board-col {
 .consider .meter {
   display: block;
   height: 0.3rem;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.1);
+  border-radius: var(--round-full);
+  background: var(--fill-3);
   overflow: hidden;
 }
 
@@ -5230,11 +5250,11 @@ body[data-arranging] .board-col {
   max-width: 60%;
   padding: 0.25rem 0.7rem;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 999px;
-  background: rgb(116 236 255 / 0.08);
+  border-radius: var(--round-full);
+  background: var(--accent-wash);
   color: inherit;
   font: inherit;
-  font-size: 0.86rem;
+  font-size: var(--t-label);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -5242,7 +5262,7 @@ body[data-arranging] .board-col {
 }
 
 .consider .related li > span {
-  font-size: 0.86rem;
+  font-size: var(--t-label);
   opacity: 0.7;
 }
 
@@ -5268,13 +5288,13 @@ body[data-arranging] .board-col {
 
 .consider .ends .quiet:hover {
   opacity: 1;
-  color: #ffb4a8;
+  color: var(--wrong);
 }
 
 .consider .ends .go {
   border-color: transparent;
   background: var(--accent);
-  color: #06202a;
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -5285,20 +5305,20 @@ body[data-arranging] .board-col {
 /* The idea loaded for discussion, beside the character: its page as it stands. */
 .discussing h3 {
   margin: 0.5rem 0 0.1rem;
-  font-size: 1.08rem;
+  font-size: var(--t-title);
   line-height: 1.25;
 }
 
 .discussing .standing {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--accent);
   opacity: 0.85;
 }
 
 .discussing h4 {
   margin: 0.8rem 0 0.2rem;
-  font-size: 0.72rem;
+  font-size: var(--t-caption);
   letter-spacing: 0.07em;
   text-transform: uppercase;
   opacity: 0.55;
@@ -5315,7 +5335,7 @@ body[data-arranging] .board-col {
 
 .discussing p {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: var(--t-body);
   line-height: 1.45;
   overflow-wrap: anywhere;
   animation: card-in 0.3s ease both;
@@ -5333,7 +5353,7 @@ body[data-arranging] .board-col {
   gap: 0.3rem;
   margin: 0;
   padding: 0 0 0 1.1rem;
-  font-size: 0.92rem;
+  font-size: var(--t-body);
   line-height: 1.4;
 }
 
@@ -5344,7 +5364,7 @@ body[data-arranging] .board-col {
 
 .discussing li > small:first-child {
   margin-right: 0.45rem;
-  font-size: 0.74rem;
+  font-size: var(--t-caption);
   opacity: 0.55;
 }
 
@@ -5418,23 +5438,23 @@ body[data-arranging] .board-col {
 .consider .views {
   display: flex;
   padding: 0.15rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
 }
 
 .consider header .views button {
   width: auto;
   height: auto;
   padding: 0.3rem 0.85rem;
-  border-radius: 999px;
-  font-size: 0.85rem;
+  border-radius: var(--round-full);
+  font-size: var(--t-label);
   line-height: 1.2;
   opacity: 0.65;
 }
 
 .consider header .views button[aria-pressed='true'] {
   background: var(--accent);
-  color: #06202a;
+  color: var(--on-accent);
   font-weight: 700;
   opacity: 1;
 }
@@ -5449,8 +5469,8 @@ body[data-arranging] .board-col {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round-l);
   background: radial-gradient(ellipse at 50% 45%, rgb(116 236 255 / 0.05), transparent 70%);
 }
 
@@ -5569,7 +5589,7 @@ body[data-arranging] .board-col {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 1rem;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   opacity: 0.75;
 }
 
@@ -5588,10 +5608,10 @@ body[data-arranging] .board-col {
   flex-direction: column;
   gap: 0.45rem;
   padding: 0.8rem 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
+  border: 1px solid var(--line);
   border-left: 3px solid var(--stage);
-  border-radius: 0.9rem;
-  background: rgb(255 255 255 / 0.03);
+  border-radius: var(--round-m);
+  background: var(--fill-1);
 }
 
 .consider .picked h3 {
@@ -5603,7 +5623,7 @@ body[data-arranging] .board-col {
 }
 
 .consider .picked .standing {
-  font-size: 0.82rem;
+  font-size: var(--t-small);
   color: var(--stage);
 }
 
@@ -5624,7 +5644,7 @@ body[data-arranging] .board-col {
 }
 
 .consider .picked li span {
-  font-size: 0.86rem;
+  font-size: var(--t-label);
   opacity: 0.7;
 }
 
@@ -5633,11 +5653,11 @@ body[data-arranging] .board-col {
   max-width: 60%;
   padding: 0.25rem 0.7rem;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 999px;
-  background: rgb(116 236 255 / 0.08);
+  border-radius: var(--round-full);
+  background: var(--accent-wash);
   color: inherit;
   font: inherit;
-  font-size: 0.86rem;
+  font-size: var(--t-label);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -5683,7 +5703,7 @@ body[data-arranging] .board-col {
 
 .documents nav {
   padding: 0.75rem;
-  border-right: 1px solid rgb(255 255 255 / 0.1);
+  border-right: 1px solid var(--line);
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -5698,7 +5718,7 @@ body[data-arranging] .board-col {
 }
 
 .documents nav li {
-  border-radius: 0.8rem;
+  border-radius: var(--round-m);
 }
 
 .documents nav button {
@@ -5708,7 +5728,7 @@ body[data-arranging] .board-col {
   width: 100%;
   padding: 0.65rem 0.8rem;
   border: 1px solid transparent;
-  border-radius: 0.8rem;
+  border-radius: var(--round-m);
   background: none;
   color: inherit;
   font: inherit;
@@ -5717,7 +5737,7 @@ body[data-arranging] .board-col {
 }
 
 .documents nav button:hover {
-  background: rgb(255 255 255 / 0.06);
+  background: var(--fill-2);
 }
 
 .documents nav b {
@@ -5762,9 +5782,9 @@ body[data-arranging] .board-col {
 
 .documents article input.title {
   padding: 0.45rem 0.7rem;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-2);
   color: inherit;
   font-family: inherit;
 }
@@ -5778,17 +5798,17 @@ body[data-arranging] .board-col {
 
 .documents .tools button {
   padding: 0.4rem 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   cursor: pointer;
 }
 
 .documents .tools button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.12);
+  background: var(--fill-3);
 }
 
 .documents .tools button:disabled {
@@ -5797,8 +5817,8 @@ body[data-arranging] .board-col {
 }
 
 .documents .tools button.main {
-  border-color: rgb(116 236 255 / 0.45);
-  background: rgb(116 236 255 / 0.12);
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
 }
 
 .documents .tools button.quiet {
@@ -5809,11 +5829,11 @@ body[data-arranging] .board-col {
 
 .documents .tools button.quiet:hover {
   opacity: 1;
-  color: #ffb4a8;
+  color: var(--wrong);
 }
 
 .documents .tools .problem {
-  color: #ffb4a8;
+  color: var(--wrong);
   opacity: 1;
 }
 
@@ -5824,12 +5844,12 @@ body[data-arranging] .board-col {
   max-width: 44rem;
   margin: 0.4rem 0 0;
   padding: 1.5rem 1.75rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 0.9rem;
-  background: rgb(255 255 255 / 0.035);
+  border: 1px solid var(--line);
+  border-radius: var(--round-m);
+  background: var(--fill-1);
   color: inherit;
   font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
-  font-size: 1.04rem;
+  font-size: var(--t-title);
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -5849,8 +5869,8 @@ body[data-arranging] .board-col {
 
 @media (min-width: 761px) {
   .documents nav li[data-current] button {
-    border-color: rgb(116 236 255 / 0.3);
-    background: rgb(116 236 255 / 0.07);
+    border-color: var(--accent-line);
+    background: var(--accent-wash);
   }
 }
 
@@ -5902,17 +5922,17 @@ body[data-arranging] .board-col {
   width: auto;
   height: auto;
   padding: 0.45rem 1rem;
-  border: 1px solid rgb(116 236 255 / 0.45);
-  border-radius: 999px;
-  background: rgb(116 236 255 / 0.12);
-  font-size: 0.92rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--round-full);
+  background: var(--accent-wash);
+  font-size: var(--t-body);
   font-weight: 600;
   line-height: 1.3;
   opacity: 1;
 }
 
 .gallery header button.add:hover:not(:disabled) {
-  background: rgb(116 236 255 / 0.2);
+  background: var(--accent-wash-strong);
 }
 
 .gallery button:disabled {
@@ -5936,7 +5956,7 @@ body[data-arranging] .board-col {
   width: 100%;
   padding: 0;
   border: 0;
-  border-radius: 0.8rem;
+  border-radius: var(--round-m);
   background: none;
   color: inherit;
   font: inherit;
@@ -5947,8 +5967,8 @@ body[data-arranging] .board-col {
 .gallery .tiles img {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 0.8rem;
-  background: rgb(255 255 255 / 0.06);
+  border-radius: var(--round-m);
+  background: var(--fill-2);
   object-fit: cover;
   transition: filter 0.15s ease;
 }
@@ -5959,7 +5979,7 @@ body[data-arranging] .board-col {
 
 .gallery .tiles time {
   margin-top: 0.15rem;
-  font-size: 0.76rem;
+  font-size: var(--t-caption);
   opacity: 0.55;
 }
 
@@ -5967,7 +5987,7 @@ body[data-arranging] .board-col {
 .gallery .tiles span {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   line-height: 1.35;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -5983,22 +6003,22 @@ body[data-arranging] .board-col {
 
 .gallery .tools button {
   padding: 0.4rem 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   cursor: pointer;
 }
 
 .gallery .tools button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.12);
+  background: var(--fill-3);
 }
 
 .gallery .tools button.main {
-  border-color: rgb(116 236 255 / 0.45);
-  background: rgb(116 236 255 / 0.12);
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
 }
 
 .gallery .tools button.quiet {
@@ -6009,13 +6029,13 @@ body[data-arranging] .board-col {
 
 .gallery .tools button.quiet:hover {
   opacity: 1;
-  color: #ffb4a8;
+  color: var(--wrong);
 }
 
 .gallery .tools button.danger {
   border-color: rgb(255 180 168 / 0.5);
   background: rgb(255 180 168 / 0.12);
-  color: #ffb4a8;
+  color: var(--wrong);
 }
 
 .gallery .tools small {
@@ -6026,17 +6046,17 @@ body[data-arranging] .board-col {
   max-width: none;
   margin: 0.5rem 0 0;
   padding: 0;
-  color: #ffb4a8;
-  font-size: 0.9rem;
+  color: var(--wrong);
+  font-size: var(--t-label);
   opacity: 1;
 }
 
 .gallery textarea {
   width: 100%;
   padding: 0.7rem 0.85rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 0.8rem;
-  background: rgb(255 255 255 / 0.05);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-m);
+  background: var(--fill-1);
   color: inherit;
   font: inherit;
   line-height: 1.5;
@@ -6056,15 +6076,15 @@ body[data-arranging] .board-col {
   align-items: start;
   margin: 0.75rem 0 1rem;
   padding: 0.85rem;
-  border: 1px solid rgb(116 236 255 / 0.3);
-  border-radius: 1rem;
-  background: rgb(116 236 255 / 0.05);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--round-l);
+  background: var(--accent-wash);
 }
 
 .gallery .compose img {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 0.7rem;
+  border-radius: var(--round-s);
   object-fit: cover;
 }
 
@@ -6090,12 +6110,12 @@ body[data-arranging] .board-col {
   max-width: 100%;
   height: auto;
   max-height: min(32rem, 52dvh);
-  border-radius: 0.9rem;
-  background: rgb(255 255 255 / 0.06);
+  border-radius: var(--round-m);
+  background: var(--fill-2);
 }
 
 .gallery .photo time {
-  font-size: 0.85rem;
+  font-size: var(--t-label);
   opacity: 0.6;
 }
 
@@ -6145,7 +6165,7 @@ body[data-arranging] .board-col {
 
 /* Struck through only when every dose of the day is taken. */
 .card li[data-done='true'] .dosed > span {
-  color: rgb(241 246 251 / 0.45);
+  color: var(--text-faint);
   text-decoration-color: currentcolor;
 }
 
@@ -6171,13 +6191,13 @@ body[data-arranging] .board-col {
 .card .doses time {
   display: inline;
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
   color: rgb(241 246 251 / 0.85);
   transition: color var(--enter) ease;
 }
 
 .card .doses li[data-done='true'] time {
-  color: rgb(241 246 251 / 0.45);
+  color: var(--text-faint);
   text-decoration: line-through;
 }
 
@@ -6186,7 +6206,7 @@ body[data-arranging] .board-col {
   width: 1.3rem;
   height: 1.3rem;
   margin-left: 0.1rem;
-  font-size: 0.85rem;
+  font-size: var(--t-label);
   opacity: 0;
 }
 
@@ -6216,16 +6236,16 @@ body[data-arranging] .board-col {
   flex: none;
   width: 6.8rem;
   padding: 0.25rem 0.4rem;
-  font-size: 0.9rem;
+  font-size: var(--t-label);
 }
 
 .card li .dose-add button {
   width: 1.9rem;
   height: 1.9rem;
   min-height: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--round-s);
   background: var(--accent);
-  color: #06202a;
+  color: var(--on-accent);
 }
 
 /* An idea set aside for now: listed apart, fainter, with what it waits for and a way back at the top of its page. */
@@ -6244,7 +6264,7 @@ body[data-arranging] .board-col {
   gap: 0.6rem;
   padding: 0.6rem 0.7rem;
   border: 1px dashed rgb(255 255 255 / 0.22);
-  border-radius: 0.7rem;
+  border-radius: var(--round-s);
 }
 
 .consider .paused .passage {
@@ -6255,17 +6275,17 @@ body[data-arranging] .board-col {
 .consider .paused button {
   flex: none;
   padding: 0.4rem 0.85rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   cursor: pointer;
 }
 
 .consider .paused button:hover {
-  background: rgb(255 255 255 / 0.12);
+  background: var(--fill-3);
 }
 
 .consider .map .dot[data-paused] {
@@ -6305,7 +6325,7 @@ body[data-arranging] .board-col {
 
 .visitors .change[data-stage='upcoming'] small span,
 .visitors .change[data-stage='now'] small span {
-  color: #9be28f;
+  color: var(--good);
   font-weight: 600;
 }
 
@@ -6316,16 +6336,18 @@ body[data-arranging] .board-col {
 }
 
 .visitors .change.feedback[data-rating='bad'] small i {
-  color: #ff9d8a;
+  color: var(--wrong);
 }
 
 .visitors .change.feedback[data-rating='good'] small i {
-  color: #9be28f;
+  color: var(--good);
 }
 
 .visitors .lead {
+  max-width: none;
   margin: 0.2rem 0 0.7rem;
-  font-size: 0.88rem;
+  padding: 0;
+  font-size: var(--t-label);
   opacity: 0.7;
 }
 
@@ -6338,7 +6360,7 @@ body[data-arranging] .board-col {
 }
 
 .visitors .stages button {
-  border-color: rgb(255 255 255 / 0.16);
+  border-color: var(--line-strong);
   background: none;
   color: inherit;
 }
@@ -6349,8 +6371,8 @@ body[data-arranging] .board-col {
 }
 
 .visitors .stages button[aria-pressed='true'] {
-  border-color: rgb(116 236 255 / 0.6);
-  background: rgb(116 236 255 / 0.12);
+  border-color: var(--accent-line-strong);
+  background: var(--accent-wash);
   color: var(--accent);
 }
 
@@ -6358,7 +6380,7 @@ body[data-arranging] .board-col {
   width: 100%;
   margin: 0 0 0.6rem;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: var(--t-label);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6371,7 +6393,7 @@ body[data-arranging] .board-col {
 .visitors .tally th,
 .visitors .tally td {
   padding: 0.3rem 0.5rem;
-  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  border-bottom: 1px solid var(--line);
   text-align: end;
   font-weight: 400;
 }
@@ -6384,11 +6406,11 @@ body[data-arranging] .board-col {
 
 .visitors .tally thead th {
   opacity: 0.7;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
 }
 
 .visitors .change .when {
-  color: #9be28f;
+  color: var(--good);
 }
 
 .visitors .change .when a {
@@ -6398,7 +6420,7 @@ body[data-arranging] .board-col {
 .visitors .came {
   margin: 0 0 0.8rem;
   padding: 0.6rem 0.8rem;
-  border-radius: 10px;
+  border-radius: var(--round-s);
   background: rgba(155, 226, 143, 0.1);
   color: #cdebc6;
 }
@@ -6414,12 +6436,12 @@ body[data-arranging] .board-col {
 .visitors button,
 .visitors .door-state button {
   padding: 0.28rem 0.8rem;
-  border: 1px solid rgb(116 236 255 / 0.4);
-  border-radius: 999px;
-  background: rgb(116 236 255 / 0.08);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--round-full);
+  background: var(--accent-wash);
   color: var(--accent);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--t-label);
   cursor: pointer;
 }
 
@@ -6429,7 +6451,7 @@ body[data-arranging] .board-col {
 }
 
 .visitors button.plain {
-  border-color: rgb(255 255 255 / 0.16);
+  border-color: var(--line-strong);
   background: none;
   color: inherit;
   opacity: 0.8;
@@ -6445,9 +6467,9 @@ body[data-arranging] .board-col {
   flex: 1;
   min-width: 0;
   padding: 0.45rem 0.7rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 0.6rem;
-  background: rgb(255 255 255 / 0.04);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-1);
   color: inherit;
   font: inherit;
 }
@@ -6462,7 +6484,7 @@ body[data-arranging] .board-col {
   display: grid;
   gap: 0.25rem;
   width: 100%;
-  font-size: 0.85rem;
+  font-size: var(--t-label);
   opacity: 0.9;
 }
 
@@ -6471,8 +6493,8 @@ body[data-arranging] .board-col {
   align-items: center;
   gap: 0.75rem;
   padding: 0.7rem 0.9rem;
-  border: 1px solid rgb(116 236 255 / 0.25);
-  border-radius: 0.8rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--round-m);
 }
 
 .visitors .door-state[data-paused='true'],
@@ -6488,4 +6510,19 @@ body[data-arranging] .board-col {
 .visitors .door-state small {
   display: block;
   opacity: 0.7;
+}
+
+/*
+ * Shared by every screen. Each screen drew its small buttons to its own
+ * measure; these give them one height, and a fuller one under a finger.
+ * Written with :where so that a screen's own rule still wins where it must.
+ */
+:where(.findings .actions button, .memory header button.review, .voice .acts button, .activity .choices button, .activity .change > button, .tour-bar button, .health .log button, .habit button.quiet, .guitar .today button, .consider header .views button, .gallery header button.add, .visitors button) {
+  min-height: 2rem;
+}
+
+@media (pointer: coarse) {
+  :where(.findings .actions button, .memory header button.review, .voice .acts button, .activity .choices button, .activity .change > button, .tour-bar button, .health .log button, .habit button.quiet, .guitar .today button, .consider header .views button, .gallery header button.add, .visitors button) {
+    min-height: 2.5rem;
+  }
 }
