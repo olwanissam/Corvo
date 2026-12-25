@@ -199,10 +199,11 @@ export const meet = {
 
   /**
    * Put a meeting on the calendar with a Google Meet link and one guest,
-   * whom Google then writes to. `id` makes it the same event however often
-   * it is tried, so nobody is invited twice.
+   * whom Google then writes to. Without a guest it is the owner's event
+   * alone, and Google writes to nobody. `id` makes it the same event however
+   * often it is tried, so nobody is invited twice.
    */
-  async invite(event: { id: string; when: string; minutes: number; title: string; about: string; guest: string }): Promise<{ ok: true; link: string } | { ok: false; problem: string }> {
+  async invite(event: { id: string; when: string; minutes: number; title: string; about: string; guest?: string }): Promise<{ ok: true; link: string } | { ok: false; problem: string }> {
     const key = `corvovisit${event.id}`;
     const body = {
       id: key,
@@ -210,8 +211,7 @@ export const meet = {
       description: event.about,
       start: { dateTime: new Date(event.when).toISOString() },
       end: { dateTime: new Date(Date.parse(event.when) + event.minutes * 60_000).toISOString() },
-      attendees: [{ email: event.guest }],
-      guestsCanInviteOthers: false,
+      ...(event.guest ? { attendees: [{ email: event.guest }], guestsCanInviteOthers: false } : {}),
       conferenceData: { createRequest: { requestId: key, conferenceSolutionKey: { type: 'hangoutsMeet' } } },
     };
     try {
@@ -222,7 +222,7 @@ export const meet = {
         const acting = await token();
         if ('problem' in acting) return { ok: false, problem: acting.problem };
         headers = { Authorization: `Bearer ${acting.token}`, 'Content-Type': 'application/json' };
-        response = await fetch(`${EVENTS_URL}?conferenceDataVersion=1&sendUpdates=all`, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
+        response = await fetch(`${EVENTS_URL}?conferenceDataVersion=1&sendUpdates=${event.guest ? 'all' : 'none'}`, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
         if (response.status !== 401) break;
         access = null;
       }

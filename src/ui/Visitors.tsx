@@ -112,7 +112,24 @@ export function Visitors() {
                           .
                         </>
                       ) : request.follow === 'reminder' ? (
-                        'A reminder to call them is set.'
+                        <>
+                          A reminder to call them is set.
+                          {request.booked && (
+                            <>
+                              {' '}
+                              It is on your calendar
+                              {request.meet && (
+                                <>
+                                  , with{' '}
+                                  <a href={request.meet} target="_blank" rel="noreferrer">
+                                    a link to send them
+                                  </a>
+                                </>
+                              )}
+                              .
+                            </>
+                          )}
+                        </>
                       ) : (
                         'Nothing was sent to them.'
                       )}
@@ -131,9 +148,9 @@ export function Visitors() {
                         Decline
                       </button>
                     )}
-                    {request.kind === 'meeting' && request.status === 'accepted' && !request.follow && request.contact.includes('@') && view.calendar === 'connected' && request.when && Date.parse(request.when) > Date.now() && (
+                    {request.kind === 'meeting' && request.status === 'accepted' && (request.contact.includes('@') ? !request.follow : !request.booked) && view.calendar === 'connected' && request.when && Date.parse(request.when) > Date.now() && (
                       <button data-control={`invite-${request.id}`} onClick={() => run(visitors.invite(request.id))}>
-                        Send the invitation
+                        {request.contact.includes('@') ? 'Send the invitation' : 'Put it on my calendar'}
                       </button>
                     )}
                     {request.kind === 'message' && request.status === 'new' && (
@@ -154,7 +171,7 @@ export function Visitors() {
 
               <h3>When you accept a meeting</h3>
               <p className="hint">
-                If they gave an email address, the meeting goes on your Google Calendar with a Google Meet link, and Google sends them the invitation. If they gave a phone number, a reminder to call them is set for that time.
+                If they gave an email address, the meeting goes on your Google Calendar with a Google Meet link, and Google sends them the invitation. If they gave a phone number, a reminder to call them is set for that time, and the meeting goes on your calendar too, with a Google Meet link for you to send them.
               </p>
               <div className="change calendar" data-calendar={view.calendar}>
                 <p>

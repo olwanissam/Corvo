@@ -23,7 +23,9 @@ import { onButton, tellOnTelegram } from './telegram.ts';
  * A meeting is only asked for at the door. Accepting one here follows it
  * up by the contact they gave: with an email address it goes on the owner's
  * Google Calendar with a Meet link and Google writes to them (meet.ts);
- * with a phone number the owner gets a reminder to call at that time.
+ * with a phone number the owner gets a reminder to call at that time, and
+ * the meeting goes on the calendar as well, with a link for the owner to
+ * send them.
  */
 
 const FILE = fileURLToPath(new URL('../data/visitors.json', import.meta.url));
@@ -203,21 +205,43 @@ const find = (id: string) => kept.requests.find((request) => request.id === id);
  * What accepting a meeting sets going, in a sentence for the owner. With an
  * email address the meeting goes on the owner's calendar with the visitor
  * as its guest, and Google sends the invitation. With a phone number the
- * owner gets a reminder to call. The assistant reads reminders and the
- * titles of calendar events, so neither carries a word the visitor wrote:
- * the reminder has the number alone, and the event's title is the owner's
- * own name.
+ * owner gets a reminder to call, and the meeting goes on the calendar
+ * without a guest: nobody can be written to, so its Meet link is given to
+ * the owner to pass on. The assistant reads reminders and the titles of
+ * calendar events, so neither carries a word the visitor wrote: the
+ * reminder has the number alone, and the event's title is the owner's own
+ * name, or says only that it is a visitor.
  */
 async function followUp(request: VisitorRequest, origin: Origin): Promise<string> {
   const when = request.when as string;
-  if (!isEmail(request.contact)) {
-    const at = new Date(when);
-    store.add({ kind: 'reminder', text: `Call the visitor who asked for a meeting: ${request.contact.replace(/[^+\d\s().-]/g, '').trim()}`, date: dayKey(at), time: clockKey(at) }, origin);
-    request.follow = 'reminder';
-    save();
-    return `A reminder to call ${request.name} on ${request.contact} is set for then.`;
-  }
   const state = meet.state();
+  if (!isEmail(request.contact)) {
+    /* Set once, however often the calendar is tried again. */
+    if (request.follow !== 'reminder') {
+      const at = new Date(when);
+      store.add({ kind: 'reminder', text: `Call the visitor who asked for a meeting: ${request.contact.replace(/[^+\d\s().-]/g, '').trim()}`, date: dayKey(at), time: clockKey(at) }, origin);
+      request.follow = 'reminder';
+      save();
+    }
+    const reminder = `A reminder to call ${request.name} on ${request.contact} is set for then`;
+    /* A calendar that was never connected is not missed; one that has lapsed is worth a word. */
+    if (state === 'lapsed') return `${reminder}. It is not on your calendar: Google Calendar has to be connected again, on the Visitors screen.`;
+    if (state !== 'connected') return `${reminder}.`;
+    const made = await meet.invite({
+      id: request.id,
+      when,
+      minutes: MEETING_MS / 60_000,
+      title: 'Meeting with a visitor',
+      about: `Asked for by ${request.name} (${request.contact}):\n\n${request.words}`,
+    });
+    if (!made.ok) return `${reminder}. It could not be put on your calendar (${made.problem}); that can be tried again from the Visitors screen.`;
+    request.booked = true;
+    if (made.link) request.meet = made.link;
+    save();
+    if (!made.link) return `${reminder}, and the meeting is on your calendar.`;
+    /* The address ends the sentence, with no full stop to be taken for part of it. */
+    return `${reminder}, and the meeting is on your calendar${/^https:\/\/meet\.google\.com\//.test(made.link) ? ', with a Google Meet link you can send them' : ''}: ${made.link}`;
+  }
   if (state !== 'connected') {
     return state === 'lapsed'
       ? `No invitation was sent: Google Calendar has to be connected again, on the Visitors screen. Until then, write to ${request.contact} yourself.`
@@ -322,15 +346,19 @@ export const visitors = {
     return { ok: true, note: `Accepted for ${clock(when)}. ${await followUp(request, origin)}` };
   },
 
-  /** Send the invitation for a meeting already accepted, when it did not go out then. */
+  /**
+   * For a meeting already accepted: send the invitation that did not go out
+   * then, or, where they gave a phone number, put it on the calendar now.
+   */
   async invite(id: string): Promise<{ ok: boolean; note: string }> {
     const request = find(id);
     if (!request || request.kind !== 'meeting' || request.status !== 'accepted' || !request.when) return { ok: false, note: 'That meeting is no longer there.' };
-    if (!isEmail(request.contact)) return { ok: false, note: 'They gave a phone number, so there is nowhere to send an invitation.' };
+    const byPhone = !isEmail(request.contact);
     if (request.follow === 'invited') return { ok: false, note: 'The invitation has already gone out.' };
+    if (byPhone && request.booked) return { ok: false, note: 'It is already on your calendar.' };
     if (Date.parse(request.when) < Date.now()) return { ok: false, note: 'That time has already passed.' };
     const note = await followUp(request, 'screen');
-    return { ok: find(id)?.follow === 'invited', note };
+    return { ok: byPhone ? find(id)?.booked === true : find(id)?.follow === 'invited', note };
   },
 
   decline(id: string): { ok: boolean; note: string } {

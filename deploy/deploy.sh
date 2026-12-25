@@ -17,6 +17,7 @@
 # The server asks GitHub; GitHub never reaches the server, and holds no secret
 # of it. Settings, all optional, from the unit or the shell:
 #   DEPLOY_BRANCH (master), DEPLOY_SERVICE (corvo), DEPLOY_PORT (5180),
+#   DEPLOY_WAIT_MINUTES (20: a commit still unchecked after this long is told of),
 #   GITHUB_TOKEN (only for a private repository, or to be asked less sparingly).
 
 set -euo pipefail
@@ -29,6 +30,7 @@ main() {
   BRANCH=${DEPLOY_BRANCH:-master}
   SERVICE=${DEPLOY_SERVICE:-corvo}
   PORT=${DEPLOY_PORT:-5180}
+  WAIT_MINUTES=${DEPLOY_WAIT_MINUTES:-20}
   STATE=.deploy
   mkdir -p "$STATE"
 
@@ -59,16 +61,43 @@ main() {
     exit 1
   fi
 
-  # What GitHub made of the commit: passed, pending, none (no check has started), or failed with the names.
+  # A commit that waits this long for its checks is being held up by something outside: said once, on Telegram too.
+  # (A repository given another name once left a commit waiting for ten hours, with one line in the journal.)
+  waiting() {
+    if [ "$(cut -d' ' -f1 "$STATE/waiting" 2>/dev/null)" != "$want" ]; then
+      echo "$want $(date +%s)" > "$STATE/waiting"
+      return 0
+    fi
+    local since
+    since=$(cut -d' ' -f2 "$STATE/waiting")
+    if [ $(( $(date +%s) - since )) -ge $(( WAIT_MINUTES * 60 )) ] && [ "$(cat "$STATE/warned" 2>/dev/null)" != "$want" ]; then
+      echo "$want" > "$STATE/warned"
+      log "$(short "$want") has waited $WAIT_MINUTES minutes: $*"
+      tell "The update to $(short "$want") ($(git log -1 --format=%s "$want")) has waited $WAIT_MINUTES minutes and is not in: $*. Still running $(short "$have"), and still looking."
+    fi
+    return 0
+  }
+
+  # What GitHub made of the commit: passed, pending, none (no check has started), failed with the names,
+  # or unknown when the answer is not a list of checks at all.
   repo=$(git remote get-url origin | sed -E 's#^(https://github\.com/|git@[^:]+:)##; s#\.git$##')
   auth=()
   [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
-  if ! runs=$(curl -fsS -m 20 -H 'Accept: application/vnd.github+json' "${auth[@]}" "https://api.github.com/repos/$repo/commits/$want/check-runs?per_page=100"); then
+  # -L: a repository that was renamed or moved answers with its new address.
+  if ! runs=$(curl -fsSL -m 20 -H 'Accept: application/vnd.github+json' "${auth[@]}" "https://api.github.com/repos/$repo/commits/$want/check-runs?per_page=100"); then
     once "GitHub could not be asked about $(short "$want"); trying again"
+    waiting "GitHub could not be asked about its checks"
     exit 0
   fi
   verdict=$(node -e '
-    const runs = JSON.parse(require("fs").readFileSync(0, "utf8")).check_runs ?? [];
+    let runs;
+    try {
+      runs = JSON.parse(require("fs").readFileSync(0, "utf8")).check_runs;
+    } catch {}
+    if (!Array.isArray(runs)) {
+      console.log("unknown");
+      process.exit(0);
+    }
     const bad = runs.filter((run) => run.status === "completed" && !["success", "skipped", "neutral"].includes(run.conclusion));
     if (bad.length > 0) console.log("failed: " + bad.map((run) => run.name).join(", "));
     else if (runs.length === 0) console.log("none");
@@ -77,8 +106,9 @@ main() {
 
   case "$verdict" in
     passed) ;;
-    pending) once "$(short "$want") is being checked on GitHub"; exit 0 ;;
-    none) once "$(short "$want") has no checks on GitHub yet"; exit 0 ;;
+    pending) once "$(short "$want") is being checked on GitHub"; waiting "its checks on GitHub are still running"; exit 0 ;;
+    none) once "$(short "$want") has no checks on GitHub yet"; waiting "GitHub has started no check for it"; exit 0 ;;
+    unknown) once "GitHub's answer about $(short "$want") was not a list of checks; trying again"; waiting "GitHub's answer about its checks could not be read"; exit 0 ;;
     *) reject "its checks on GitHub did not pass (${verdict#failed: })"; exit 0 ;;
   esac
 

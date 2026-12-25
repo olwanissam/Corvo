@@ -748,7 +748,9 @@ export interface VisitorRequest {
   decidedAt?: string;
   /** What accepting it set going: an invitation from the owner's calendar, or a reminder to call. Absent when nothing went out. */
   follow?: 'invited' | 'reminder';
-  /** The meeting's link, when an invitation went out. */
+  /** With a reminder to call: the meeting is on the owner's calendar as well. */
+  booked?: boolean;
+  /** The meeting's link, when it went on the calendar. */
   meet?: string;
 }
 

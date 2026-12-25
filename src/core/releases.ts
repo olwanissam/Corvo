@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-25',
+    title: 'A meeting by phone goes on your calendar too',
+    changes: [
+      { kind: 'improved', text: 'When you accept a meeting from a visitor who left a phone number, it now goes on your Google Calendar as well as setting the reminder to call, with a Google Meet link that you are given to send them yourself, since there is no address for Google to write to. It used to set the reminder alone.' },
+      { kind: 'new', text: 'A meeting accepted before this, or while the calendar could not be reached, has a "Put it on my calendar" button on the Visitors screen until its time has passed.' },
+      { kind: 'fixed', text: 'Updates stopped arriving, without a word, after the repository was given a new name on GitHub. The server now follows a repository to its new name, and sends a Telegram message when an update has waited twenty minutes for its checks.' },
+    ],
+  },
+  {
+    date: '2026-12-25',
     title: 'A front page for the public door, ready for search',
     changes: [
       { kind: 'new', text: 'The front page, the privacy policy and the terms carry what search engines and AI search look for: a description, the page\'s own address, a picture and title for when the link is shared, and a short machine-readable account of what Corvo is. There is a sitemap, and an llms.txt file that says the same in plain words for language models.' },
