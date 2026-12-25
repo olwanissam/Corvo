@@ -251,7 +251,9 @@ function HabitPanel({ now, today }: { now: HabitNow; today: string }) {
         <div>
           <h3 id={name}>{habit.name}</h3>
           <p className="standing">
-            <b>{capital(now.level)}</b> · <span className="score">{now.score} of 100</span>
+            <span>
+              <b>{capital(now.level)}</b> · <span className="score">{now.score} of 100</span>
+            </span>
             {now.trend && now.trend !== 'holding' && (
               <span data-trend={now.trend}>
                 {now.trend === 'rising' ? '▲' : '▼'} {now.trend}

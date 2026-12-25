@@ -17,11 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-25',
-    title: 'The toolbar as one control, and a tidier Menu',
+    title: 'The toolbar, the Menu, Health and Habits redrawn',
     changes: [
       { kind: 'improved', text: 'Today, Discuss and Menu are drawn as one control in three parts, not three separate buttons. The Menu carries a small arrow that turns over when it is open, since it opens a list and the other two are switches.' },
       { kind: 'improved', text: 'The switches for which cards show (Date, Calendar, Medication, Tasks, Reminders) are grey: filled when the card shows, an outline when it does not. The bright colour stays with the three main buttons.' },
       { kind: 'improved', text: 'The Menu has a little more room round its groups, lighter group names, and on a phone a thin line between one group and the next.' },
+      { kind: 'improved', text: 'On Health and Habits a panel is set apart by its shade alone, without an outline inside the outlined screen, and is named in plain letters like the Today cards. The small labels (Weight, BMI, Conditions) are no longer in capitals.' },
+      { kind: 'improved', text: 'In the list of latest entries on Health, Remove is a quiet word and not a button on every line. With a mouse it appears when you point at a line.' },
+      { kind: 'improved', text: 'A day that was not done is a faint block, on the week of training and on a habit\'s calendar, where it used to be an empty outline. The days before a habit began are fainter still.' },
+      { kind: 'fixed', text: 'On a phone, the figures in the Health profile are one to a row, so "Goal weight" no longer breaks in two, and the form for a new habit is laid out in rows.' },
+      { kind: 'fixed', text: 'A habit\'s line of standing ("Forming · 48 of 100") no longer breaks after the dot, and a trend pushed to a second line starts at the margin. On a phone the button to mark the day sits under the name.' },
     ],
   },
   {

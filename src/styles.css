@@ -3363,10 +3363,11 @@ body[data-arranging] .board-col {
   flex: 1;
 }
 
+/* A panel is set apart by its ground alone: the sheet it lies on already has the one outline. */
 .health section {
   min-width: 0;
-  padding: 0.9rem 1rem 1rem;
-  border: 1px solid var(--line);
+  padding: 1rem 1.1rem 1.1rem;
+  border: 0;
   border-radius: var(--round-l);
   background: var(--fill-1);
 }
@@ -3384,8 +3385,14 @@ body[data-arranging] .board-col {
   gap: 0.75rem;
 }
 
+/* A panel's name is written as a name, like a card's on the Today board. */
 .health h3 {
-  margin: 0 0 0.6rem;
+  margin: 0 0 0.7rem;
+  font-size: var(--t-body);
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: var(--text);
 }
 
 .health h3:not(:first-child) {
@@ -3394,9 +3401,7 @@ body[data-arranging] .board-col {
 
 .health .label {
   display: block;
-  font-size: var(--t-caption);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 
@@ -3447,9 +3452,15 @@ body[data-arranging] .board-col {
 .vitality .score strong {
   display: block;
   margin: 0.1rem 0 0.5rem;
-  font-size: 3rem;
+  font-size: 3.25rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
   line-height: 1;
+}
+
+.vitality .score strong small {
+  letter-spacing: 0;
 }
 
 .vitality .score strong small {
@@ -3493,6 +3504,8 @@ body[data-arranging] .board-col {
 .profile .weight strong {
   display: block;
   font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -3717,12 +3730,11 @@ body[data-arranging] .board-col {
   height: 1.5rem;
   margin-bottom: 0.2rem;
   border-radius: var(--round-xs);
-  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
+  background: var(--fill-2);
 }
 
 .training .week [data-trained] i {
   background: var(--accent);
-  box-shadow: none;
 }
 
 .training .week [data-today] {
@@ -3930,21 +3942,33 @@ body[data-arranging] .board-col {
   font-size: var(--t-label);
 }
 
+/* Twelve buttons in a column read louder than the entries, so Remove is a quiet word; with a mouse it waits until its row is pointed at. */
 .health .log button {
   padding: 0.25rem 0.6rem;
-  border: 1px solid var(--line-strong);
+  border: 0;
   border-radius: var(--round-full);
   background: none;
-  color: inherit;
+  color: var(--text-faint);
   font: inherit;
   font-size: var(--t-small);
   cursor: pointer;
-  opacity: 0.75;
 }
 
 .health .log button:hover {
-  opacity: 1;
-  border-color: var(--accent);
+  background: var(--fill-2);
+  color: var(--text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .health .log li button {
+    opacity: 0;
+    transition: opacity var(--quick);
+  }
+
+  .health .log li:hover button,
+  .health .log li:focus-within button {
+    opacity: 1;
+  }
 }
 
 @media (max-aspect-ratio: 3/2), (max-width: 46rem) {
@@ -3976,6 +4000,11 @@ body[data-arranging] .board-col {
   /* The line of weights goes under the two figures, where it has the whole width. */
   .profile .weight {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* One figure to a row, so that no name breaks in two. */
+  .profile .figures {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .spark {
@@ -4082,7 +4111,11 @@ body[data-arranging] .board-col {
   overflow-wrap: anywhere;
 }
 
+/* Two pieces, the level with its score and the trend, which go to a second line whole and start it at the margin. */
 .habit .standing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
   max-width: none;
   margin: 0.15rem 0 0;
   padding: 0;
@@ -4098,8 +4131,10 @@ body[data-arranging] .board-col {
   white-space: nowrap;
 }
 
-.habit .standing [data-trend] {
-  margin-left: 0.6rem;
+/* The level with its score stays on one line while there is room, and gives way before it would run under the button. */
+.habit .standing > span:first-child {
+  min-width: 0;
+  white-space: normal;
 }
 
 .habit .standing [data-trend='rising'] {
@@ -4175,17 +4210,15 @@ body[data-arranging] .board-col {
   padding: 0;
   border: 0;
   border-radius: var(--round-xs);
-  background: none;
-  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
+  background: var(--fill-3);
 }
 
 .calendar [data-state='done'] {
   background: var(--accent);
-  box-shadow: none;
 }
 
 .calendar [data-state='out'] {
-  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.06);
+  background: var(--fill-1);
 }
 
 /* Today is ringed, at a small gap, whether or not it is done. */
@@ -4347,6 +4380,29 @@ body[data-arranging] .board-col {
   .habit .fields label {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
+  }
+
+  /* The button to mark the day goes under the name, which leaves the line of standing the whole width. */
+  .habit .head {
+    grid-template-columns: 3.4rem minmax(0, 1fr);
+  }
+
+  .habit .head .today {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  /* The form for a new habit: the name across, the two choices side by side, the button across. */
+  .habits .add {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .habits .add input,
+  .habits .add button,
+  .habits .add .trouble,
+  .habits .add select:only-of-type {
+    grid-column: 1 / -1;
   }
 }
 
