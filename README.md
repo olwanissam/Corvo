@@ -227,6 +227,14 @@ A posting more than seven days old, or one whose page says it has closed, is not
 
 The settings (what to look for, the hour, on or off) and the list of jobs already shown are in `data/jobsearch.json`. What is kept for each find is the model's close summary of the posting, not the page itself. A search costs a few web searches and page reads on top of the tokens; the log line `[jobsearch]` gives the counts for each run.
 
+### The tests
+
+`tests/` holds the suites that every change is put through: 38 that load the server's own code (no browser), and 68 that open the built page in headless Chrome and use it as a person would, by mouse, keyboard and a pretend microphone. `node tests/run.mjs unit`, `page` or `all` runs them, and the top of that file has the rest (`--only`, `--shard`, `--list`).
+
+Each suite gets a brand-new copy of the app with an empty `data/` folder, in a work folder outside the repository, so nothing of yours is read or written. Nothing reaches a model or any outside service either: a suite that needs the assistant to answer starts the server with one of the `preload-*.mjs` files, which stands in for the model's API and answers set words with set replies and tool calls, and the data is made up. The browser suites share one port, so one run at a time on a machine.
+
+A suite that fails is run once more before it counts, and the summary names any that needed it, since a browser on a busy machine misses a moment now and then. A few checks follow the clock on purpose (the nightly review is not due before 03:00), so late at night the runner sets the clock to noon of the same day by time zone. Four suites need something that is not in the repository and are skipped where it is missing: three play a recording of speech to the voice detector, and one reads the expense tracker's code.
+
 ### Release notes
 
 `src/core/releases.ts` is the list behind the What's new screen, newest first. Every change that someone using Corvo would notice gets an entry at the top, in the same commit as the change, written in plain words and marked as new, improved or fixed. The page counts how many there were when you last looked, in the browser's local storage, and marks the button when there are more.
@@ -498,7 +506,7 @@ The app needs a machine that stays on, such as a small server. `deploy/corvo.ser
 
 A push to `master` reaches the running app by itself, and only if it passed its checks.
 
-1. **GitHub checks it.** `.github/workflows/check.yml` installs from the lock file and runs `npm run build`, which is the type check and the build.
+1. **GitHub checks it.** `.github/workflows/check.yml` runs on every push to `dev` and `master` and on every pull request: the type check and the build, the server-side suites, and the browser suites split over six jobs that run side by side (see The tests), about ten minutes in all. A commit goes through them once: when `master` is moved up to a commit that already passed on `dev`, the jobs are skipped for it, which counts as passed, so it is live within a minute or two of the push.
 2. **The server takes it.** `deploy/corvo-deploy.timer` runs `deploy/deploy.sh` once a minute in the running copy. It fetches the branch, and when there is a new commit it asks GitHub what became of that commit's checks. Passed: it moves to the commit, installs if the lock file changed, builds, restarts the service and waits for the app to answer. Still running, or not started: it looks again in a minute, and a commit that has waited twenty minutes (`DEPLOY_WAIT_MINUTES`) is told of once on Telegram, since by then something outside is holding it up. Failed: the commit is left alone and not asked about again. A repository that has been renamed or moved is followed to its new address.
 3. **A bad one is backed out.** If the build fails on the server, or the app does not answer within 40 seconds of the restart, the copy goes back to the commit it was on and that one is started again. The commit that failed is not retried; the next push is.
 

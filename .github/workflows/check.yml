@@ -1,22 +1,53 @@
-# Every push is checked here: the types and the build. The server takes a commit on master
-# only once this has passed for it (see deploy/deploy.sh).
+# Every push to dev or master, and every pull request, is checked here: the types and the build,
+# the server-side suites, and the browser suites in six parallel jobs (tests/run.mjs). The server
+# takes a commit on master only once every one of these has passed for it (deploy/deploy.sh).
+#
+# A commit is put through the suites once. When master is moved up to a commit that already passed
+# them on dev, the jobs here are skipped for it, which the server counts as passed, so it goes live
+# within a minute.
 name: Check
 
 on:
   push:
-    branches: [master]
+    branches: [master, dev]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+  checks: read
 
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  already:
+    name: Checked before?
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      done: ${{ steps.look.outputs.done }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Eight jobs do the checking: the build, the server-side suites and six lots of browser suites.
+          # This commit has been through them when each of the eight has a pass on record for it.
+          passed=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs?per_page=100" --paginate \
+            --jq '.check_runs[] | select(.conclusion == "success") | .name' | grep -E '^(Types and build|Server-side suites|Browser suites \([1-6]/6\))$' | sort -u | wc -l || true)
+          if [ "${{ github.event_name }}" = push ] && [ "$passed" = 8 ]; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+            echo "This commit passed every suite on an earlier run, so they are not run again." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "done=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Types and build
+    needs: already
+    if: needs.already.outputs.done != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -27,3 +58,57 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+
+  unit:
+    name: Server-side suites
+    needs: already
+    if: needs.already.outputs.done != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tests/run.mjs unit
+        env:
+          TEST_WORK: ${{ runner.temp }}/corvo-tests
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-side-output
+          path: ${{ runner.temp }}/corvo-tests/out-*.txt
+          retention-days: 7
+
+  page:
+    name: Browser suites (${{ matrix.shard }}/6)
+    needs: already
+    if: needs.already.outputs.done != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node tests/run.mjs page --shard ${{ matrix.shard }}/6
+        env:
+          TEST_WORK: ${{ runner.temp }}/corvo-tests
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-output-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/corvo-tests/out-*.txt
+            ${{ runner.temp }}/corvo-tests/server-*.log
+            ${{ runner.temp }}/corvo-tests/shots/*.png
+          retention-days: 7

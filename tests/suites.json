@@ -1,0 +1,507 @@
+{
+ "unit": [
+  {
+   "name": "hands",
+   "file": "t-hands-unit.mjs"
+  },
+  {
+   "name": "jobs",
+   "file": "t-jobs-unit.mjs"
+  },
+  {
+   "name": "guitar",
+   "file": "t-guitar-unit.mjs"
+  },
+  {
+   "name": "habits",
+   "file": "t-habits-unit.mjs"
+  },
+  {
+   "name": "consider",
+   "file": "t-consider-unit.mjs"
+  },
+  {
+   "name": "model-unit",
+   "file": "t-model-unit.mjs"
+  },
+  {
+   "name": "remind",
+   "file": "t-remind-unit.mjs"
+  },
+  {
+   "name": "usage",
+   "file": "t-usage-unit.mjs"
+  },
+  {
+   "name": "discuss-unit",
+   "file": "t-discuss-unit.mjs"
+  },
+  {
+   "name": "opener",
+   "file": "t-opener-unit.mjs"
+  },
+  {
+   "name": "documents",
+   "file": "t-documents-unit.mjs"
+  },
+  {
+   "name": "health",
+   "file": "t-health-unit.mjs"
+  },
+  {
+   "name": "parts",
+   "file": "t-parts-unit.mjs"
+  },
+  {
+   "name": "tour",
+   "file": "t-tour-unit.mjs"
+  },
+  {
+   "name": "fast",
+   "file": "t-fast.mjs"
+  },
+  {
+   "name": "tokens",
+   "file": "t-tokens-unit.mjs"
+  },
+  {
+   "name": "coach",
+   "file": "t-coach.mjs"
+  },
+  {
+   "name": "sound",
+   "file": "t-guitar-sound.mjs"
+  },
+  {
+   "name": "standby",
+   "file": "t-standby-unit.mjs"
+  },
+  {
+   "name": "auth",
+   "file": "t-auth-unit.mjs"
+  },
+  {
+   "name": "photos",
+   "file": "t-photos-unit.mjs"
+  },
+  {
+   "name": "tgphotos",
+   "file": "t-photos-telegram-unit.mjs"
+  },
+  {
+   "name": "news",
+   "file": "t-news-unit.mjs"
+  },
+  {
+   "name": "doses",
+   "file": "t-doses-unit.mjs"
+  },
+  {
+   "name": "paused",
+   "file": "t-paused-unit.mjs"
+  },
+  {
+   "name": "bin",
+   "file": "t-bin-unit.mjs"
+  },
+  {
+   "name": "visitors",
+   "file": "t-visitors-unit.mjs"
+  },
+  {
+   "name": "hello",
+   "file": "t-hello-unit.mjs"
+  },
+  {
+   "name": "meet",
+   "file": "t-meet-unit.mjs"
+  },
+  {
+   "name": "tracker",
+   "file": "t-tracker-unit.mjs"
+  },
+  {
+   "name": "doornote",
+   "file": "t-doornote-unit.mjs"
+  },
+  {
+   "name": "static",
+   "file": "t-static-unit.mjs"
+  },
+  {
+   "name": "briefing",
+   "file": "t-briefing-unit.mjs"
+  },
+  {
+   "name": "agenda",
+   "file": "t-agenda-unit.mjs"
+  },
+  {
+   "name": "lipsync-unit",
+   "file": "t-lipsync-unit.mjs"
+  },
+  {
+   "name": "mickey",
+   "file": "t-mickey-unit.mjs"
+  },
+  {
+   "name": "topics",
+   "file": "t-topics-unit.mjs"
+  },
+  {
+   "name": "rates",
+   "file": "t-rates-unit.mjs",
+   "needs": "EXPENSE_TRACKER_DIR"
+  }
+ ],
+ "page": [
+  {
+   "name": "guitar-desk",
+   "file": "t-guitar-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "guitar-play",
+   "file": "t-guitar-page.mjs",
+   "part": "play"
+  },
+  {
+   "name": "guitar-phone",
+   "file": "t-guitar-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "guitar-hands",
+   "file": "t-guitar-page.mjs",
+   "part": "hands"
+  },
+  {
+   "name": "guitar-coach",
+   "file": "t-guitar-page.mjs",
+   "part": "coach"
+  },
+  {
+   "name": "tasks",
+   "file": "t-tasks.mjs",
+   "part": "-"
+  },
+  {
+   "name": "habits-desk",
+   "file": "t-habits-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "habits-phone",
+   "file": "t-habits-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "consider-desk",
+   "file": "t-consider-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "consider-talk",
+   "file": "t-consider-page.mjs",
+   "part": "talk"
+  },
+  {
+   "name": "consider-phone",
+   "file": "t-consider-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "model",
+   "file": "t-model-page.mjs",
+   "part": "-"
+  },
+  {
+   "name": "toast",
+   "file": "t-toast-page.mjs",
+   "part": "-"
+  },
+  {
+   "name": "discuss",
+   "file": "t-discuss-page.mjs",
+   "part": "-"
+  },
+  {
+   "name": "shown",
+   "file": "t-shown-page.mjs",
+   "part": "-"
+  },
+  {
+   "name": "first",
+   "file": "t-first-page.mjs",
+   "part": "-"
+  },
+  {
+   "name": "documents-desk",
+   "file": "t-documents-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "documents-phone",
+   "file": "t-documents-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "health-desk",
+   "file": "t-health-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "health-phone",
+   "file": "t-health-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "parts-desk",
+   "file": "t-parts-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "parts-phone",
+   "file": "t-parts-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "tour-a",
+   "file": "t-tour-page.mjs",
+   "part": "a"
+  },
+  {
+   "name": "tour-b",
+   "file": "t-tour-page.mjs",
+   "part": "b"
+  },
+  {
+   "name": "tour-c1",
+   "file": "t-tour-page.mjs",
+   "part": "c1",
+   "needsFile": "mic.wav"
+  },
+  {
+   "name": "tour-c2",
+   "file": "t-tour-page.mjs",
+   "part": "c2",
+   "needsFile": "mic.wav"
+  },
+  {
+   "name": "tour-d",
+   "file": "t-tour-page.mjs",
+   "part": "d"
+  },
+  {
+   "name": "standby-acts",
+   "file": "t-standby-page.mjs",
+   "part": "acts"
+  },
+  {
+   "name": "standby-sounds",
+   "file": "t-standby-page.mjs",
+   "part": "sounds"
+  },
+  {
+   "name": "arrange-desk",
+   "file": "t-arrange-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "arrange-motion",
+   "file": "t-arrange-page.mjs",
+   "part": "motion"
+  },
+  {
+   "name": "arrange-phone",
+   "file": "t-arrange-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "arrange-corvo",
+   "file": "t-arrange-page.mjs",
+   "part": "corvo"
+  },
+  {
+   "name": "menu-desk",
+   "file": "t-menu-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "menu-phone",
+   "file": "t-menu-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "done",
+   "file": "t-done-page.mjs",
+   "part": "-"
+  },
+  {
+   "name": "gallery-desk",
+   "file": "t-gallery-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "gallery-phone",
+   "file": "t-gallery-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "doses-desk",
+   "file": "t-doses-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "doses-phone",
+   "file": "t-doses-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "paused-desk",
+   "file": "t-paused-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "paused-phone",
+   "file": "t-paused-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "focus-desk",
+   "file": "t-focus-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "focus-phone",
+   "file": "t-focus-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "bin-desk",
+   "file": "t-bin-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "bin-phone",
+   "file": "t-bin-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "chat-desk",
+   "file": "t-chat-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "chat-phone",
+   "file": "t-chat-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "lipsync",
+   "file": "t-lipsync-page.mjs",
+   "part": "-"
+  },
+  {
+   "name": "mickey-f2",
+   "file": "t-mickey-page.mjs",
+   "part": "f2"
+  },
+  {
+   "name": "mickey-hold",
+   "file": "t-mickey-page.mjs",
+   "part": "hold"
+  },
+  {
+   "name": "mickey-typing",
+   "file": "t-mickey-page.mjs",
+   "part": "typing"
+  },
+  {
+   "name": "mickey-off",
+   "file": "t-mickey-page.mjs",
+   "part": "off"
+  },
+  {
+   "name": "topics-desk",
+   "file": "t-topics-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "topics-phone",
+   "file": "t-topics-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "owndoc-desk",
+   "file": "t-owndoc-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "owndoc-phone",
+   "file": "t-owndoc-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "unheard-touch",
+   "file": "t-unheard-page.mjs",
+   "part": "touch"
+  },
+  {
+   "name": "unheard-wait",
+   "file": "t-unheard-page.mjs",
+   "part": "wait"
+  },
+  {
+   "name": "visitors-desk",
+   "file": "t-visitors-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "visitors-phone",
+   "file": "t-visitors-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "meet-desk",
+   "file": "t-meet-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "meet-phone",
+   "file": "t-meet-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "selfclose",
+   "file": "t-selfclose-page.mjs",
+   "part": "x"
+  },
+  {
+   "name": "phonevoice-listen",
+   "file": "t-phonevoice-page.mjs",
+   "part": "listen"
+  },
+  {
+   "name": "phonevoice-speak",
+   "file": "t-phonevoice-page.mjs",
+   "part": "speak"
+  },
+  {
+   "name": "control",
+   "file": "t-control-page.mjs",
+   "part": "-",
+   "env": {
+    "SETTLE": "6000"
+   },
+   "timeout": 560
+  },
+  {
+   "name": "ears",
+   "file": "t-ears-page.mjs",
+   "part": "-",
+   "before": "start-carry.sh",
+   "needsFile": "mic.wav"
+  }
+ ]
+}
