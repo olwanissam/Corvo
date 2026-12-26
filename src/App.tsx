@@ -13,6 +13,7 @@ import { Bin } from './ui/Bin';
 import { Visitors } from './ui/Visitors';
 import { Applications } from './ui/Applications';
 import { Board } from './ui/Board';
+import { Chat } from './ui/Chat';
 import { Composer } from './ui/Composer';
 import { Consider } from './ui/Consider';
 import { Findings } from './ui/Findings';
@@ -47,6 +48,7 @@ export function App() {
       <Board />
       <Findings />
       <SpeechBubble />
+      <Chat />
       <Composer />
       <History />
       <Memory />

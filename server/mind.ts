@@ -323,6 +323,7 @@ export async function think(
   shown = { ...shown, ...parts, memory: remembered };
   const source =
     (origin !== 'telegram' ? '' : options.voice ? ', Telegram voice note' : ', Telegram message') +
+    (origin !== 'telegram' && options.page?.chat ? ', text chat' : '') +
     (discussing ? ', discussion mode' : '') +
     (about ? `, about the idea ${JSON.stringify(about.title.length > 60 ? `${about.title.slice(0, 59)}…` : about.title)}` : '');
   /* Once for each release: his own Ideas board is to be compared with what has now been built (built.ts). */

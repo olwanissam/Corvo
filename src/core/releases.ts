@@ -16,6 +16,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-26',
+    title: 'Text chat: type and read, with nothing spoken',
+    changes: [
+      { kind: 'new', text: 'A text chat. Press the speech-bubble button at the left of the message box and the conversation becomes a column of messages above it: you type, Corvo answers in writing as the words arrive, and nothing is spoken or listened for. Back to voice, at the top of the chat, or the same button again, returns to talking.' },
+      { kind: 'new', text: 'The chat opens on today\'s conversation so far, whether it was typed, spoken or sent from Telegram, with the earlier part set a little quieter. What is said by voice is kept in it too, so switching over in the middle of a conversation loses nothing.' },
+      { kind: 'new', text: 'It stays on when the page is opened again, on that phone or computer, until you leave it. Leaving gives Corvo his voice back if it was on before. Saying the wake word, or asking him to unmute, also leaves it.' },
+      { kind: 'new', text: 'Corvo can switch it himself when asked ("switch to text", "let\'s just type", "back to voice"), and he is told when a message came by text chat, so he may answer a little more fully than he would aloud.' },
+      { kind: 'improved', text: 'While the chat is on, the buttons for his voice and the microphone leave the message box, which gives more room to type on a phone. On a narrow phone the buttons are a little smaller on voice, to make room for the new one.' },
+    ],
+  },
+  {
     date: '2026-12-25',
     title: 'The toolbar, the Menu and eleven screens redrawn',
     changes: [

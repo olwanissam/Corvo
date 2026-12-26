@@ -84,6 +84,15 @@ const listeners = new Set<() => void>();
 const pointers = new Set<(id: string | null) => void>();
 const point = (id: string | null) => pointers.forEach((pointer) => pointer(id));
 
+/**
+ * The conversation as it happens, for whatever keeps it to be read (the text
+ * chat): what the user said, a reply from its first word (`saying`, with all
+ * of it so far) to its last (`said`), and `cut` when one is broken off.
+ */
+export type Turn = { kind: 'heard'; words: string } | { kind: 'saying'; id: number; text: string } | { kind: 'said'; id: number; text: string } | { kind: 'cut' };
+const followers = new Set<(turn: Turn) => void>();
+const follow = (turn: Turn) => followers.forEach((follower) => follower(turn));
+
 /** Bumped whenever a new utterance starts, so an older one stops. */
 let utterance = 0;
 let reactionTimer: ReturnType<typeof setTimeout> | undefined;
@@ -211,6 +220,7 @@ export const assistant = {
     voice?.stop();
     cutSource();
     point(null);
+    follow({ kind: 'cut' });
     stopSource = stop ?? null;
     /* Something said unprompted, such as a reminder, is not an answer to the last message. */
     set({ said: null, ...(answering ? {} : { heard: null }) });
@@ -258,6 +268,7 @@ export const assistant = {
         }
         text += chunk;
         set({ speech: unmarked(text), working: null });
+        follow({ kind: 'saying', id, text: unmarked(text) });
       }
     } finally {
       filled?.();
@@ -266,6 +277,7 @@ export const assistant = {
 
     /* The words are all here; there is nothing left to stop but the voice. */
     stopSource = null;
+    follow({ kind: 'said', id, text: unmarked(text).trim() });
     speak(unspoken);
     await voice?.idle();
     if (id !== utterance) return false;
@@ -284,7 +296,16 @@ export const assistant = {
     voice?.stop();
     cutSource();
     point(null);
+    follow({ kind: 'cut' });
     set({ speech: null, caption: null, working: null, said: state.speech?.trim() || state.said, lookAt: null, mood: state.mood === 'speaking' ? 'idle' : state.mood });
+  },
+
+  /** Be told of the conversation as it happens: see `Turn`. */
+  onTurn(follower: (turn: Turn) => void) {
+    followers.add(follower);
+    return () => {
+      followers.delete(follower);
+    };
   },
 
   /** Be told what is about to be spoken of, by its marker, and (with null) that the speaking was cut off. */
@@ -323,6 +344,7 @@ export const assistant = {
     answering = true;
     /* The reply is a second or more away, which is the time headphones need to wake up. */
     voice?.wake?.();
+    follow({ kind: 'heard', words });
     set({ heard: words, said: null });
   },
 

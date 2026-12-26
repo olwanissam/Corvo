@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { assistant } from '../core/assistant';
+import { thread } from '../core/thread';
 import { speaker } from '../voice/speaker';
 
 /**
@@ -16,6 +17,9 @@ export function SpeechBubble() {
   const unheard = useSyncExternalStore(speaker.subscribe, speaker.isUnheard);
   /* With the voice off there is nothing to keep time with, so the words appear as they are written. */
   const whole = !voiceOn && speech ? speech : caption === null ? said : null;
+  /* In text chat the conversation is the column of messages, and this stands aside. */
+  const chatting = useSyncExternalStore(thread.subscribe, thread.isOn);
+  if (chatting) return null;
   return (
     <div className="exchange">
       {heard && (

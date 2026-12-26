@@ -3,6 +3,7 @@ import { ASSISTANT_NAME } from '../config';
 import { assistant } from '../core/assistant';
 import { ask } from '../core/brain';
 import { session } from '../core/session';
+import { thread } from '../core/thread';
 import { thoughts } from '../core/thoughts';
 import { conversation } from '../voice/conversation';
 import { canListen } from '../voice/listener';
@@ -29,6 +30,8 @@ export function Composer() {
   const [file, setFile] = useState<File | null>(null);
   const [dropping, setDropping] = useState(false);
   const voiceOn = useSyncExternalStore(speaker.subscribe, speaker.isEnabled);
+  /* Text chat: typed and read. The buttons for his voice and for the microphone stand aside while it is on. */
+  const chatting = useSyncExternalStore(thread.subscribe, thread.isOn);
   const mode = useSyncExternalStore(session.subscribe, () => session.getState().mode);
   const narrow = useSyncExternalStore(watchNarrow, () => matchMedia(NARROW).matches);
   /* A spoken conversation: whether the user is being heard now, the words so far, and whether speaking would stop the reply. */
@@ -182,7 +185,7 @@ export function Composer() {
           : `Talk to ${ASSISTANT_NAME}`;
 
   return (
-    <form ref={form} className="composer" data-mode={mode} data-drop={dropping} onSubmit={onSubmit}>
+    <form ref={form} className="composer" data-mode={mode} data-chat={chatting || undefined} data-drop={dropping} onSubmit={onSubmit}>
       {(file || dropping) && (
         <div className="attached">
           {file ? (
@@ -198,7 +201,25 @@ export function Composer() {
         </div>
       )}
       <div className="row">
-        {speaker.supported && (
+        <button
+          type="button"
+          className="chat-switch"
+          data-control="text-chat"
+          aria-pressed={chatting}
+          aria-label={chatting ? `Leave the text chat and go back to talking with ${ASSISTANT_NAME}` : `Text chat: type to ${ASSISTANT_NAME} and read the replies, with nothing spoken`}
+          title={chatting ? 'Text chat is on. Press to go back to voice.' : 'Text chat: type and read, nothing spoken'}
+          onClick={() => {
+            thread.set(!chatting);
+            /* Switched on to type, so the box is ready to be typed into. */
+            if (!chatting) box.current?.focus();
+          }}
+        >
+          <Icon>
+            <path d="M5 5.5h14a1.5 1.5 0 011.5 1.5v8a1.5 1.5 0 01-1.5 1.5h-6.5L8 20v-3.5H5A1.5 1.5 0 013.5 15V7A1.5 1.5 0 015 5.5z" />
+            <path d="M8 9.5h8M8 12.5h5" />
+          </Icon>
+        </button>
+        {speaker.supported && !chatting && (
           <button
             type="button"
             className="quiet"
@@ -237,21 +258,23 @@ export function Composer() {
               ? hold
                 ? 'Listening… let go to send'
                 : 'Listening…'
-              : discussing
-                ? narrow
-                  ? 'Think it through'
-                  : about
-                    ? `Discussing “${about.title.length > 30 ? `${about.title.slice(0, 29)}…` : about.title}”`
-                    : `Think something through with ${ASSISTANT_NAME}`
-                : narrow
-                  ? `Message ${ASSISTANT_NAME}`
-                  : `Say something to ${ASSISTANT_NAME}`
+              : chatting && !discussing
+                ? `Type to ${ASSISTANT_NAME}`
+                : discussing
+                  ? narrow
+                    ? 'Think it through'
+                    : about
+                      ? `Discussing “${about.title.length > 30 ? `${about.title.slice(0, 29)}…` : about.title}”`
+                      : `Think something through with ${ASSISTANT_NAME}`
+                  : narrow
+                    ? `Message ${ASSISTANT_NAME}`
+                    : `Say something to ${ASSISTANT_NAME}`
           }
           aria-label={about ? `Message ${ASSISTANT_NAME}, discussing the idea ${about.title}` : discussing ? `Message ${ASSISTANT_NAME}, in discussion mode` : `Message ${ASSISTANT_NAME}`}
           autoComplete="off"
           enterKeyHint="send"
         />
-        {canListen && (
+        {canListen && !chatting && (
           <button
             type="button"
             className="mic"

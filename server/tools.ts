@@ -793,13 +793,14 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'set_sound',
     description:
-      "Switch your voice, your listening or the wake word on or off on the user's screen, when they ask (\"go quiet\", \"mute yourself\", \"talk to me again\", \"stop listening\", \"start listening\", \"turn the wake word off\"). Give only what should change. It works only while the user is talking to you on the screen, not on Telegram. The result says how they can reach you afterwards; pass that on in a few words when it matters, as once you stop listening you cannot hear them ask you to start again.",
+      "Switch your voice, your listening, the wake word or the text chat on or off on the user's screen, when they ask (\"go quiet\", \"mute yourself\", \"talk to me again\", \"stop listening\", \"start listening\", \"turn the wake word off\", \"switch to text\", \"let's just type\"). Give only what should change. It works only while the user is talking to you on the screen, not on Telegram. The result says how they can reach you afterwards; pass that on in a few words when it matters, as once you stop listening you cannot hear them ask you to start again.",
     input_schema: {
       type: 'object',
       properties: {
         voice: { type: 'boolean', description: 'false mutes you: your replies are then shown as text only. true gives you your voice back.' },
         microphone: { type: 'boolean', description: 'false ends the spoken conversation after this reply. true starts listening once this reply has been spoken.' },
         wake_word: { type: 'boolean', description: 'Whether saying the wake phrase starts a conversation while the page is open.' },
+        text_chat: { type: 'boolean', description: 'true switches the screen to text chat: the conversation shown as written messages, typed and read, with your voice off and the microphone closed. false leaves it and gives your voice back if it was on before. Do not also give voice or microphone with it.' },
       },
       required: [],
       additionalProperties: false,
@@ -1269,7 +1270,22 @@ function setSound(args: Record<string, unknown>, turn: Turn): Outcome {
       );
     }
   }
-  if (said.length === 0) return problem('Say what to change: voice, microphone or wake_word.');
+  if (typeof args.text_chat === 'boolean') {
+    if (args.text_chat === (page?.chat === true)) {
+      said.push(args.text_chat ? 'The text chat is already on.' : 'The text chat is not on.');
+    } else {
+      change.chat = args.text_chat;
+      /* The chat decides the voice and the listening, so nothing else asked for them in the same call stands. */
+      delete change.voice;
+      delete change.microphone;
+      said.push(
+        args.text_chat
+          ? 'The text chat is on: this reply and those after it are written out as messages, nothing is spoken and the microphone is closed. They leave it with the Back to voice button above the messages, the chat button in the message box, or by asking you.'
+          : 'The text chat is off: the screen is back to you speaking, with your voice as it was before the chat.',
+      );
+    }
+  }
+  if (said.length === 0) return problem('Say what to change: voice, microphone, wake_word or text_chat.');
   if (Object.keys(change).length > 0) turn.control(change);
   return { content: said.join(' ') };
 }

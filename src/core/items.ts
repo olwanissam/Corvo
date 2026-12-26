@@ -515,6 +515,8 @@ export interface ScreenControl {
   microphone?: boolean;
   /** Switch the wake word on or off. */
   wake?: boolean;
+  /** Switch the text chat on or off: the conversation as messages to be read, with the voice silent. */
+  chat?: boolean;
   /** An idea from the To consider board that the talk under way has turned out to be about, in discussion mode or not: its page goes beside the character, in place of the day's cards. */
   discussing?: string;
   /** Work one control on the screen. */
@@ -537,6 +539,8 @@ export interface PageState {
   phone?: boolean;
   /** The idea from the To consider board whose page is beside the character, if one is: loaded for discussion, or taken up as the talk turned to it. */
   about?: string;
+  /** Text chat is on: the user types and reads, and nothing is spoken. */
+  chat?: boolean;
 }
 
 /** Sent to the browser whenever the stored items change. */

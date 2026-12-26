@@ -36,9 +36,9 @@ function pageState(value: unknown): PageState | undefined {
     }
   }
   if (!value || typeof value !== 'object') return undefined;
-  const { voice, hears, wake, about, phone } = value as Record<string, unknown>;
+  const { voice, hears, wake, about, phone, chat } = value as Record<string, unknown>;
   if (typeof voice !== 'boolean' || typeof hears !== 'boolean') return undefined;
-  return { voice, hears, wake: wake === 'on' || wake === 'off' ? wake : 'none', ...(phone === true && { phone: true }), ...(typeof about === 'string' && /^[\w-]{1,40}$/.test(about) && { about }) };
+  return { voice, hears, wake: wake === 'on' || wake === 'off' ? wake : 'none', ...(phone === true && { phone: true }), ...(chat === true && { chat: true }), ...(typeof about === 'string' && /^[\w-]{1,40}$/.test(about) && { about }) };
 }
 
 /** Think about what was said and stream the answer. Failures before the first byte come back as a JSON `{ error }`. */

@@ -14,6 +14,7 @@ import { canListen } from '../voice/listener';
 import { voiceSettings } from '../voice/settings';
 import { speaker } from '../voice/speaker';
 import { wake } from '../voice/wake';
+import { thread } from '../core/thread';
 import { press, see, type Answer } from './hands';
 
 /** How long the highlight stays on what was pointed out. */
@@ -250,6 +251,7 @@ export const control: AssistantModule = {
           hears: canListen,
           wake: !wake.available ? 'none' : voiceSettings.get().wake ? 'on' : 'off',
           ...(wake.phone && { phone: true }),
+          ...(thread.isOn() && { chat: true }),
           ...(session.getState().about && { about: session.getState().about! }),
         };
       },
@@ -275,6 +277,8 @@ export const control: AssistantModule = {
         }
         if (change.wake !== undefined && wake.available) voiceSettings.set({ wake: change.wake });
         if (change.voice !== undefined) speaker.setEnabled(change.voice);
+        /* After the voice, since the chat is what decides it: on, he is silent; off, he is as he was before it. */
+        if (change.chat !== undefined) thread.set(change.chat);
         if (change.microphone === false) {
           listenAfter = false;
           conversation.end();

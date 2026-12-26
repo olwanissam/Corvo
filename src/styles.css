@@ -6893,3 +6893,244 @@ body[data-arranging] .board-col {
     min-height: 2.5rem;
   }
 }
+
+/*
+ * Text chat: the conversation as a column of messages over the message box,
+ * typed and read. It grows upwards from the box as the talk goes on, so a
+ * short one leaves the character in view, and it is as wide as the box it
+ * belongs to.
+ */
+.chat {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--composer-height, 3.5rem) + 0.6rem);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - max(1.25rem, env(safe-area-inset-bottom)) - var(--composer-height, 3.5rem) - 5.6rem);
+  transform: translateX(-50%);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-l);
+  /* Darker than the message box under it: this one is read from, with a face behind it. */
+  background: rgb(6 11 22 / 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  animation: chat-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes chat-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(0.6rem);
+  }
+}
+
+.chat[data-leaving] {
+  opacity: 0;
+  transition: opacity var(--leave, 0.17s) ease;
+}
+
+.chat header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.55rem 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.chat header h2 {
+  margin: 0;
+  font-size: var(--t-label);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.chat header small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--t-small);
+  color: var(--text-faint);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chat header button {
+  flex: none;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid transparent;
+  border-radius: var(--round-full);
+  background: var(--fill-2);
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chat header button:hover {
+  background: var(--fill-3);
+}
+
+.chat header button:focus-visible,
+.chat ol:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.chat ol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0.85rem 0.9rem 0.9rem;
+  overflow-y: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.chat li {
+  display: flex;
+}
+
+.chat li[data-who='you'] {
+  justify-content: flex-end;
+}
+
+/* Each side on its own, as on the History screen: yours tinted, the answer a shade of grey. */
+.chat li p {
+  max-width: 85%;
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  border-radius: var(--round-l);
+  font-size: 1rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat li[data-who='you'] p {
+  border-bottom-right-radius: 0.3rem;
+  background: var(--accent-wash-strong);
+}
+
+.chat li[data-who='them'] p {
+  border-bottom-left-radius: 0.3rem;
+  background: var(--fill-2);
+}
+
+/* What was said before the page was opened is there to be looked back at, and is quieter than what is being said now. */
+.chat li[data-earlier] p {
+  color: var(--text-soft);
+}
+
+.chat li[data-first-new] {
+  margin-top: 0.45rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.chat li.hint {
+  justify-content: center;
+  padding: 0.6rem 0.5rem;
+  font-size: var(--t-label);
+  line-height: 1.45;
+  text-align: center;
+  color: var(--text-faint);
+}
+
+/* An answer on its way: three dots, or a line saying what is taking the time. */
+.chat li.typing p {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-height: 1.45rem;
+  color: var(--text-soft);
+}
+
+.chat li.typing i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--text-faint);
+  animation: chat-typing 1.2s ease-in-out infinite;
+}
+
+.chat li.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.chat li.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes chat-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-0.18rem);
+  }
+}
+
+/* Between the columns of cards, the chat keeps to the middle as the conversation does. */
+.stage:has(.board) .chat {
+  width: max(20rem, min(36rem, calc(100vw - 46rem)));
+}
+
+/* The switch for it sits with the other grey buttons of the message box, and takes the accent only while the chat is on. */
+.composer button.chat-switch {
+  background: var(--fill-2);
+  color: var(--paper);
+}
+
+.composer button.chat-switch[aria-pressed='true'] {
+  background: var(--accent-wash-strong);
+  color: var(--accent);
+}
+
+@media (max-aspect-ratio: 3/2) {
+  .chat,
+  .stage:has(.board) .chat {
+    width: min(36rem, calc(100vw - 1.5rem));
+  }
+
+  /* The note gives way to the name and the way back. */
+  .chat header small {
+    visibility: hidden;
+  }
+}
+
+/* On a narrow screen five buttons leave the message box too little room, so they are drawn a little smaller. */
+@media (max-width: 30rem) {
+  .composer:not([data-chat]) .row {
+    gap: 0.25rem;
+  }
+
+  .composer:not([data-chat]) button {
+    width: 2.35rem;
+    height: 2.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat,
+  .chat li.typing i {
+    animation: none;
+  }
+
+  .chat[data-leaving] {
+    transition: none;
+  }
+}
