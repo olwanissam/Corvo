@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { board } from '../core/board';
-import type { Finding } from '../core/items';
+import { READ_TOPIC_DAYS, type Finding } from '../core/items';
 import { session, type Search } from '../core/session';
 import { readingOf } from '../core/consider';
 import { thoughts } from '../core/thoughts';
@@ -16,7 +16,19 @@ const site = (url: string) => {
   }
 };
 
-const savedOn = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+/** A day as "24 Dec", from a timestamp or a day key. */
+const shortDay = (day: string) => new Date(`${day.slice(0, 10)}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+/** The day a topic read on `day` clears itself from the list. */
+const clearsOn = (day: string) => {
+  const date = new Date(`${day}T12:00`);
+  date.setDate(date.getDate() + READ_TOPIC_DAYS);
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};
+
+/** How many saved topics are listed before the rest are asked for: the newest still to be read. */
+const FEW = 3;
+/** The heading over saved topics that belong to no idea, when others do. */
+const LOOSE = 'On their own';
 
 function Pages({ pages }: { pages: Finding[] }) {
   return (
@@ -36,8 +48,13 @@ function Pages({ pages }: { pages: Finding[] }) {
 /**
  * The left-hand side of the screen when the day's cards are away: the pages
  * the assistant has just found on the web, the idea the talk is about, and
- * the topics saved to dig into later. Discussion mode lists every saved
- * topic; everyday talk only the reading of the idea beside the character.
+ * the topics saved to dig into later. Discussion mode is where the saved
+ * topics are listed; everyday talk has only the reading of the idea beside
+ * the character.
+ *
+ * The saved topics are kept short on purpose: the few newest still to be
+ * read, one line each, with the rest a press away. Asked for, all of them are
+ * listed under the idea each belongs to, those already read after the others.
  */
 export function Findings() {
   const { search, mode, about } = useSyncExternalStore(session.subscribe, session.getState);
@@ -45,12 +62,20 @@ export function Findings() {
   const idea = about ? (ideas.find((thought) => thought.id === about) ?? null) : null;
   const saved = useSyncExternalStore(topics.subscribe, topics.getAll);
   const boardOpen = useSyncExternalStore(board.subscribe, () => board.getState().open);
+  const everything = useSyncExternalStore(topics.subscribe, topics.allShown);
   const listed = mode === 'discuss' ? saved : idea ? readingOf(idea, saved) : [];
   const showSaved = !boardOpen && listed.length > 0;
-  const rows = useLingering(
-    [...listed].sort((a, b) => Number(Boolean(a.doneOn)) - Number(Boolean(b.doneOn)) || b.savedAt.localeCompare(a.savedAt)),
-    (topic) => topic.id,
-  );
+  /* Still to be read, the newest first; then what has been read, the latest read first. */
+  const waiting = listed.filter((topic) => !topic.doneOn).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  const read = listed.filter((topic) => topic.doneOn).sort((a, b) => b.doneOn!.localeCompare(a.doneOn!) || b.savedAt.localeCompare(a.savedAt));
+  const more = listed.length - Math.min(FEW, waiting.length);
+  const all = everything || more === 0;
+  /* The idea each topic was saved for, and the ideas in the order their first topic comes. */
+  const ideaOf = (topic: Topic) => ideas.find((thought) => thought.reading?.includes(topic.id))?.title;
+  const rows = useLingering(all ? [...waiting, ...read] : waiting.slice(0, FEW), (topic) => topic.id);
+  const groups = all ? [...new Set(rows.map((row) => ideaOf(row.item) ?? LOOSE))].sort((a, b) => Number(a === LOOSE) - Number(b === LOOSE)) : [];
+  /* One group is no grouping: the heading would only repeat what the panel beside it says, or say nothing. */
+  const grouped = groups.length > 1;
   /* Each panel stays a moment while it goes; the results one is drawn from the last search it showed. */
   const results = usePresence(Boolean(search));
   const shownSearch = useLast(search);
@@ -70,10 +95,27 @@ export function Findings() {
         <section className="findings saved" aria-label="Saved to dig into" data-leaving={topicsPanel.leaving || undefined}>
           <h2>
             <span>To dig into</span>
+            {waiting.length > 0 && <small>{waiting.length} to read</small>}
           </h2>
-          {rows.map(({ item: topic, entering, leaving }) => (
-            <SavedTopic key={topic.id} topic={topic} idea={ideas.find((thought) => thought.reading?.includes(topic.id))?.title} entering={entering} leaving={leaving} />
-          ))}
+          {waiting.length === 0 && !all && <p className="query">Nothing waiting to be read.</p>}
+          {grouped
+            ? groups.map((group) => (
+                <div className="group" key={group} role="group" aria-label={group === LOOSE ? group : `For the idea ${group}`}>
+                  <h3>{group}</h3>
+                  {rows
+                    .filter((row) => (ideaOf(row.item) ?? LOOSE) === group)
+                    .map(({ item: topic, entering, leaving }) => (
+                      <SavedTopic key={topic.id} topic={topic} entering={entering} leaving={leaving} />
+                    ))}
+                </div>
+              ))
+            : rows.map(({ item: topic, entering, leaving }) => <SavedTopic key={topic.id} topic={topic} idea={ideaOf(topic)} entering={entering} leaving={leaving} />)}
+          {more > 0 && (
+            <button type="button" className="all" data-control="all-topics" aria-expanded={everything} onClick={() => topics.showAll(!everything)}>
+              {everything ? 'Show fewer' : waiting.length === 0 ? `Show the ${read.length} read` : `Show all ${listed.length}`}
+              {!everything && waiting.length > 0 && <small>{[waiting.length > FEW && `${waiting.length - FEW} more to read`, read.length > 0 && `${read.length} read`].filter(Boolean).join(', ')}</small>}
+            </button>
+          )}
         </section>
       )}
     </div>
@@ -97,20 +139,34 @@ function FoundOnline({ search, leaving }: { search: Search; leaving: boolean }) 
   );
 }
 
-/** One saved topic: a line that opens to show the note and the pages. */
+/**
+ * One saved topic: a line with its name and its date, which opens to the
+ * note. The pages that were found are a second step, since the note is what
+ * is read first and most of the links never are. Opening one shuts the
+ * others (they share a name), so the list stays a list.
+ */
 function SavedTopic({ topic, idea, entering, leaving }: { topic: Topic; idea?: string; entering: boolean; leaving: boolean }) {
   const done = Boolean(topic.doneOn);
+  const pages = topic.results.length;
   return (
-    <Fold as="details" entering={entering} leaving={leaving} data-id={topic.id} data-done={done}>
-      <summary>
+    <Fold as="details" name="saved-topics" entering={entering} leaving={leaving} data-id={topic.id} data-done={done}>
+      <summary title={topic.title}>
         <strong>{topic.title}</strong>
-        <span>
-          {done ? 'Read' : 'Waiting'} · {topic.results.length} pages · {savedOn(topic.savedAt)}
-        </span>
+        <span>{done ? `Read ${shortDay(topic.doneOn!)}` : shortDay(topic.savedAt)}</span>
       </summary>
       {idea && <p className="note for">For your idea “{idea}”, and listed on its page.</p>}
       {topic.note && <p className="note">{topic.note}</p>}
-      <Pages pages={topic.results} />
+      {done && (
+        <p className="note clears">
+          It clears itself from this list on {clearsOn(topic.doneOn!)}, into the Recycle bin.
+        </p>
+      )}
+      {pages > 0 && (
+        <details className="pages">
+          <summary>{pages === 1 ? 'The page found' : `The ${pages} pages found`}</summary>
+          <Pages pages={topic.results} />
+        </details>
+      )}
       <div className="actions">
         <button onClick={() => topics.setDone(topic.id, !done)}>{done ? 'Mark as waiting' : "I've read this"}</button>
         <button onClick={() => topics.remove(topic.id)}>Remove</button>

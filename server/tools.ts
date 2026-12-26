@@ -292,7 +292,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'finish_saved_topic',
     description:
-      "Mark a saved topic as dealt with, identified by the id shown in the current state, when the user says they have read it or no longer need it. Pass remove: true to delete the panel altogether instead of keeping it as read.",
+      "Mark a saved topic as dealt with, identified by the id shown in the current state, when the user says they have read it or no longer need it. Pass remove: true to delete the panel altogether instead of keeping it as read. One kept as read clears itself from the list a week later, into the recycle bin.",
     input_schema: {
       type: 'object',
       properties: { id: { type: 'string' }, remove: { type: 'boolean' } },

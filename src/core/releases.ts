@@ -17,6 +17,17 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'Saved topics, kept short',
+    changes: [
+      { kind: 'improved', text: 'The saved topics in the Discuss view are a short list now: the three newest still to be read, one line each with its date. Show all, under them, lists every one, and says how many more are waiting and how many are read.' },
+      { kind: 'improved', text: 'Listed in full, they are grouped under the idea each was saved for, with the ones that belong to no idea last, and those already read after those still waiting.' },
+      { kind: 'improved', text: 'A press opens a topic to its note. The pages that were found are a second press away, so the list is no longer a wall of links, and opening one topic shuts the one that was open.' },
+      { kind: 'new', text: 'A topic marked as read clears itself from the list a week later. It goes to the Recycle bin, where it can be put back for another week, and the Activity screen says so. Put back, it counts as read that day. Topics read more than a week ago are cleared the first time this version starts.' },
+      { kind: 'improved', text: 'When Corvo points at a saved topic that is not among the three, the whole list opens so that it can be shown.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'A key on the keyboard for the microphone',
     changes: [
       { kind: 'new', text: 'A key on the keyboard for the microphone: F2. It does what the microphone button does, from anywhere on the page: on hands free, one press to start and one to send; on hold to talk, he listens for as long as it is held. In the text chat it goes back to voice and listens. The button\'s tip and the Voice screen say which key it is.' },

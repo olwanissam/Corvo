@@ -312,6 +312,9 @@ export interface Topic {
   doneOn?: string;
 }
 
+/** How many days a saved topic stays listed after it is marked as read. Then it clears itself, into the recycle bin. */
+export const READ_TOPIC_DAYS = 7;
+
 /** The saved topics as plain text, with their ids, for the language model. */
 export function describeTopics(topics: Topic[]) {
   const waiting = topics.filter((topic) => !topic.doneOn);

@@ -7134,3 +7134,166 @@ body[data-arranging] .board-col {
     transition: none;
   }
 }
+
+/*
+ * The saved topics, kept short: a line each (the name, cut off if long, and
+ * its date), shade in place of an outline, and the rest behind one button.
+ */
+.findings.saved h2 small {
+  font-size: var(--t-caption);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-faint);
+}
+
+.findings.saved > details,
+.findings.saved .group > details {
+  margin-top: 0.35rem;
+  border: 0;
+  background: var(--fill-1);
+}
+
+.findings.saved > details > summary,
+.findings.saved .group > details > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.5rem 0.7rem;
+}
+
+.findings.saved > details > summary strong,
+.findings.saved .group > details > summary strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--t-label);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Opened, the name is given in full. */
+.findings.saved > details[open] > summary strong,
+.findings.saved .group > details[open] > summary strong {
+  white-space: normal;
+}
+
+.findings.saved > details > summary span,
+.findings.saved .group > details > summary span {
+  flex: none;
+  font-size: var(--t-caption);
+  color: var(--text-faint);
+  opacity: 1;
+  white-space: nowrap;
+}
+
+.findings.saved details[data-done='true'] > summary {
+  opacity: 1;
+}
+
+.findings.saved details[data-done='true'] > summary strong {
+  font-weight: 500;
+  color: var(--text-soft);
+}
+
+.findings.saved .note.clears {
+  margin-top: 0.4rem;
+  font-size: var(--t-small);
+  color: var(--text-faint);
+  opacity: 1;
+}
+
+/* The pages that were found, a second step inside an opened topic. */
+.findings.saved details.pages {
+  margin: 0.45rem 0.45rem 0;
+  border: 0;
+  background: none;
+}
+
+.findings.saved details.pages > summary {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--round-full);
+  font-size: var(--t-small);
+  color: var(--text-soft);
+}
+
+.findings.saved details.pages > summary::after {
+  content: ' ›';
+}
+
+.findings.saved details.pages[open] > summary::after {
+  content: ' ‹';
+}
+
+.findings.saved details.pages ol {
+  margin: 0.2rem 0 0;
+}
+
+.findings.saved details.pages a strong {
+  font-size: var(--t-label);
+}
+
+.findings.saved .group {
+  margin-top: 0.85rem;
+}
+
+.findings.saved .group h3 {
+  margin: 0 0 0.1rem 0.15rem;
+  overflow: hidden;
+  font-size: var(--t-small);
+  font-weight: 600;
+  color: var(--text-soft);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.findings.saved button.all {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  border-radius: var(--round-m);
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: var(--t-small);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.findings.saved button.all:hover {
+  background: var(--fill-2);
+  color: var(--text);
+}
+
+.findings.saved button.all:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.findings.saved button.all small {
+  font-size: var(--t-caption);
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+.findings.saved .actions button {
+  border: 0;
+  background: var(--fill-2);
+}
+
+.findings.saved .actions button:hover {
+  background: var(--fill-3);
+  color: inherit;
+}
+
+@media (pointer: coarse) {
+  .findings.saved button.all {
+    min-height: 2.5rem;
+  }
+}

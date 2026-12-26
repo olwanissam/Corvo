@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { dayKey, type Finding, type Topic } from '../src/core/items.ts';
+import { READ_TOPIC_DAYS, dayKey, type Finding, type Topic } from '../src/core/items.ts';
 import { activity, clip } from './activity.ts';
 import { synced } from './synced.ts';
 
@@ -40,6 +40,9 @@ const list = synced<Topic, Row>({
   }),
 });
 
+/** The day on or before which a topic was read for it to be cleared now. */
+const stale = (now = new Date()) => dayKey(new Date(now.getTime() - READ_TOPIC_DAYS * 86_400_000));
+
 const listeners = new Set<() => void>();
 function save(next: Topic[]) {
   list.set(next);
@@ -56,7 +59,9 @@ activity.undoable(
   'topic-removed',
   ({ topic }) => {
     const back = topic as Topic;
-    if (!list.get().some((other) => other.id === back.id)) save([...list.get(), back]);
+    if (list.get().some((other) => other.id === back.id)) return;
+    /* One read long enough ago to be cleared would go straight back to the bin: put back, it counts as read today, and stays a week. */
+    save([...list.get(), back.doneOn && back.doneOn <= stale() ? { ...back, doneOn: dayKey() } : back]);
   },
   ({ topic }) => ({ kind: 'saved topic', text: (topic as Topic).title }),
 );
@@ -92,6 +97,22 @@ export const topics = {
     return current;
   },
 
+  /**
+   * Take the topics read a week ago or more off the list, so that it holds
+   * what is still to be read and what was read lately. Each goes to the
+   * recycle bin, as one removed by hand does. Returns how many went.
+   */
+  clearRead(now = new Date()): number {
+    const before = stale(now);
+    const old = list.get().filter((topic) => topic.doneOn && topic.doneOn <= before);
+    if (old.length === 0) return 0;
+    save(list.get().filter((topic) => !old.includes(topic)));
+    for (const topic of old) {
+      activity.note({ by: 'review', where: { screen: 'discuss' }, area: 'topic', text: `Cleared the saved topic "${clip(topic.title, 100)}", read ${READ_TOPIC_DAYS} days ago or more`, undo: { how: 'topic-removed', topic } });
+    }
+    return old.length;
+  },
+
   onChange(listener: () => void) {
     listeners.add(listener);
     return () => {
@@ -99,3 +120,9 @@ export const topics = {
     };
   },
 };
+
+/* Read topics clear themselves: once the list is loaded, and then every hour, which is often enough for a rule counted in days. */
+void list.ready.then(() => {
+  topics.clearRead();
+  setInterval(() => topics.clearRead(), 3_600_000).unref();
+});

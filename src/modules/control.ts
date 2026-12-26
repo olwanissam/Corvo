@@ -8,6 +8,7 @@ import type { AssistantModule } from '../core/modules';
 import { ASSISTANT_NAME } from '../config';
 import { session } from '../core/session';
 import { thoughts } from '../core/thoughts';
+import { topics } from '../core/topics';
 import { find, tour } from '../core/tour';
 import { conversation } from '../voice/conversation';
 import { canListen } from '../voice/listener';
@@ -86,6 +87,8 @@ export async function spotlight(id: string, alone = false) {
       continue;
     }
     element = find(id);
+    /* A saved topic outside the few that are listed (an older one, or one already read) is shown by listing them all. */
+    if (!element && !topics.allShown() && topics.getAll().some((topic) => topic.id === id)) topics.showAll(true);
   }
   /* Not on screen: its card is switched off, or a filter hides it. The screen is open all the same, with all of it to see. */
   if (!element) return focus.off();

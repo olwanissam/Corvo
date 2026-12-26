@@ -168,6 +168,8 @@ type FoldProps = HTMLAttributes<HTMLElement> & {
   leaving?: boolean;
   /** For a details element: whether it is open. */
   open?: boolean;
+  /** For a details element: a name shared with others, of which the browser then keeps only one open. */
+  name?: string;
   children?: ReactNode;
 } & Record<`data-${string}`, unknown>;
 

@@ -9,6 +9,8 @@ import { serverEvents } from './knowledge';
 export type { Topic } from './items';
 
 let list: Topic[] = [];
+/* Whether every saved topic is listed, or only the few newest still to be read. Not kept: each visit starts with the few. */
+let everything = false;
 const listeners = new Set<() => void>();
 
 function commit(next: Topic[]) {
@@ -45,6 +47,14 @@ export const topics = {
   /** Resolves once the list has been loaded for the first time. */
   ready,
   getAll: () => list,
+  allShown: () => everything,
+
+  /** List every saved topic, or go back to the few newest still to be read. */
+  showAll(on: boolean) {
+    if (everything === on) return;
+    everything = on;
+    listeners.forEach((listener) => listener());
+  },
 
   subscribe(listener: () => void) {
     listeners.add(listener);
