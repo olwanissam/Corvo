@@ -188,7 +188,7 @@ if (!only || only === 'sound') {
   for (let i = 0; i < 40 && (await b.q(`$('.composer .mic').dataset.wake`)) !== 'true'; i++) await sleep(150);
   check('"wake word on" switches it back on', (!HEARS || (await b.q(`$('.composer .mic').dataset.wake`)) === 'true') && /saying "Hey Jarvis" starts a conversation/.test(said.said ?? ''), said.said);
   console.log(b.errors.length ? 'page messages:\n' + b.errors.join('\n') : 'no page errors');
-  failed += b.errors.length;
+  failed += b.errors.filter((error) => HEARS || !/\[wake\] could not start/.test(error)).length;
   await b.close();
 
   /* A phone: the wake word is an experiment there. */
