@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { MEMORY_KINDS, dayKey, type MemoryKind } from '../src/core/items.ts';
 import { memory } from './memory.ts';
 import { activity } from './activity.ts';
-import { currentModel, fallback } from './models.ts';
+import { fallback, modelFor } from './models.ts';
 import { spent } from './usage.ts';
 import { history } from './transcript.ts';
 
@@ -115,7 +115,7 @@ async function prepare(state: State) {
     reviewed: recent.length,
     through: recent.at(-1)!.at,
     params: {
-      model: currentModel(),
+      model: modelFor('review'),
       max_tokens: 16000,
       output_config: { effort: 'medium' as const, format: { type: 'json_schema' as const, schema: SCHEMA } },
       system: INSTRUCTIONS,

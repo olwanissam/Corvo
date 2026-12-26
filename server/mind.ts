@@ -9,14 +9,14 @@ import { briefing } from './briefing.ts';
 import { ideasCompared, ideasToCompare } from './built.ts';
 import { describeCalendar } from './calendar.ts';
 import { stretch, type ReadFile } from './files.ts';
-import { currentModel, fallback } from './models.ts';
+import { fallback, modelFor, searchModel } from './models.ts';
 import { spent } from './usage.ts';
 import { describeWeather } from './weather.ts';
 import { memory } from './memory.ts';
 import { history } from './transcript.ts';
 import { SYSTEM_PROMPT } from './persona.ts';
 import { store } from './store.ts';
-import { TOOLS, runTool, workingOn } from './tools.ts';
+import { HANDED_TOOLS, TOOLS, runTool, workingOn } from './tools.ts';
 import { activity } from './activity.ts';
 import { topics } from './topics.ts';
 import { guitar } from './guitar.ts';
@@ -59,6 +59,8 @@ const conversation: Message[] = [];
 let conversationMode: Mode = 'assist';
 /** The model this conversation runs on. Picking the other one on the Usage screen starts a new conversation for the same reason. */
 let conversationModel = '';
+/** The model its web searches are handed to, or null when it searches for itself. The tools differ between the two, so a change starts afresh. */
+let conversationSearcher: string | null = null;
 /** The idea from the To consider board that this conversation is about, if it is about one: loaded by the user, or taken up as the talk turned to it. */
 let conversationAbout: string | null = null;
 /** When this conversation last sent the model a request. */
@@ -150,7 +152,7 @@ let toStart: string | null = null;
 const unstarted = (what: string) => ` What was to start once you had stopped speaking (${what}) was not started, because the reply was cut off before its end: press it again if it is still wanted.`;
 
 /** Tools that only look something up. Cut off, they have changed nothing, and may simply be called again. */
-const READS = new Set(['get_bin', 'web_search', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications', 'get_idea', 'get_document']);
+const READS = new Set(['get_bin', 'web_search', 'search_web', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications', 'get_idea', 'get_document']);
 
 const short = (value: unknown, most: number) => {
   const words = (typeof value === 'string' ? value : JSON.stringify(value ?? '')).replace(/\s+/g, ' ').trim();
@@ -232,12 +234,14 @@ export async function think(
    */
   const about = thoughts.get(options.page?.about);
   /* One model and one level of thought for the life of the conversation. */
-  const model = currentModel();
-  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode || model !== conversationModel || (about && about.id !== conversationAbout)) conversation.length = 0;
+  const model = modelFor(options.mode === 'discuss' ? 'discussion' : 'chat');
+  const searcher = searchModel(model);
+  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode || model !== conversationModel || searcher !== conversationSearcher || (about && about.id !== conversationAbout)) conversation.length = 0;
   if (conversation.length === 0) {
     shown = {};
     conversationMode = mode;
     conversationModel = model;
+    conversationSearcher = searcher;
     conversationAbout = about?.id ?? null;
   }
   /* Talked about today, so not left alone. */
@@ -386,7 +390,7 @@ export async function think(
           /* Two places to read the cache from: the end of the conversation so far, and the end of the instructions, which every new conversation shares. */
           cache_control: CACHED,
           system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: CACHED }],
-          tools: TOOLS,
+          tools: searcher ? HANDED_TOOLS : TOOLS,
           messages: conversation,
         },
         { signal },
@@ -453,6 +457,12 @@ export async function think(
               origin,
               heard: input,
               pages,
+              ...(searcher && {
+                searcher,
+                searching: () => options.onEvent?.({ type: 'searching' }),
+                found: (query: string, results: Finding[]) => options.onEvent?.({ type: 'found', query, results }),
+                signal,
+              }),
               wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
               handed: ({ id }) => options.onEvent?.({ type: 'document', id }),
               discussion,

@@ -31,6 +31,7 @@ function deed({ tool, input }: PastExchange['did'][number]): string {
     case 'remove_item':
       return 'Removed a tracked item';
     case 'web_search':
+    case 'search_web':
       return `Searched the web: ${field(input, 'query')}`;
     case 'save_to_dig_into':
       return `Saved to dig into: ${field(input, 'title')}`;

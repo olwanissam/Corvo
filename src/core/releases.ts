@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'A model for each kind of work',
+    changes: [
+      { kind: 'new', text: 'Settings, in the Menu under The app, lets you pick the model for each kind of work: everyday chat, discussion mode, web searches, the morning job search, job applications, the nightly review, speaking first and the key points in History. Every model your account can use is in the list, with its price, not only the main and the cheaper one.' },
+      { kind: 'new', text: 'One left alone keeps doing what it did: most follow the switch on the Usage screen, and speaking first and the key points use the cheaper model. So the everyday talk can run on a cheap model while the work where accuracy matters is given a stronger one.' },
+      { kind: 'new', text: 'Web searches can have a model of their own too. The search is then handed to that model, which reads the pages and reports back, and the conversation answers from its report. What it costs has a line of its own on the Usage screen.' },
+      { kind: 'improved', text: 'Corvo knows which model does what, can tell you when asked, and can open Settings and point at the list. Changing the choices stays yours.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'Key points pinned in History',
     changes: [
       { kind: 'new', text: 'Each conversation in History now carries its key points under the heading: deadlines, dates, contacts, decisions and findings, a line each. They show whether the conversation is open or closed, so what mattered can be found without reading it through.' },

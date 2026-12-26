@@ -2435,7 +2435,7 @@ body[data-arranging] .board-col {
   margin-bottom: 0.5rem;
 }
 
-.usage .model button {
+.usage .model .choice button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2450,16 +2450,16 @@ body[data-arranging] .board-col {
   cursor: pointer;
 }
 
-.usage .model button:hover {
+.usage .model .choice button:hover {
   background: var(--fill-2);
 }
 
-.usage .model button[aria-pressed='true'] {
+.usage .model .choice button[aria-pressed='true'] {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
-.usage .model button:disabled {
+.usage .model .choice button:disabled {
   cursor: default;
 }
 
@@ -7641,4 +7641,138 @@ body[data-arranging] .board-col {
     min-height: 2.5rem;
     padding-block: 0.55rem;
   }
+}
+
+/* The Settings screen: one row of shade for each setting, its name and what it is for on the left, the choice on the right. */
+.settings .spacer {
+  flex: 1;
+}
+
+.settings section {
+  padding: 0.4rem 0 1rem;
+}
+
+.settings h3 {
+  margin: 0.6rem 0 0.3rem;
+  color: inherit;
+  font-size: var(--t-title);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.settings .hint {
+  max-width: none;
+  margin: 0 0 0.8rem;
+  padding: 0;
+  color: var(--text-soft);
+  font-size: var(--t-small);
+  text-align: left;
+}
+
+.settings .hint.trouble {
+  color: var(--wrong);
+}
+
+.settings ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.settings li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 16rem);
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--round-m);
+  background: var(--fill-1);
+}
+
+.settings li label,
+.settings li .pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.settings li small {
+  color: var(--text-soft);
+  font-size: var(--t-small);
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.settings li .pick small {
+  font-size: var(--t-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings select {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.7rem;
+  border: 0;
+  border-radius: var(--round-s);
+  background: var(--fill-2);
+  color: inherit;
+  color-scheme: dark;
+  font: inherit;
+  font-size: var(--t-label);
+  cursor: pointer;
+}
+
+.settings select:hover:not(:disabled) {
+  background: var(--fill-3);
+}
+
+.settings select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.settings select:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* A setting that was changed from its rule says so with the accent, quietly. */
+.settings li[data-own] select {
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+@media (max-width: 760px) {
+  .settings li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .settings select {
+    min-height: var(--target);
+  }
+}
+
+/* A way to another screen inside a line of text: reads as a link, is a button. */
+.usage .hint button.link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.usage .hint button.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

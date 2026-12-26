@@ -479,7 +479,7 @@ export type ReplyEvent =
  * user to read and send; `gallery` the user's photos and what they wrote
  * about each.
  */
-export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'bin', 'visitors', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'gallery', 'balances', 'usage', 'voice', 'news'] as const;
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'bin', 'visitors', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'gallery', 'balances', 'usage', 'settings', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;
@@ -487,7 +487,7 @@ export type TourPace = (typeof TOUR_PACES)[number];
 export const SCROLL_DIRECTIONS = ['up', 'down', 'top', 'bottom'] as const;
 export type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 /** The screens the assistant can take the user through one thing at a time: the rows of a list, or the named parts of a screen (see `sections.ts`). */
-export const TOURED = ['consider', 'ideas', 'memory', 'jobs', 'documents', 'activity', 'discuss', 'today', 'health', 'habits', 'guitar', 'balances', 'usage', 'news', 'history'] as const satisfies readonly Screen[];
+export const TOURED = ['consider', 'ideas', 'memory', 'jobs', 'documents', 'activity', 'discuss', 'today', 'health', 'habits', 'guitar', 'balances', 'usage', 'settings', 'news', 'history'] as const satisfies readonly Screen[];
 
 /** One control on the screen to be worked as the user's hand would: pressed, switched, chosen from or typed into. */
 export interface Press {

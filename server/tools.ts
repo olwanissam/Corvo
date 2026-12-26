@@ -15,6 +15,7 @@ import { BIN_DAYS, MEMORY_KINDS, SCROLL_DIRECTIONS, TOURED, TOUR_PACES, isFind, 
 import { LedgerError, addEntry, balanceSheet, categorizeOpen, createAccount, overview, removeEntry, transactions } from './ledger.ts';
 import { amount, monthName } from '../src/core/money.ts';
 import { keyPointsOf } from './keypoints.ts';
+import { handedSearch } from './websearch.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
 import { activity, clip } from './activity.ts';
@@ -33,7 +34,8 @@ import { THOUGHT_STAGES, readingOf } from '../src/core/consider.ts';
 import { ThoughtError, thoughts } from './thoughts.ts';
 import { ASSISTANT_NAME } from '../src/config.ts';
 import { priceOf, usageReport, usageSummary } from './usage.ts';
-import { cheaperModel, mainModel, modelChoice } from './models.ts';
+import { cheaperModel, chosenModels, mainModel, modelChoice, modelFor, searchModel } from './models.ts';
+import { FEATURES } from '../src/core/models.ts';
 
 /**
  * What the model can do: change the things it keeps track of, and read and
@@ -728,13 +730,13 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), balances (what each of their accounts in the expense tracker holds, all together in dollars, and this month's income and spending by category; the same figures get_finances gives you), usage (what the model has cost), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), balances (what each of their accounts in the expense tracker holds, all together in dollars, and this month's income and spending by category; the same figures get_finances gives you), usage (what the model has cost), settings (which model does each kind of work: everyday chat, discussion mode, web searches, the job search, applications, the nightly review, speaking first and the key points; the user changes them there, you cannot), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
           description:
             'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic, or an idea of theirs to load for discussion (discuss), a memory (memory), an idea of theirs (consider), one of your own (ideas), a job application (jobs), a document, which opens it for reading, or resume for the résumé on file (documents), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). A part is then shown by itself, and so is the part a thing sits in: the rest of that screen is put away until they press Show everything, or until you show the screen again without an id when they ask for all of it. ' +
-            `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On balances: ${PARTS.balances.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
+            `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On balances: ${PARTS.balances.map((part) => part.id).join(', ')}. On settings: ${PARTS.settings[0].id}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
             'A release note (news) and a past conversation (history) have ids too; a tour lists them, and so does the error for an id that is not there. Leave out to just open the screen.',
         },
         tour: {
@@ -817,6 +819,13 @@ export interface Turn {
   heard: string;
   /** Every page found on the web so far in this turn. */
   pages: Finding[];
+  /** The model a web search is handed to in this conversation, when searches have one of their own. */
+  searcher?: string;
+  /** Called as a handed-over search starts and as it comes back, so the page can show it as it does any search. */
+  searching?: () => void;
+  found?: (query: string, results: Finding[]) => void;
+  /** Ends what the turn is waiting for when the user cuts in. */
+  signal?: AbortSignal;
   /** Called when a résumé or note was written for an application, so the channel can hand it over. */
   wrote?: (application: Application, parts: { resume: boolean; note: boolean }) => void;
   /** Called when a document was written or rewritten, so a channel with no screen can hand it over. */
@@ -872,7 +881,6 @@ export function workingOn(name: string, input: unknown): string | null {
   return null;
 }
 
-/** Run one tool call. The input comes from the model, so every field is checked before use. */
 /**
  * The times in what a medication's `time` was given as: null when it is one
  * time or none, the times when it is several ("08:00, 22:00"), and 'bad'
@@ -886,6 +894,27 @@ function timesGiven(value: unknown): string[] | 'bad' | null {
   return clockTimes(parts).length > 1 ? clockTimes(parts) : null;
 }
 
+/**
+ * The tools of a conversation whose web searches are handed to another
+ * model: the same, except that the search which runs inside the request is
+ * replaced by one that is carried out here (see websearch.ts).
+ */
+export const HANDED_TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
+  {
+    name: 'search_web',
+    description:
+      'Search the web. The search is carried out by another model, which reads the pages it finds and reports back what they say, naming its sources and listing the pages. Call it whenever you would look something up: news, prices, opening hours, anything that changes over time, or a fact you are not sure of. One call per question; ask for one thing at a time, in the words a person would type into a search engine. Base what you tell the user on the report, and say so if it found nothing.',
+    input_schema: {
+      type: 'object',
+      properties: { query: { type: 'string', description: 'What to search for.' } },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  ...TOOLS.slice(1),
+];
+
+/** Run one tool call. The input comes from the model, so every field is checked before use. */
 export async function runTool(name: string, input: unknown, turn: Turn): Promise<Outcome> {
   const args = (input ?? {}) as Record<string, unknown>;
   try {
@@ -923,6 +952,7 @@ const SCREEN_NAMES: Record<Screen, string> = {
   gallery: 'The Gallery is open',
   balances: 'The Balances screen is open, showing each account and the month\'s income and spending from the expense tracker',
   usage: 'The Usage screen is open',
+  settings: 'The Settings screen is open, where each kind of work can be given a model of its own',
   voice: 'The Voice settings are open',
   news: 'The release notes are open',
 };
@@ -931,7 +961,7 @@ const SCREEN_NAMES: Record<Screen, string> = {
 const onScreen = <Id extends string | undefined>(screen: Screen, id: Id) => (screen === 'habits' && id && !id.startsWith('habit-') ? habitPartId(id) : id);
 
 /** Which of the two models is thinking, and what each is charged at. */
-function modelsInWords() {
+function modelsInWords(discussing = false) {
   const use = modelChoice();
   const dollars = (amount: number) => (Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`);
   const rate = (model: string) => {
@@ -939,7 +969,17 @@ function modelsInWords() {
     return price ? `${dollars(price.input)} in and ${dollars(price.output)} out per million tokens` : 'at a price that is not listed here';
   };
   const [mine, other] = use === 'main' ? [mainModel(), cheaperModel()] : [cheaperModel(), mainModel()];
-  return `You are thinking with ${mine} (${rate(mine)}), the ${use} one of the two models. The other, the ${use === 'main' ? 'cheaper' : 'main'} one, is ${other} (${rate(other)}). The user picks between them on the Usage screen, and a change starts a new conversation.`;
+  /* On top of the switch, a kind of work can have a model of its own. */
+  const own = chosenModels();
+  const kind = discussing ? 'discussion' : 'chat';
+  const named = FEATURES.filter((feature) => own[feature.id]).map((feature) => `${feature.name}: ${own[feature.id]} (${rate(own[feature.id]!)})`);
+  const picked = named.length
+    ? ` On the Settings screen these kinds of work have been given a model of their own: ${named.join('; ')}. The rest follow the switch, except speaking first and the key points in History, which use the cheaper model.`
+    : ' On the Settings screen any kind of work (everyday chat, discussion mode, web searches, the morning job search, job applications, the nightly review, speaking first, the key points in History) can be given a model of its own; none has one now.';
+  const thinking = own[kind]
+    ? `You are thinking with ${own[kind]} (${rate(own[kind]!)}), the model picked for ${discussing ? 'discussion mode' : 'everyday chat'} on the Settings screen. The switch on the Usage screen is on the ${use} one of the two models, ${mine} (${rate(mine)}); the other, the ${use === 'main' ? 'cheaper' : 'main'} one, is ${other} (${rate(other)}).`
+    : `You are thinking with ${mine} (${rate(mine)}), the ${use} one of the two models. The other, the ${use === 'main' ? 'cheaper' : 'main'} one, is ${other} (${rate(other)}). The user picks between them on the Usage screen, and a change starts a new conversation.`;
+  return thinking + picked;
 }
 
 /** Open a screen on the page, checking first that what is to be highlighted is really there. */
@@ -1162,6 +1202,12 @@ async function rows(screen: Toured): Promise<Row[]> {
           : none,
       },
     ];
+  }
+  if (screen === 'settings') {
+    const own = chosenModels();
+    const uses = (feature: (typeof FEATURES)[number]) =>
+      feature.id === 'search' && !searchModel(modelFor('chat')) ? 'made by the model of the conversation' : `${modelFor(feature.id)}${own[feature.id] ? ', picked for it' : ', by its rule'}`;
+    return [{ id: PARTS.settings[0].id, name: 'the models', about: clip(`Models, one for each kind of work. ${FEATURES.map((feature) => `${feature.name}: ${uses(feature)}`).join('. ')}.`, 700) }];
   }
   if (screen === 'usage') {
     const spent = usageSummary(30);
@@ -1396,6 +1442,18 @@ function setIdea(name: string, args: Record<string, unknown>, turn: Turn): Outco
 async function run(name: string, args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
   const { origin, pages } = turn;
 
+  /* A web search made by the model chosen for searches: it reads the pages and reports, and the page is told as for any search. */
+  if (name === 'search_web') {
+    const query = text(args.query);
+    if (!query) return problem('Say what to search for.');
+    if (!turn.searcher) return problem('Web searches are not handed over in this conversation.');
+    turn.searching?.();
+    const { report, results } = await handedSearch(turn.searcher, query, turn.heard, turn.signal);
+    for (const result of results) if (!pages.some((page) => page.url === result.url)) pages.push(result);
+    turn.found?.(query, results);
+    return { content: report };
+  }
+
   if (name === 'show_screen') return showScreen(args, turn);
   if (name === 'scroll_screen') return scrollScreen(args, turn);
   if (name === 'press_control') return pressControl(args, turn);
@@ -1417,7 +1475,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     }
   }
 
-  if (name === 'get_usage') return { content: `${modelsInWords()}\n\n${usageReport(typeof args.days === 'number' ? args.days : 30)}` };
+  if (name === 'get_usage') return { content: `${modelsInWords(turn.discussion?.mode === true)}\n\n${usageReport(typeof args.days === 'number' ? args.days : 30)}` };
   if (name === 'log_habit' || name === 'set_habit' || name === 'get_habits') {
     await habits.ready;
     try {

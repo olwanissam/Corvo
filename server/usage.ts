@@ -14,14 +14,21 @@ import { dayKey } from '../src/core/items.ts';
 const FILE = fileURLToPath(new URL('../data/usage.jsonl', import.meta.url));
 
 /** What the request was for. */
-export type Purpose = 'chat' | 'discussion' | 'application' | 'review' | 'job search' | 'opener' | 'key points';
+export type Purpose = 'chat' | 'discussion' | 'application' | 'review' | 'job search' | 'opener' | 'key points' | 'search';
 
 /** Dollars per million tokens: fresh input, output, read from the cache. */
 const PRICES: Record<string, [number, number, number]> = {
+  'claude-fable-5-2': [8, 40, 0.2],
+  'claude-fable-5-1': [10, 50, 1],
+  'claude-fable-5': [10, 50, 1],
   'claude-opus-5-5': [4, 20, 0.2],
-  'claude-sonnet-5-5': [2, 10, 0.1],
+  'claude-opus-5': [5, 25, 0.5],
   'claude-opus-4-8': [5, 25, 0.5],
+  'claude-opus-4-7': [5, 25, 0.5],
+  'claude-opus-4-6': [5, 25, 0.5],
+  'claude-sonnet-5-5': [2, 10, 0.1],
   'claude-sonnet-5': [2, 10, 0.2],
+  'claude-sonnet-4-6': [3, 15, 0.3],
   'claude-haiku-5-5': [0.1, 0.5, 0.01],
 };
 /** A model that charges more for a long request: past this many tokens sent, the whole request is billed at these prices instead. */
@@ -161,6 +168,7 @@ const PURPOSE_NAMES: Record<Purpose, string> = {
   'job search': 'the morning job search',
   opener: 'speaking first when the user comes back',
   'key points': 'picking the key points of finished conversations',
+  search: 'web searches handed to a model of their own',
 };
 
 const money = (cost: number) => (cost > 0 && cost < 0.005 ? 'under $0.01' : `$${cost.toFixed(2)}`);

@@ -103,7 +103,8 @@ let got = await runTool('get_usage', {}, turn);
 check('it answers with the model in use first', !got.is_error && got.content.startsWith(`You are thinking with ${OPUS} ($4 in and $20 out per million tokens), the main one of the two models. The other, the cheaper one, is ${HAIKU} ($0.10 in and $0.50 out per million tokens).`), got.content.slice(0, 220));
 check('then the figures', has(got.content, 'The last 30 days: $0.55 in 6 requests') && has(got.content, 'How that splits'));
 got = await runTool('get_usage', { days: 7 }, turn);
-check('days narrows the breakdown', has(got.content, 'What it went on, over the last 7 days:') && !has(got.content, 'the morning job search'));
+/* The breakdown alone: the line about the models before it names every kind of work. */
+check('days narrows the breakdown', has(got.content, 'What it went on, over the last 7 days:') && !has(got.content.split('What it went on')[1], 'the morning job search'));
 got = await runTool('get_usage', { days: 'lots' }, turn);
 check('a muddled days falls back to thirty', !got.is_error && has(got.content, 'The last 30 days'));
 models.chooseModel('cheaper');

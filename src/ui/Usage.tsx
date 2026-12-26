@@ -47,6 +47,7 @@ const PURPOSES: Record<string, string> = {
   'job search': 'Morning job search',
   opener: 'Speaking first',
   'key points': 'Key points in History',
+  search: 'Web searches by their own model',
 };
 
 const money = (cost: number) => (cost > 0 && cost < 0.005 ? 'under $0.01' : `$${cost.toFixed(2)}`);
@@ -124,7 +125,17 @@ export function Usage() {
                 ))}
               </div>
               <p className="hint">
-                {ASSISTANT_NAME} thinks with the one picked here, in everything he does, from your next message on. Changing it starts a new conversation.
+                {ASSISTANT_NAME} thinks with the one picked here, from your next message on. Changing it starts a new conversation. A kind of work can be given a model of its own in{' '}
+                <button
+                  className="link"
+                  onClick={() => {
+                    session.showUsage(false);
+                    session.showSettings(true);
+                  }}
+                >
+                  Settings
+                </button>
+                .
               </p>
             </div>
           )}

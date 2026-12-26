@@ -163,6 +163,13 @@
    "env": {
     "KEY_POINTS": "on"
    }
+  },
+  {
+   "name": "models-unit",
+   "file": "t-models-unit.mjs",
+   "env": {
+    "KEY_POINTS": "on"
+   }
   }
  ],
  "page": [
@@ -469,6 +476,16 @@
   {
    "name": "keypoints-phone",
    "file": "t-keypoints-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "settings-desk",
+   "file": "t-settings-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "settings-phone",
+   "file": "t-settings-page.mjs",
    "part": "phone"
   },
   {

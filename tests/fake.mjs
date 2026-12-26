@@ -63,15 +63,38 @@ globalThis.fetch = async (input, init = {}) => {
     const line = { custom_id: 'review', result: state.batch.result };
     return new Response(`${JSON.stringify(line)}\n`, { headers: { 'Content-Type': 'application/x-jsonl' } });
   }
+  /* The list of models: what a suite put in state.models, or an error, as from a key that may not list them. */
+  if (path === '/v1/models') {
+    requests.push({ kind: 'models' });
+    if (!state.models) return json({ type: 'error', error: { type: 'permission_error', message: 'models cannot be listed' } }, 403);
+    return json({ data: state.models, has_more: false, first_id: state.models[0]?.id ?? null, last_id: state.models.at(-1)?.id ?? null });
+  }
   const body = JSON.parse(init.body);
   const system = systemOf(body);
-  const kind = system.startsWith('You pick the key points') ? 'points' : system.includes('you may speak first') ? 'opener' : system.startsWith('You write job applications') ? 'writer' : system.startsWith('You find job openings') ? 'search' : system.startsWith('You are ') && body.tools?.length > 5 ? 'chat' : 'review';
+  const kind = system.startsWith('You search the web for a personal assistant') ? 'websearch' : system.startsWith('You pick the key points') ? 'points' : system.includes('you may speak first') ? 'opener' : system.startsWith('You write job applications') ? 'writer' : system.startsWith('You find job openings') ? 'search' : system.startsWith('You are ') && body.tools?.length > 5 ? 'chat' : 'review';
   requests.push({ kind, body, beta: new Headers(init.headers).get('anthropic-beta') });
   if (state.fail) return json({ type: 'error', error: { type: 'invalid_request_error', message: state.fail } }, 400);
   const wrong = kind === 'chat' ? misshapen(body.messages) : null;
   if (wrong) {
     state.misshapen = (state.misshapen ?? 0) + 1;
     return json({ type: 'error', error: { type: 'invalid_request_error', message: wrong } }, 400);
+  }
+  if (kind === 'websearch') {
+    /* A search that ran inside the request: the query, the pages it brought back, and what the model made of them. */
+    const found = state.search ?? { query: 'something', pages: [], report: 'Nothing was found.' };
+    return sse([
+      start(body.model),
+      { type: 'content_block_start', index: 0, content_block: { type: 'server_tool_use', id: 'srvtoolu_fake', name: 'web_search', input: {} } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify({ query: found.query }) } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'content_block_start', index: 1, content_block: { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_fake', content: found.pages.map((page) => ({ type: 'web_search_result', title: page.title, url: page.url, encrypted_content: 'x', page_age: null })) } },
+      { type: 'content_block_stop', index: 1 },
+      { type: 'content_block_start', index: 2, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 2, delta: { type: 'text_delta', text: found.report } },
+      { type: 'content_block_stop', index: 2 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 80, server_tool_use: { web_search_requests: 1 } } },
+      { type: 'message_stop' },
+    ]);
   }
   if (kind === 'points') return say(body.model, JSON.stringify(typeof state.points === 'function' ? state.points(body) : (state.points ?? { points: [] })));
   if (kind === 'opener') return say(body.model, state.opener ?? 'NOTHING');

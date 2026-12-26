@@ -14,7 +14,7 @@ const check = (name, ok, detail = '') => {
 execSync('bash ' + V + '/start-habits.sh ' + COPY);
 await sleep(2500);
 
-const WANT = { 'Work and ideas': ['Jobs', 'Documents', 'To consider'], 'Life and practice': ['Health', 'Habits', 'Guitar', 'Gallery', 'Balances'], Corvo: ['Memory', 'History', 'Activity', 'Recycle bin', 'Visitors', "Corvo's ideas"], 'The app': ['Voice', 'Usage', "What's new"] };
+const WANT = { 'Work and ideas': ['Jobs', 'Documents', 'To consider'], 'Life and practice': ['Health', 'Habits', 'Guitar', 'Gallery', 'Balances'], Corvo: ['Memory', 'History', 'Activity', 'Recycle bin', 'Visitors', "Corvo's ideas"], 'The app': ['Voice', 'Usage', 'Settings', "What's new"] };
 const menu = (b) =>
   b.q(`(() => { const m = $('.menu'); if (!m) return null; const box = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; };
     return { box: box(m), win: { w: innerWidth, h: innerHeight }, scrolls: m.scrollHeight - m.clientHeight, groups: $$('.menu [role=group]').map((g) => ({ label: g.getAttribute('aria-label'), head: g.querySelector('.menu-head').textContent.trim(), hidden: g.querySelector('.menu-head').getAttribute('aria-hidden'), items: [...g.querySelectorAll('[role=menuitem]')].map((i) => i.firstChild.textContent.trim()), box: box(g) })), split: $$('.menu [role=menuitem]').filter((i) => i.getBoundingClientRect().height > 50).length }; })()`);

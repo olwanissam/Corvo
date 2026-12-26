@@ -22,7 +22,8 @@ import { startReminders } from './remind.ts';
 import { startBriefing } from './briefing.ts';
 import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
-import { cheaperModel, chooseModel, mainModel, modelChoice } from './models.ts';
+import { canPick, cheaperModel, chooseFor, chooseModel, mainModel, modelChoice, modelSettings } from './models.ts';
+import { isFeature } from '../src/core/models.ts';
 import { priceOf, usageSummary } from './usage.ts';
 import { LedgerError, balanceSheet } from './ledger.ts';
 import { activity } from './activity.ts';
@@ -110,6 +111,7 @@ startBriefing();
  *   POST   /api/speak       { text } as MP3 audio in the hosted voice
  *   GET    /api/weather     the weather where the user is
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
+ *   GET    /api/models      which model each kind of work uses and the models that can be picked; PUT { feature, model | null } picks one
  *   GET    /api/keypoints   the key points picked from finished conversations, each with the time of its exchange
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
  *   GET    /api/events      server-sent events: one message per change to an item, a named event
@@ -555,6 +557,17 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       if (body.use !== 'main' && body.use !== 'cheaper') return fail(res, 400, 'Say which model to use: "main" or "cheaper".');
       chooseModel(body.use);
       return send(res, 200, models());
+    }
+  }
+  /* The Settings screen: which model each kind of work uses, and every model that can be picked. */
+  if (pathname === '/api/models') {
+    if (req.method === 'GET') return send(res, 200, await modelSettings());
+    if (req.method === 'PUT') {
+      const body = (await readJson(req)) as { feature?: unknown; model?: unknown };
+      if (!isFeature(body.feature)) return fail(res, 400, 'Say which kind of work the model is for.');
+      if (body.model !== null && (typeof body.model !== 'string' || !(await canPick(body.model)))) return fail(res, 400, 'That model is not one that can be picked.');
+      chooseFor(body.feature, body.model);
+      return send(res, 200, await modelSettings());
     }
   }
   if (pathname === '/api/voice' && req.method === 'GET') return send(res, 200, { hosted: hostedVoice(), speed: voiceSpeed(), micKey: micKey() });

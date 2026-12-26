@@ -32,6 +32,7 @@ import { Toasts } from './ui/Toasts';
 import { TourBar } from './ui/TourBar';
 import { Balances } from './ui/Balances';
 import { Usage } from './ui/Usage';
+import { Settings } from './ui/Settings';
 import { VoiceSettings } from './ui/VoiceSettings';
 import { speaker } from './voice/speaker';
 
@@ -64,6 +65,7 @@ export function App() {
       <Guitar />
       <Balances />
       <Usage />
+      <Settings />
       <VoiceSettings />
       <Activity />
       <Bin />

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { FRESH_DAYS, dayKey, daysSince, isDay, isFind, postedWords, type JobSearch } from '../src/core/items.ts';
 import { applications, resume } from './applications.ts';
 import { activity } from './activity.ts';
-import { currentModel, fallback } from './models.ts';
+import { fallback, modelFor } from './models.ts';
 import { spent } from './usage.ts';
 import { tellOnTelegram } from './telegram.ts';
 import { record } from './transcript.ts';
@@ -191,7 +191,7 @@ async function look(brief: string, shown: string[]): Promise<unknown[]> {
   const tally = { input: 0, output: 0, searches: 0, fetches: 0 };
 
   /* One model for the whole search, whatever is picked on the Usage screen meanwhile. */
-  const model = currentModel();
+  const model = modelFor('job search');
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const message = await client.beta.messages
       .stream({

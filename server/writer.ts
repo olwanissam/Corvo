@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { currentModel, fallback } from './models.ts';
+import { fallback, modelFor } from './models.ts';
 import { spent } from './usage.ts';
 
 /**
@@ -69,7 +69,7 @@ export async function writeApplication(brief: Brief): Promise<Written> {
     brief.earlier && `<earlier_resume>\n${brief.earlier.resume || '(none was written)'}\n</earlier_resume>\n\n<earlier_note>\n${brief.earlier.note || '(none was written)'}\n</earlier_note>`,
     brief.request && `<request>\n${brief.request}\n</request>`,
   ];
-  const model = currentModel();
+  const model = modelFor('application');
   const answer = await new Anthropic().beta.messages
     .stream({
       model,

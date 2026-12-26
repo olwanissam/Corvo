@@ -49,6 +49,8 @@ export interface SessionState {
   unseen: number;
   /** The screen showing what the model has cost is open. */
   usage: boolean;
+  /** The Settings screen: which model does each kind of work. */
+  settings: boolean;
   /** The Balances screen: the accounts in the expense tracker and the month's spending. */
   balances: boolean;
   health: boolean;
@@ -96,6 +98,7 @@ let state: SessionState = {
   unseen: unseenReleases(),
   usage: false,
   balances: false,
+  settings: false,
   health: false,
   habits: false,
   guitar: false,
@@ -251,6 +254,10 @@ export const session = {
     set({ balances: open });
   },
 
+  showSettings(open: boolean) {
+    set({ settings: open });
+  },
+
   showVoice(open: boolean) {
     set({ voice: open });
   },
@@ -269,7 +276,7 @@ export const session = {
 
   /** Close every screen that covers the character, as when it is called by name. */
   closeScreens() {
-    set({ history: false, memory: false, jobs: false, fresh: null, consider: false, ideas: false, documents: false, gallery: false, health: false, habits: false, guitar: false, news: false, usage: false, balances: false, voice: false, activity: false, bin: false, visitors: false });
+    set({ history: false, memory: false, jobs: false, fresh: null, consider: false, ideas: false, documents: false, gallery: false, health: false, habits: false, guitar: false, news: false, usage: false, balances: false, settings: false, voice: false, activity: false, bin: false, visitors: false });
   },
 
   /** The user has the release notes in front of them. */

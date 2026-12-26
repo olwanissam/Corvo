@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { PastExchange } from '../src/core/items.ts';
 import { POINT_KINDS, type KeyPoint, type PointKind } from '../src/core/keypoints.ts';
 import { SESSION_GAP_MS, intoTalks, type Talk } from '../src/core/sections.ts';
-import { cheaperModel, fallback } from './models.ts';
+import { fallback, modelFor } from './models.ts';
 import { history } from './transcript.ts';
 import { spent } from './usage.ts';
 
@@ -141,7 +141,7 @@ let client: Anthropic | undefined;
 /** Have one conversation read. Throws when the model could not be asked or stopped early. */
 async function read(talk: Talk): Promise<KeyPoint[]> {
   client ??= new Anthropic();
-  const model = cheaperModel();
+  const model = modelFor('key points');
   const answer = await client.beta.messages
     .stream({
       model,

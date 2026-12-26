@@ -7,7 +7,7 @@ import { dayKey, describeItems, describeTopics } from '../src/core/items.ts';
 import { describeCalendar } from './calendar.ts';
 import { habits } from './habits.ts';
 import { memory } from './memory.ts';
-import { cheaperModel, fallback } from './models.ts';
+import { fallback, modelFor } from './models.ts';
 import { store } from './store.ts';
 import { thoughts } from './thoughts.ts';
 import { topics } from './topics.ts';
@@ -118,7 +118,7 @@ async function ask(now: Date): Promise<string | null> {
   ].join('\n\n');
 
   client ??= new Anthropic();
-  const model = cheaperModel();
+  const model = modelFor('opener');
   const answer = await client.beta.messages
     .stream({
       model,
