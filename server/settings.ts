@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEMES, isTheme } from '../src/core/look.ts';
-import { BACKGROUND, LIMIT_LEAST, LIMIT_MOST, OVER_LIMIT, isQuiet, isTime, type Background, type Settings } from '../src/core/settings.ts';
+import { BACKGROUND, LIMIT_LEAST, LIMIT_MOST, OVER_LIMIT, PERSONALITIES, isPersonality, isQuiet, isTime, type Background, type Settings } from '../src/core/settings.ts';
 
 /**
  * The settings that are the user's to pick on the Settings screen and that
@@ -17,6 +17,7 @@ export type { Settings };
 
 const defaults = (): Settings => ({
   theme: 'night',
+  personality: 'classic',
   spendLimit: null,
   overLimit: 'warn',
   quiet: null,
@@ -40,6 +41,7 @@ function load(): Settings {
     /* Each field is taken only when it is right, so a file that was spoiled in one place loses that one setting and no other. */
     const file = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, unknown>;
     if (isTheme(file.theme)) kept.theme = file.theme;
+    if (isPersonality(file.personality)) kept.personality = file.personality;
     if (isLimit(file.spendLimit)) kept.spendLimit = cents(file.spendLimit);
     if (isOverLimit(file.overLimit)) kept.overLimit = file.overLimit;
     if (isQuietHours(file.quiet)) kept.quiet = { from: file.quiet.from, to: file.quiet.to };
@@ -75,6 +77,10 @@ export function changeSettings(change: unknown): { ok: true; settings: Settings 
   if ('theme' in asked) {
     if (!isTheme(asked.theme)) return { ok: false, problem: `The theme must be one of: ${THEMES.map((theme) => theme.id).join(', ')}.` };
     next.theme = asked.theme;
+  }
+  if ('personality' in asked) {
+    if (!isPersonality(asked.personality)) return { ok: false, problem: `The personality must be one of: ${PERSONALITIES.map((entry) => entry.id).join(', ')}.` };
+    next.personality = asked.personality;
   }
   if ('spendLimit' in asked) {
     if (asked.spendLimit !== null && !isLimit(asked.spendLimit)) return { ok: false, problem: `The daily limit must be an amount between $${LIMIT_LEAST} and $${LIMIT_MOST}, or nothing for no limit.` };

@@ -16,6 +16,19 @@ export const BACKGROUND = [
 
 export type Background = (typeof BACKGROUND)[number]['id'];
 
+/**
+ * How the assistant talks. It changes his manner of speaking and nothing
+ * else: what he knows, what he does and what he writes down stay the same.
+ */
+export const PERSONALITIES = [
+  { id: 'classic', name: 'Classic', hint: 'Warm, calm and a little playful. Corvo as he has been.', sample: 'You have the bank call at ten and the gym at six. Want the call out of the way first?' },
+  { id: 'genz', name: 'Gen Z', hint: 'Casual, quick and deadpan, with the slang of people in their twenties.', sample: 'Okay so the bank call is at ten, lowkey the boss fight of your day. Gym at six after that. You got this, no cap.' },
+  { id: 'millennial', name: 'Millennial', hint: 'Upbeat, wry and a bit self-aware, the way people in their thirties talk.', sample: 'Right, adulting first: the bank call at ten. Then the gym at six, and honestly, after that you have earned a coffee.' },
+] as const;
+
+export type Personality = (typeof PERSONALITIES)[number]['id'];
+export const isPersonality = (value: unknown): value is Personality => PERSONALITIES.some((entry) => entry.id === value);
+
 /** What happens once the day's spending passes the limit. */
 export const OVER_LIMIT = [
   { id: 'warn', name: 'Tell me on Telegram' },
@@ -32,6 +45,7 @@ export interface Quiet {
 
 export interface Settings {
   theme: Theme;
+  personality: Personality;
   /** Dollars a day spent on the model, or null for no limit. */
   spendLimit: number | null;
   overLimit: OverLimit;

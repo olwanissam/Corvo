@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'A personality for Corvo: Classic, Gen Z or Millennial',
+    changes: [
+      { kind: 'new', text: 'Settings has a Personality part, where you pick how Corvo talks to you. Classic is him as he has been. Gen Z is casual, quick and deadpan, with the slang of people in their twenties. Millennial is upbeat, wry and a bit self-aware. Each shows a line said in it.' },
+      { kind: 'new', text: 'It is his manner of speaking and nothing else. What he writes down for you (tasks, reminders, documents, letters, messages for someone else) stays in plain words, and he puts the manner aside when a matter is serious.' },
+      { kind: 'new', text: 'It holds on the screen, on Telegram and when he speaks first. Picking another starts a new conversation.' },
+      { kind: 'improved', text: 'The colour themes stay where they were, under Look. A look and a personality are picked separately, so any pair goes together.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: "A tidier What's new, Visitors and Usage",
     changes: [
       { kind: 'fixed', text: "What's new lit up every release each time it was opened. Only the ones that are new to you are lit now, with some room around their words." },

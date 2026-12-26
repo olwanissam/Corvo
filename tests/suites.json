@@ -182,6 +182,10 @@
   {
    "name": "days",
    "file": "t-days-unit.mjs"
+  },
+  {
+   "name": "personality",
+   "file": "t-personality-unit.mjs"
   }
  ],
  "page": [

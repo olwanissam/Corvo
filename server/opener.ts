@@ -12,7 +12,8 @@ import { store } from './store.ts';
 import { thoughts } from './thoughts.ts';
 import { topics } from './topics.ts';
 import { history, record } from './transcript.ts';
-import { doing, quietNow } from './settings.ts';
+import { manner } from './persona.ts';
+import { doing, quietNow, settings } from './settings.ts';
 import { spent } from './usage.ts';
 
 /**
@@ -122,13 +123,15 @@ async function ask(now: Date): Promise<string | null> {
 
   client ??= new Anthropic();
   const model = modelFor('opener');
+  const inManner = manner(settings().personality);
   const answer = await client.beta.messages
     .stream({
       model,
       max_tokens: 400,
       output_config: { effort: 'low' },
       ...fallback(model),
-      system: INSTRUCTIONS,
+      /* In the manner the user picked, since this is him talking to them. */
+      system: inManner ? `${INSTRUCTIONS}\n\n${inManner}` : INSTRUCTIONS,
       messages: [{ role: 'user', content: shown }],
     })
     .finalMessage();

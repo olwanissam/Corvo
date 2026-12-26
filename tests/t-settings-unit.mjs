@@ -45,7 +45,7 @@ got.theme = 'genz';
 check('what is handed out is a copy: changing it changes nothing kept', settings().theme === 'millennial');
 
 console.log('== what the assistant is told');
-check('the Settings screen has seven parts to point at', PARTS.settings.map((p) => p.id).join() === 'settings-look,settings-voice,settings-models,settings-spending,settings-quiet,settings-background,settings-data' && JSON.stringify(TOOLS.find((t) => t.name === 'show_screen')).includes('settings-look, settings-voice, settings-models, settings-spending, settings-quiet, settings-background, settings-data'));
+check('the Settings screen has eight parts to point at', PARTS.settings.map((p) => p.id).join() === 'settings-look,settings-personality,settings-voice,settings-models,settings-spending,settings-quiet,settings-background,settings-data' && JSON.stringify(TOOLS.find((t) => t.name === 'show_screen')).includes('settings-look, settings-personality, settings-voice, settings-models, settings-spending, settings-quiet, settings-background, settings-data'));
 let controls = [];
 out = await runTool('show_screen', { screen: 'settings', id: 'settings-look', asked: true }, { ...turn, control: (change) => controls.push(change) });
 check('he can open it at the look', controls[0]?.open === 'settings' && controls[0]?.id === 'settings-look', out.content);

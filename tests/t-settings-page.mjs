@@ -200,7 +200,7 @@ try {
     check('the server refuses what is not a model, or not a kind of work', refused[0] === 400 && /cannot be picked|not one that can be picked/.test(refused[1]) && unknown === 400 && (await kept(b)).chat === null, [refused, unknown]);
 
     let r = await restWhen(b, (now) => 'review' in now.rows);
-    check('the screen in full: look, voice, models, spending, quiet hours, background work and your data', r.titles.join(', ') === 'Look, Voice, Models, Spending, Quiet hours, Background work, Your data', r.titles);
+    check('the screen in full: look, personality, voice, models, spending, quiet hours, background work and your data', r.titles.join(', ') === 'Look, Personality, Voice, Models, Spending, Quiet hours, Background work, Your data', r.titles);
     check('every row is inside the panel', Object.values(r.rows).every((entry) => entry.inside), Object.entries(r.rows).filter(([, entry]) => !entry.inside).map(([name]) => name));
 
     await scrollTo(b, '.settings .row[data-setting=text]');
@@ -258,6 +258,24 @@ try {
     const bad = await asked(b, `fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ background: { dreams: true } }) }).then((r) => r.status)`);
     check('the server refuses a switch there is none of', bad === 400);
 
+    await scrollTo(b, '.settings section.personality');
+    const manners = () => b.q(`[...document.querySelectorAll('.settings .manners button')].map((e) => ({ id: e.dataset.personality, on: e.getAttribute('aria-pressed') === 'true', off: e.disabled, name: e.querySelector('strong').textContent, said: e.querySelector('q').textContent.length, right: Math.round(e.getBoundingClientRect().right), high: Math.round(e.getBoundingClientRect().height) }))`);
+    let m = await manners();
+    check('three personalities to pick from, each with a line said in it, and Classic picked', m.map((e) => e.id).join() === 'classic,genz,millennial' && m.map((e) => e.name).join() === 'Classic,Gen Z,Millennial' && m.every((e) => e.said > 40 && !e.off) && m.filter((e) => e.on).map((e) => e.id).join() === 'classic', m);
+    await b.press('.settings .manners button[data-personality=genz]');
+    await sleep(500);
+    m = await manners();
+    let how = await asked(b, `fetch('/api/settings').then((r) => r.json())`);
+    check('Gen Z is picked with one press, and the server keeps it', m.filter((e) => e.on).map((e) => e.id).join() === 'genz' && how.personality === 'genz', [m.filter((e) => e.on).map((e) => e.id), how.personality]);
+    check('the look is left as it was: a personality is not a theme', how.theme === (await asked(b, `Promise.resolve(document.documentElement.dataset.theme ?? 'night')`)), how.theme);
+    await b.shot('settings-desk-12-personality');
+    const no = await asked(b, `fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ personality: 'boomer' }) }).then((r) => r.status)`);
+    check('the server refuses one there is none of', no === 400);
+    await b.press('.settings .manners button[data-personality=classic]');
+    await sleep(400);
+    how = await asked(b, `fetch('/api/settings').then((r) => r.json())`);
+    check('and Classic can be picked back', (await manners()).find((e) => e.on).id === 'classic' && how.personality === 'classic');
+
     await scrollTo(b, '.settings section.voice');
     const talk = () => b.q(`(() => { const s = $('.settings section.voice'); const radios = [...s.querySelectorAll('input[name=talk]')]; return { legends: [...s.querySelectorAll('legend')].map((l) => l.textContent), picked: radios.findIndex((r) => r.checked), kept: JSON.parse(localStorage.getItem('companion.voiceSettings') ?? '{}').talk ?? null, dialogs: $$('.history:not([data-leaving])').length }; })()`);
     let t = await talk();
@@ -314,6 +332,10 @@ try {
     await b.shot('settings-phone-2-themes');
     let r = await restWhen(b, (now) => 'review' in now.rows);
     check('the rest of the settings fit a phone too, with controls tall enough for a thumb', Object.values(r.rows).every((entry) => entry.inside) && ['text', 'limit', 'over', 'quiet-times'].every((name) => r.rows[name].high >= 44), Object.entries(r.rows).map(([name, entry]) => [name, entry.inside, entry.high]));
+    await scrollTo(b, '.settings section.personality');
+    const fits = await b.q(`[...document.querySelectorAll('.settings .manners button')].map((e) => ({ right: Math.round(e.getBoundingClientRect().right), high: Math.round(e.getBoundingClientRect().height), wide: e.scrollWidth <= e.clientWidth + 1 }))`);
+    check('the personalities fit a phone, each tall enough for a thumb', fits.length === 3 && fits.every((e) => e.right <= 390 && e.high >= 44 && e.wide), fits);
+    await b.shot('settings-phone-4-personality');
     await scrollTo(b, '.settings .row[data-setting=quiet]');
     await b.shot('settings-phone-3-rest');
     await scrollTo(b, '.settings .models li');

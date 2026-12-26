@@ -50,6 +50,7 @@ export const PARTS = {
   usage: [{ id: 'usage-totals', name: 'Totals' }],
   settings: [
     { id: 'settings-look', name: 'Look' },
+    { id: 'settings-personality', name: 'Personality' },
     { id: 'settings-voice', name: 'Voice' },
     { id: 'settings-models', name: 'Models' },
     { id: 'settings-spending', name: 'Spending' },

@@ -3,7 +3,7 @@ import { ASSISTANT_NAME } from '../config';
 import { SIZES, THEMES, look, type Theme } from '../core/look';
 import { FEATURES, type Feature, type ModelSettings, type PickableModel } from '../core/models';
 import { session } from '../core/session';
-import { BACKGROUND, LIMIT_LEAST, LIMIT_MOST, OVER_LIMIT, type Settings as Kept, type SettingsShown } from '../core/settings';
+import { BACKGROUND, LIMIT_LEAST, LIMIT_MOST, OVER_LIMIT, PERSONALITIES, type Settings as Kept, type SettingsShown } from '../core/settings';
 import { usePresence } from './motion';
 import { VoicePanel } from './VoiceSettings';
 
@@ -166,6 +166,23 @@ export function Settings() {
                   </button>
                 ))}
               </span>
+            </div>
+          </section>
+
+          <section className="personality" aria-labelledby="settings-personality-title" data-id="settings-personality" data-region="">
+            <h3 id="settings-personality-title">Personality</h3>
+            <p className="hint">
+              How {ASSISTANT_NAME} talks to you, here and on Telegram. It changes his manner and nothing else: what he writes down for you stays in plain words, and he drops it when a matter is serious. Picking another starts a new
+              conversation.
+            </p>
+            <div className="manners" role="group" aria-label="Personality">
+              {PERSONALITIES.map((entry) => (
+                <button key={entry.id} data-personality={entry.id} aria-pressed={kept?.personality === entry.id} disabled={!kept} onClick={() => kept && kept.personality !== entry.id && change({ personality: entry.id })}>
+                  <strong>{entry.name}</strong>
+                  <small>{entry.hint}</small>
+                  <q>{entry.sample}</q>
+                </button>
+              ))}
             </div>
           </section>
 

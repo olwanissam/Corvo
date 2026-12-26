@@ -123,7 +123,7 @@ export function Board() {
       title: 'The app',
       screens: [
         { name: 'Usage', hint: 'What the model has cost', badge: '', open: () => session.showUsage(true) },
-        { name: 'Settings', hint: 'Look, voice, models, spending and quiet hours', badge: '', open: () => session.showSettings(true) },
+        { name: 'Settings', hint: 'Look, personality, voice, models and spending', badge: '', open: () => session.showSettings(true) },
         { name: "What's new", hint: 'Release notes', badge: unseen > 0 ? String(unseen) : '', open: () => session.showNews(true) },
       ],
     },

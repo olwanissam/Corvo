@@ -39,7 +39,7 @@ import { FEATURES } from '../src/core/models.ts';
 import { THEMES } from '../src/core/look.ts';
 import { settings } from './settings.ts';
 import { cheaperForNow, overLimit } from './limit.ts';
-import { BACKGROUND, OVER_LIMIT } from '../src/core/settings.ts';
+import { BACKGROUND, OVER_LIMIT, PERSONALITIES } from '../src/core/settings.ts';
 import { spentToday } from './usage.ts';
 
 /**
@@ -1219,9 +1219,10 @@ async function rows(screen: Toured): Promise<Row[]> {
     const own = chosenModels();
     const uses = (feature: (typeof FEATURES)[number]) =>
       feature.id === 'search' && !searchModel(modelFor('chat')) ? 'made by the model of the conversation' : `${modelFor(feature.id)}${own[feature.id] ? ', picked for it' : ', by its rule'}`;
-    const { theme, spendLimit, overLimit: then, quiet, background } = settings();
+    const { theme, personality, spendLimit, overLimit: then, quiet, background } = settings();
     return [
       { id: 'settings-look', name: 'the look', about: `Look: the theme. ${THEMES.find((entry) => entry.id === theme)!.name} is worn now. The three to pick from: ${THEMES.map((entry) => `${entry.name} (${entry.hint.replace(/\.$/, '')})`).join('; ')}.` },
+      { id: 'settings-personality', name: 'the personality', about: `Personality: how you talk. ${PERSONALITIES.find((entry) => entry.id === personality)!.name} is picked now. The three to pick from: ${PERSONALITIES.map((entry) => `${entry.name} (${entry.hint.replace(/\.$/, '')})`).join('; ')}. It changes your manner of speaking only, not what you write down or do, and the user changes it here; you cannot.` },
       { id: 'settings-voice', name: 'the voice settings', about: 'Voice: how the user talks to you and hears you on this device. Hands free or hold to talk, how long a pause ends a message, whether they can speak over you, the wake word, whether you speak first, the standby acts and the sounds while an answer is on its way, and the timing of the subtitles. What is picked there is kept by the device, so you cannot read it from here.' },
       { id: 'settings-models', name: 'the models', about: clip(`Models, one for each kind of work. ${FEATURES.map((feature) => `${feature.name}: ${uses(feature)}`).join('. ')}.`, 700) },
       {
