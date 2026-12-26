@@ -24,6 +24,7 @@ import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
 import { canPick, cheaperModel, chooseFor, chooseModel, mainModel, modelChoice, modelSettings } from './models.ts';
 import { isFeature } from '../src/core/models.ts';
+import { changeSettings, settings } from './settings.ts';
 import { priceOf, usageSummary } from './usage.ts';
 import { LedgerError, balanceSheet } from './ledger.ts';
 import { activity } from './activity.ts';
@@ -111,6 +112,7 @@ startBriefing();
  *   POST   /api/speak       { text } as MP3 audio in the hosted voice
  *   GET    /api/weather     the weather where the user is
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
+ *   GET    /api/settings    the settings picked on the Settings screen (the theme); PUT { theme } changes them
  *   GET    /api/models      which model each kind of work uses and the models that can be picked; PUT { feature, model | null } picks one
  *   GET    /api/keypoints   the key points picked from finished conversations, each with the time of its exchange
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
@@ -557,6 +559,14 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       if (body.use !== 'main' && body.use !== 'cheaper') return fail(res, 400, 'Say which model to use: "main" or "cheaper".');
       chooseModel(body.use);
       return send(res, 200, models());
+    }
+  }
+  /* The Settings screen: the look, kept here so that every device wears the same one. */
+  if (pathname === '/api/settings') {
+    if (req.method === 'GET') return send(res, 200, settings());
+    if (req.method === 'PUT') {
+      const changed = changeSettings(await readJson(req));
+      return changed.ok ? send(res, 200, changed.settings) : fail(res, 400, changed.problem);
     }
   }
   /* The Settings screen: which model each kind of work uses, and every model that can be picked. */

@@ -2,7 +2,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { assistant, type Mood } from './core/assistant';
+import { look } from './core/look';
 import './styles.css';
+
+/* Before anything is drawn, so that the page never shows in another theme than the one picked. */
+look.start();
 
 /* Development aid: `window.assistant` in the console, and ?react=happy to hold an expression. */
 if (import.meta.env.DEV) {

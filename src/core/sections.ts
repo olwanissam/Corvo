@@ -48,7 +48,10 @@ export const PARTS = {
     { id: 'guitar-progress', name: 'Progress' },
   ],
   usage: [{ id: 'usage-totals', name: 'Totals' }],
-  settings: [{ id: 'settings-models', name: 'Models' }],
+  settings: [
+    { id: 'settings-look', name: 'Look' },
+    { id: 'settings-models', name: 'Models' },
+  ],
   balances: [
     { id: 'balances-accounts', name: 'Accounts' },
     { id: 'balances-month', name: 'This month' },

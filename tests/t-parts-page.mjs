@@ -122,7 +122,7 @@ try {
     const first = samples.find((s) => s.lit === 'health-vitality');
     check('health: what is lit is a named part, keeping its own surface under the ring', samples.filter((s) => s.lit).every((s) => s.part === true) && !!first);
     const look = await b.q(`(() => { const e = document.querySelector('[data-id="health-entries"]'); const lit = getComputedStyle(e); return { ring: lit.boxShadow, ground: lit.backgroundColor, other: getComputedStyle(document.querySelector('[data-id="health-profile"]')).backgroundColor, corner: lit.borderRadius, name: e.getAttribute('aria-label'), tag: e.tagName }; })()`);
-    check('health: the ring is drawn round the panel, whose ground and corners are as they were', /116, 236, 255/.test(look.ring) && look.ground === look.other && ['16px', '20px'].includes(look.corner), JSON.stringify(look));
+    check('health: the ring is drawn round the panel, whose ground and corners are as they were', /116, 236, 255|srgb 0\.45\d* 0\.92/.test(look.ring) && look.ground === look.other && ['16px', '20px'].includes(look.corner), JSON.stringify(look));
     await b.shot('parts-health-tour');
     check('the tour lets go when it is over, and he is listening again', await quiet(b));
     const landmarks = await b.q(`[...document.querySelectorAll('.health [data-region]')].map((e) => e.dataset.id + '=' + (e.getAttribute('aria-label') ?? document.getElementById(e.getAttribute('aria-labelledby') ?? '')?.textContent) + ':' + (e.tagName === 'SECTION' ? 'region' : e.getAttribute('role')))`);

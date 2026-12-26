@@ -1,17 +1,18 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ASSISTANT_NAME } from '../config';
+import { THEMES, look, type Theme } from '../core/look';
 import { FEATURES, type Feature, type ModelSettings, type PickableModel } from '../core/models';
-import { PARTS } from '../core/sections';
 import { session } from '../core/session';
 import { usePresence } from './motion';
 
 const dollars = (amount: number) => (Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`);
 const rate = (model: PickableModel | undefined) => (!model || model.input === null || model.output === null ? 'price not listed' : `${dollars(model.input)} in, ${dollars(model.output)} out per million tokens`);
 
-/** The app's settings. For now: which model does each kind of work. */
+/** The app's settings: the look, and which model does each kind of work. */
 export function Settings() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().settings);
   const { shown, leaving } = usePresence(open);
+  const theme = useSyncExternalStore(look.subscribe, look.theme);
   const [models, setModels] = useState<ModelSettings | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** The kind of work whose choice is on its way to the server. */
@@ -21,6 +22,8 @@ export function Settings() {
     if (!open) return;
     let current = true;
     setProblem(null);
+    /* The theme may have been changed on another device since this page was opened. */
+    void look.refresh();
     fetch('/api/models')
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
       .then((answer: ModelSettings) => current && setModels(answer))
@@ -48,6 +51,13 @@ export function Settings() {
       .finally(() => setSaving(null));
   };
 
+  /** Wear a theme. It shows at once; if the server could not be told, it holds on this device only. */
+  const wear = (next: Theme) => {
+    if (next === theme) return;
+    setProblem(null);
+    void look.pick(next).then((keptIt) => keptIt || setProblem('The theme is on here, but it could not be saved, so other devices will not follow yet.'));
+  };
+
   if (!shown) return null;
 
   const named = (id: string) => models?.models.find((model) => model.id === id);
@@ -68,17 +78,37 @@ export function Settings() {
         </header>
 
         <div className="history-body">
-          <section className="models" aria-labelledby="settings-models-title" data-id={PARTS.settings[0].id} data-region="">
+          {problem && (
+            <p className="hint trouble" role="alert">
+              {problem}
+            </p>
+          )}
+          <section className="look" aria-labelledby="settings-look-title" data-id="settings-look" data-region="">
+            <h3 id="settings-look-title">Look</h3>
+            <p className="hint">Three looks for the same app. The one you pick is worn on every device you use.</p>
+            <div className="themes" role="group" aria-label="Theme">
+              {THEMES.map((entry) => (
+                <button key={entry.id} data-theme-choice={entry.id} aria-pressed={theme === entry.id} aria-label={`${entry.name} theme`} onClick={() => wear(entry.id)}>
+                  {/* A small piece of the theme itself: its night, its light, its accent and its words. */}
+                  <span className="swatch" data-theme={entry.id} aria-hidden="true">
+                    <b>Aa</b>
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <strong>{entry.name}</strong>
+                  <small>{entry.hint}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="models" aria-labelledby="settings-models-title" data-id="settings-models" data-region="">
             <h3 id="settings-models-title">Models</h3>
             <p className="hint">
               Each kind of work can have a model of its own, so that accuracy is paid for where it matters and not everywhere. One left alone follows its rule; the switch is on the Usage screen. A change to everyday chat, discussion mode or web
               searches starts a new conversation with {ASSISTANT_NAME}.
             </p>
-            {problem && (
-              <p className="hint trouble" role="alert">
-                {problem}
-              </p>
-            )}
             {!models && !problem && <p className="hint">Reading the models…</p>}
             {models && (
               <ul>

@@ -36,6 +36,8 @@ import { ASSISTANT_NAME } from '../src/config.ts';
 import { priceOf, usageReport, usageSummary } from './usage.ts';
 import { cheaperModel, chosenModels, mainModel, modelChoice, modelFor, searchModel } from './models.ts';
 import { FEATURES } from '../src/core/models.ts';
+import { THEMES } from '../src/core/look.ts';
+import { settings } from './settings.ts';
 
 /**
  * What the model can do: change the things it keeps track of, and read and
@@ -730,13 +732,13 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), balances (what each of their accounts in the expense tracker holds, all together in dollars, and this month's income and spending by category; the same figures get_finances gives you), usage (what the model has cost), settings (which model does each kind of work: everyday chat, discussion mode, web searches, the job search, applications, the nightly review, speaking first and the key points; the user changes them there, you cannot), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), balances (what each of their accounts in the expense tracker holds, all together in dollars, and this month's income and spending by category; the same figures get_finances gives you), usage (what the model has cost), settings (the theme, one of Night, Gen Z and Millennial, and which model does each kind of work: everyday chat, discussion mode, web searches, the job search, applications, the nightly review, speaking first and the key points; the user changes them there, you cannot), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
           description:
             'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic, or an idea of theirs to load for discussion (discuss), a memory (memory), an idea of theirs (consider), one of your own (ideas), a job application (jobs), a document, which opens it for reading, or resume for the résumé on file (documents), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). A part is then shown by itself, and so is the part a thing sits in: the rest of that screen is put away until they press Show everything, or until you show the screen again without an id when they ask for all of it. ' +
-            `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On balances: ${PARTS.balances.map((part) => part.id).join(', ')}. On settings: ${PARTS.settings[0].id}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
+            `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On balances: ${PARTS.balances.map((part) => part.id).join(', ')}. On settings: ${PARTS.settings.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
             'A release note (news) and a past conversation (history) have ids too; a tour lists them, and so does the error for an id that is not there. Leave out to just open the screen.',
         },
         tour: {
@@ -952,7 +954,7 @@ const SCREEN_NAMES: Record<Screen, string> = {
   gallery: 'The Gallery is open',
   balances: 'The Balances screen is open, showing each account and the month\'s income and spending from the expense tracker',
   usage: 'The Usage screen is open',
-  settings: 'The Settings screen is open, where each kind of work can be given a model of its own',
+  settings: 'The Settings screen is open, where the theme is picked and each kind of work can be given a model of its own',
   voice: 'The Voice settings are open',
   news: 'The release notes are open',
 };
@@ -1207,7 +1209,11 @@ async function rows(screen: Toured): Promise<Row[]> {
     const own = chosenModels();
     const uses = (feature: (typeof FEATURES)[number]) =>
       feature.id === 'search' && !searchModel(modelFor('chat')) ? 'made by the model of the conversation' : `${modelFor(feature.id)}${own[feature.id] ? ', picked for it' : ', by its rule'}`;
-    return [{ id: PARTS.settings[0].id, name: 'the models', about: clip(`Models, one for each kind of work. ${FEATURES.map((feature) => `${feature.name}: ${uses(feature)}`).join('. ')}.`, 700) }];
+    const theme = settings().theme;
+    return [
+      { id: 'settings-look', name: 'the look', about: `Look: the theme. ${THEMES.find((entry) => entry.id === theme)!.name} is worn now. The three to pick from: ${THEMES.map((entry) => `${entry.name} (${entry.hint.replace(/\.$/, '')})`).join('; ')}.` },
+      { id: 'settings-models', name: 'the models', about: clip(`Models, one for each kind of work. ${FEATURES.map((feature) => `${feature.name}: ${uses(feature)}`).join('. ')}.`, 700) },
+    ];
   }
   if (screen === 'usage') {
     const spent = usageSummary(30);

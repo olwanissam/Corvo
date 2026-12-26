@@ -170,6 +170,10 @@
    "env": {
     "KEY_POINTS": "on"
    }
+  },
+  {
+   "name": "settings-unit",
+   "file": "t-settings-unit.mjs"
   }
  ],
  "page": [

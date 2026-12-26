@@ -24,7 +24,7 @@ const view = (b) =>
     return {
       box: { left: Math.round(panel.left), right: Math.round(panel.right) },
       over: body.scrollWidth > body.clientWidth + 1,
-      title: s.querySelector('h3')?.textContent,
+      title: s.querySelector('.models h3')?.textContent,
       hints: [...s.querySelectorAll('.hint')].map((h) => h.textContent.replace(/\\s+/g, ' ').trim()),
       lit: [...s.querySelectorAll('[data-spot=true]')].map((e) => e.dataset.id),
       rows: [...s.querySelectorAll('li[data-feature]')].map((li) => {
@@ -55,6 +55,40 @@ const openSettings = async (b) => {
 };
 const choose = (b, feature, value) =>
   b.evaluate(`(() => { const s = document.querySelector('.settings li[data-feature="${feature}"] select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(value)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+/* How the page is dressed: the theme on its root, the values a few names have there, and the look of a title. */
+const worn = (b) =>
+  b.q(`(() => {
+    const root = document.documentElement, at = getComputedStyle(root);
+    const name = (n) => at.getPropertyValue(n).trim();
+    const s = $('.settings:not([data-leaving])');
+    const title = s?.querySelector('h2');
+    return {
+      theme: root.dataset.theme ?? null,
+      kept: localStorage.getItem('companion.theme'),
+      bar: document.querySelector('meta[name=theme-color]').content,
+      ground: getComputedStyle(document.body).backgroundColor,
+      names: Object.fromEntries(['--surface', '--surface-raised', '--paper', '--text-soft', '--text-faint', '--accent', '--on-accent', '--good', '--warn', '--wrong'].map((n) => [n, name(n)])),
+      title: title ? { face: getComputedStyle(title).fontFamily, weight: getComputedStyle(title).fontWeight, case: getComputedStyle(title).textTransform } : null,
+      choices: s ? [...s.querySelectorAll('.themes button')].map((e) => ({ id: e.dataset.themeChoice, on: e.getAttribute('aria-pressed') === 'true', name: e.querySelector('strong').textContent, hint: e.querySelector('small').textContent.length, right: Math.round(e.getBoundingClientRect().right), high: Math.round(e.getBoundingClientRect().height), swatch: getComputedStyle(e.querySelector('.swatch i')).backgroundColor, face: getComputedStyle(e.querySelector('.swatch b')).fontFamily, dot: [Math.round(e.querySelector('.swatch i').getBoundingClientRect().width), Math.round(e.querySelector('.swatch i').getBoundingClientRect().height)] })) : [],
+    };
+  })()`);
+/* How well one colour reads on another, by the usual measure: 4.5 and up is enough for small words. */
+const light = (hex) => {
+  const [r, g, b2] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b2;
+};
+const reads = (a, b2) => (Math.max(light(a), light(b2)) + 0.05) / (Math.min(light(a), light(b2)) + 0.05);
+const legible = (n) =>
+  ['--paper', '--text-soft', '--text-faint', '--accent', '--good', '--warn', '--wrong'].every((word) => reads(n[word], n['--surface']) >= 4.5) && reads(n['--text-soft'], n['--surface-raised']) >= 4.5 && reads(n['--text-faint'], n['--surface-raised']) >= 4.5 && reads(n['--on-accent'], n['--accent']) >= 4.5;
+const wornAs = async (b, theme) => {
+  let w = null;
+  for (let i = 0; i < 40; i++) {
+    w = await worn(b);
+    if (w.theme === theme && w.choices.find((c) => c.on)?.id === (theme ?? 'night')) return w;
+    await sleep(150);
+  }
+  return w;
+};
 const row = (v, id) => v.rows.find((r) => r.id === id);
 /* What a request made from the page comes back with. */
 const asked = async (b, expression) => JSON.parse(await b.evaluate(`${expression}.then((value) => JSON.stringify(value))`));
@@ -77,6 +111,39 @@ try {
     check('it says when only the models it knows by heart are offered', v.hints.some((h) => /could not be fetched just now/.test(h)), v.hints);
     check('everything is inside the panel', !v.over && v.rows.every((r) => r.right <= v.box.right), v.box);
     await b.shot('settings-desk-0-rules');
+
+    let w = await worn(b);
+    check('above the models is the look: three themes, and Night is the one worn', w.choices.map((c) => c.name).join(', ') === 'Night, Gen Z, Millennial' && w.choices.map((c) => c.on).join() === 'true,false,false' && w.choices.every((c) => c.hint > 20) && w.theme === null, w.choices);
+    check('each shows a piece of itself, in its own colours', new Set(w.choices.map((c) => c.swatch)).size === 3, w.choices.map((c) => c.swatch));
+    check('Night reads well', legible(w.names), w.names);
+    const night = w;
+    await b.press('.settings .themes button[data-theme-choice=genz]');
+    w = await wornAs(b, 'genz');
+    check('picking Gen Z dresses the whole page at once', w.theme === 'genz' && w.names['--accent'] === '#c8ff4d' && w.ground !== night.ground && w.bar === '#0a0612', [w.theme, w.names['--accent'], w.ground, w.bar]);
+    check('with bolder titles in small letters', Number(w.title.weight) >= 800 && w.title.case === 'lowercase' && Number(night.title.weight) < 800, w.title);
+    check('it reads well too', legible(w.names), w.names);
+    check('the server keeps it, and so does this browser for its next start', (await asked(b, `fetch('/api/settings').then((r) => r.json())`)).theme === 'genz' && w.kept === 'genz', w.kept);
+    await b.shot('settings-desk-2-genz');
+    await b.press('.settings .themes button[data-theme-choice=millennial]');
+    w = await wornAs(b, 'millennial');
+    check('Millennial is warm, with titles in a serif', w.theme === 'millennial' && w.names['--accent'] === '#f2b8ad' && /Iowan|Palatino|Georgia|serif/.test(w.title.face) && w.title.case === 'none' && w.bar === '#151214', w.title);
+    check('and reads well', legible(w.names), w.names);
+    await b.shot('settings-desk-3-millennial');
+    await b.key('Escape');
+    await sleep(600);
+    await b.shot('settings-desk-4-millennial-today');
+    v = await openSettings(b);
+    await b.press('.settings .themes button[data-theme-choice=genz]');
+    await wornAs(b, 'genz');
+    await b.key('Escape');
+    await sleep(600);
+    await b.shot('settings-desk-5-genz-today');
+    v = await openSettings(b);
+    const wrong = await asked(b, `fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: 'sepia' }) }).then(async (r) => [r.status, (await r.json()).error])`);
+    check('the server refuses a theme there is none of', wrong[0] === 400 && /night, genz, millennial/.test(wrong[1]) && (await asked(b, `fetch('/api/settings').then((r) => r.json())`)).theme === 'genz', wrong);
+    await b.press('.settings .themes button[data-theme-choice=night]');
+    w = await wornAs(b, null);
+    check('back on Night, everything is as it was', w.theme === null && w.ground === night.ground && JSON.stringify(w.names) === JSON.stringify(night.names) && w.bar === '#060b16' && w.title.weight === night.title.weight, [w.theme, w.ground]);
 
     await choose(b, 'review', 'claude-sonnet-5-5');
     v = await until(b, (now) => row(now, 'review').own && !row(now, 'review').off);
@@ -119,8 +186,17 @@ try {
   if (PART === 'phone') {
     b = await browser({ port: 9866, width: 390, height: 844 });
     await b.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-    await b.open({ 'companion.voice': 'off' });
+    /* Picked on another device: the server has it, and this browser remembers an older choice. */
+    await fetch('http://localhost:5199/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: 'millennial' }) });
+    await b.open({ 'companion.voice': 'off', 'companion.theme': 'genz' });
+    let w = await worn(b);
+    check('a theme picked on another device is worn here, over what this browser remembered', w.theme === 'millennial' && w.kept === 'millennial' && w.bar === '#151214', [w.theme, w.kept]);
+    await b.shot('settings-phone-1-millennial-today');
     let v = await openSettings(b);
+    w = await wornAs(b, 'millennial');
+    check('the three themes fit a phone, one under the other, each tall enough for a thumb', w.choices.length === 3 && w.choices.every((c) => c.right <= 390 && c.high >= 44) && w.choices.find((c) => c.on).id === 'millennial', w.choices.map((c) => [c.right, c.high]));
+    check('each piece keeps its own face and round dots, whichever theme is worn', /serif/.test(w.choices[2].face) && !/Iowan|Palatino|Georgia/.test(w.choices[0].face) && !/Iowan|Palatino|Georgia/.test(w.choices[1].face) && w.choices.every((c) => c.dot[0] === c.dot[1]), w.choices.map((c) => [c.face.slice(0, 24), c.dot]));
+    await b.shot('settings-phone-2-themes');
     check('on a phone each list sits under its name, inside the screen', !!v && !v.over && v.rows.every((r) => r.right <= 390 && r.below), v?.rows.map((r) => [r.right, r.below]));
     check('each is tall enough to press with a thumb', v.rows.every((r) => r.high >= 44), v.rows.map((r) => r.high));
     await b.shot('settings-phone-0-rules');

@@ -30,7 +30,7 @@ body {
   /* Clipped, not merely hidden: a hidden box can still be scrolled by code, and bringing a card into view on a phone slid the whole page sideways. */
   overflow: clip;
   background:
-    radial-gradient(ellipse 90% 80% at 50% 62%, #1b3358 0%, #0e1a30 52%, var(--night) 100%);
+    radial-gradient(ellipse 90% 80% at 50% 62%, var(--scene-glow) 0%, var(--scene-mid) 52%, var(--night) 100%);
 }
 
 /* The character stands on the bottom edge and fills the screen. */
@@ -80,7 +80,7 @@ body {
   max-width: 85%;
   padding: 0.3rem 0.75rem;
   border-radius: 0.9rem 0.9rem 0.25rem 0.9rem;
-  background: rgb(22 50 68 / 0.88);
+  background: var(--bubble-heard);
   color: rgb(255 255 255 / 0.85);
   font-size: var(--t-label);
   line-height: 1.4;
@@ -102,7 +102,7 @@ body {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--round-m);
-  background: rgb(6 11 22 / 0.86);
+  background: color-mix(in srgb, var(--night) 86%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   pointer-events: auto;
@@ -161,7 +161,7 @@ body {
   margin: 0;
   padding: 0.3rem 0.85rem;
   border-radius: var(--round-l);
-  background: rgb(6 11 22 / 0.8);
+  background: color-mix(in srgb, var(--night) 80%, transparent);
   color: rgb(255 255 255 / 0.9);
   font-size: var(--t-body);
   animation: working 1.6s ease-in-out infinite;
@@ -178,7 +178,7 @@ body {
   max-width: 100%;
   padding: 0.25rem 0.9rem;
   border-radius: var(--round-xs);
-  background: rgb(4 8 16 / 0.72);
+  background: color-mix(in srgb, var(--night) 72%, transparent);
   color: #fff;
   font-size: clamp(1.1rem, 0.95rem + 0.8vw, 1.65rem);
   font-weight: 500;
@@ -259,7 +259,7 @@ body {
 .composer[data-drop='true'] {
   border-color: var(--accent);
   box-shadow:
-    0 0 0 3px rgb(116 236 255 / 0.25),
+    0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent),
     0 12px 40px rgb(2 6 16 / 0.5);
 }
 
@@ -718,7 +718,7 @@ body {
 .card[data-active='true'] {
   border-color: var(--accent);
   box-shadow:
-    0 0 0 3px rgb(116 236 255 / 0.22),
+    0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent),
     0 12px 40px rgb(2 6 16 / 0.45);
 }
 
@@ -808,7 +808,7 @@ body {
   margin: -0.3rem -0.45rem -0.3rem 0;
   padding: 0.3rem 0.45rem;
   border-radius: var(--round-xs);
-  color: rgb(241 246 251 / 0.32);
+  color: color-mix(in srgb, var(--paper) 32%, transparent);
   cursor: grab;
   /* A finger on the grip moves the card, not the page. */
   touch-action: none;
@@ -816,7 +816,7 @@ body {
 
 .card .grip:hover,
 .card .grip:focus-visible {
-  color: rgb(241 246 251 / 0.9);
+  color: color-mix(in srgb, var(--paper) 90%, transparent);
 }
 
 .card .grip:focus-visible {
@@ -834,7 +834,7 @@ body {
   position: relative;
   z-index: 30;
   border-color: var(--accent);
-  background: rgb(10 19 34 / 0.93);
+  background: color-mix(in srgb, var(--sheet) 93%, transparent);
   box-shadow: 0 26px 60px rgb(2 6 16 / 0.7);
   pointer-events: none;
   transition: none;
@@ -865,7 +865,7 @@ body[data-arranging] .board-col {
   display: none;
   border-radius: var(--round-full);
   background: var(--accent);
-  box-shadow: 0 0 14px rgb(116 236 255 / 0.75);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 75%, transparent);
   pointer-events: none;
 }
 
@@ -912,7 +912,7 @@ body[data-arranging] .board-col {
   margin-left: auto;
   margin-right: 0.3rem;
   padding: 0.05rem 0.45rem;
-  border: 1px solid rgb(241 246 251 / 0.25);
+  border: 1px solid color-mix(in srgb, var(--paper) 25%, transparent);
   border-radius: var(--round-full);
   background: none;
   color: var(--text-faint);
@@ -967,7 +967,7 @@ body[data-arranging] .board-col {
   display: inline-flex;
   margin: 0;
   padding: 0.25rem 0.35rem;
-  color: rgb(241 246 251 / 0.32);
+  color: color-mix(in srgb, var(--paper) 32%, transparent);
 }
 
 .date-card strong {
@@ -1336,7 +1336,7 @@ body[data-arranging] .board-col {
   display: grid;
   place-items: center;
   padding: 1.25rem;
-  background: rgb(4 9 18 / 0.6);
+  background: var(--scrim);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   animation: history-in 0.2s ease both;
@@ -2905,7 +2905,7 @@ body[data-arranging] .board-col {
   border: 1px solid var(--line-strong);
   border-left: 3px solid var(--accent);
   border-radius: var(--round-m);
-  background: #0d1829;
+  background: var(--surface-float);
   box-shadow: 0 12px 40px rgb(2 6 16 / 0.55);
   pointer-events: auto;
   animation: toast-in 0.25s ease both;
@@ -3012,7 +3012,7 @@ body[data-arranging] .board-col {
   padding: 0.3rem 0.8rem;
   border: 1px solid var(--line-strong);
   border-radius: var(--round-full);
-  background: #0d1829;
+  background: var(--surface-float);
   box-shadow: 0 8px 24px rgb(2 6 16 / 0.45);
   color: inherit;
   font: inherit;
@@ -3024,7 +3024,7 @@ body[data-arranging] .board-col {
 }
 
 .toast-skip:hover {
-  background: #16243a;
+  background: var(--surface-float-hover);
 }
 
 /* On a narrow screen the toolbar has the top edge, so the toasts sit under it, across the width. */
@@ -3067,7 +3067,7 @@ body[data-arranging] .board-col {
 
 /* What a tour is on: lit for as long as the assistant speaks of it. */
 [data-spot='tour'] {
-  box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 80%, transparent);
   transition:
     background-color 0.25s ease,
     box-shadow 0.25s ease;
@@ -3109,7 +3109,7 @@ body[data-arranging] .board-col {
   padding: 0.35rem 0.4rem 0.35rem 0.9rem;
   border: 1px solid var(--accent-line);
   border-radius: var(--round-full);
-  background: rgb(8 16 31 / 0.94);
+  background: color-mix(in srgb, var(--sheet) 94%, transparent);
   box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.45);
   transform: translateX(-50%);
   animation: tour-bar-in var(--enter, 200ms) ease both;
@@ -3227,7 +3227,7 @@ body[data-arranging] .board-col {
 @keyframes spot-part {
   0%,
   70% {
-    box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 80%, transparent);
   }
 
   100% {
@@ -3239,7 +3239,7 @@ body[data-arranging] .board-col {
   0%,
   70% {
     background-color: var(--accent-wash);
-    box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 80%, transparent);
   }
 
   100% {
@@ -3252,7 +3252,7 @@ body[data-arranging] .board-col {
   [data-spot='true'],
   [data-fresh] {
     animation: none;
-    box-shadow: 0 0 0 2px rgb(116 236 255 / 0.8);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 80%, transparent);
   }
 
   [data-spot='true']:not([data-region]),
@@ -3293,7 +3293,7 @@ body[data-arranging] .board-col {
   position: absolute;
   inset: 0 0 auto;
   height: 2px;
-  background: rgb(116 236 255 / 0.7);
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
   transform-origin: left;
   animation: run-out 8s linear forwards;
   pointer-events: none;
@@ -3445,10 +3445,10 @@ body[data-arranging] .board-col {
 
 .health {
   --series: #338ced;
-  --ink-2: rgb(241 246 251 / 0.62);
+  --ink-2: color-mix(in srgb, var(--paper) 62%, transparent);
   --grid: rgb(255 255 255 / 0.09);
   --axis: rgb(255 255 255 / 0.24);
-  --surface: #0a1322;
+  --surface: var(--sheet);
 }
 
 .health .history-panel {
@@ -4140,7 +4140,7 @@ body[data-arranging] .board-col {
 }
 
 .ring .track {
-  stroke: rgb(116 236 255 / 0.16);
+  stroke: color-mix(in srgb, var(--accent) 16%, transparent);
   stroke-width: 3.5;
 }
 
@@ -4161,7 +4161,7 @@ body[data-arranging] .board-col {
 }
 
 .ring .glyph {
-  stroke: rgb(241 246 251 / 0.62);
+  stroke: color-mix(in srgb, var(--paper) 62%, transparent);
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -4169,7 +4169,7 @@ body[data-arranging] .board-col {
 
 /* Done today: the picture lights up on a disc of its own. */
 .ring .lit {
-  fill: rgb(116 236 255 / 0.18);
+  fill: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .ring[data-done] .glyph {
@@ -4177,7 +4177,7 @@ body[data-arranging] .board-col {
 }
 
 .habit-ring:hover .track {
-  stroke: rgb(116 236 255 / 0.3);
+  stroke: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .habits .history-panel {
@@ -4328,7 +4328,7 @@ body[data-arranging] .board-col {
 }
 
 .calendar button[data-state='done']:hover {
-  background: rgb(116 236 255 / 0.7);
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 .calendar button:focus-visible,
@@ -4386,7 +4386,7 @@ body[data-arranging] .board-col {
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--line-strong);
   border-radius: var(--round-s);
-  background: #111c2e;
+  background: var(--surface-sunk);
 }
 
 .habit .icons {
@@ -4518,10 +4518,10 @@ body[data-arranging] .board-col {
 
 @keyframes pressed {
   from {
-    box-shadow: 0 0 0 0 rgb(116 236 255 / 0.55);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
   }
   to {
-    box-shadow: 0 0 0 14px rgb(116 236 255 / 0);
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 0%, transparent);
   }
 }
 
@@ -4689,7 +4689,7 @@ body[data-arranging] .board-col {
   padding: 0.55rem 0.9rem;
   border-radius: var(--round-m);
   border: 1px solid var(--accent-line);
-  background: rgb(18 34 48 / 0.96);
+  background: var(--bubble-note);
 }
 
 .guitar p.coach span {
@@ -5126,7 +5126,7 @@ body[data-arranging] .board-col {
 }
 
 .guitar .days .day {
-  fill: rgb(116 236 255 / 0.55);
+  fill: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .guitar .days .day[data-today] {
@@ -5805,7 +5805,7 @@ body[data-arranging] .board-col {
   height: auto;
   border-radius: var(--round-l);
   background:
-    radial-gradient(ellipse at 50% 45%, rgb(116 236 255 / 0.05), transparent 70%),
+    radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%),
     var(--surface-sunk);
 }
 
@@ -5848,18 +5848,18 @@ body[data-arranging] .board-col {
 }
 
 .consider .map .dot .body {
-  fill: color-mix(in srgb, var(--stage) 78%, #0a1322);
+  fill: color-mix(in srgb, var(--stage) 78%, var(--sheet));
   stroke: var(--stage);
   stroke-width: 1.5;
   transition: r 0.15s ease;
 }
 
 .consider .map .dot[data-stage='seed'] .body {
-  fill: color-mix(in srgb, var(--stage) 22%, #0a1322);
+  fill: color-mix(in srgb, var(--stage) 22%, var(--sheet));
 }
 
 .consider .map .dot[data-stage='exploring'] .body {
-  fill: color-mix(in srgb, var(--stage) 48%, #0a1322);
+  fill: color-mix(in srgb, var(--stage) 48%, var(--sheet));
 }
 
 .consider .map .dot .halo {
@@ -6563,7 +6563,7 @@ body[data-arranging] .board-col {
   display: inline;
   margin: 0;
   font-size: var(--t-label);
-  color: rgb(241 246 251 / 0.85);
+  color: color-mix(in srgb, var(--paper) 85%, transparent);
   transition: color var(--enter) ease;
 }
 
@@ -6913,7 +6913,7 @@ body[data-arranging] .board-col {
   border: 1px solid var(--line-strong);
   border-radius: var(--round-l);
   /* Darker than the message box under it: this one is read from, with a face behind it. */
-  background: rgb(6 11 22 / 0.86);
+  background: color-mix(in srgb, var(--night) 86%, transparent);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow: var(--shadow-2);
@@ -7775,4 +7775,118 @@ body[data-arranging] .board-col {
 .usage .hint button.link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* The themes to pick from: three cards side by side, each with a small piece of itself. */
+.settings .themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 0.4rem;
+}
+
+.settings .themes button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.55rem;
+  border: 0;
+  border-radius: var(--round-m);
+  background: var(--fill-1);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--quick);
+}
+
+.settings .themes button:hover {
+  background: var(--fill-2);
+}
+
+.settings .themes button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.settings .themes button[aria-pressed='true'] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1.5px var(--accent-line-strong);
+}
+
+.settings .themes strong {
+  margin-top: 0.3rem;
+  font-size: var(--t-body);
+}
+
+.settings .themes small {
+  color: var(--text-soft);
+  font-size: var(--t-small);
+  line-height: 1.35;
+}
+
+/* The piece of a theme: its night with its light behind, its words, and its accent and two of its list colours. */
+.settings .swatch {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.3rem;
+  height: 4.2rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--round-s);
+  background: radial-gradient(ellipse 120% 110% at 50% 70%, var(--scene-glow) 0%, var(--scene-mid) 55%, var(--night) 100%);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-family: var(--font);
+}
+
+.settings .swatch b {
+  margin-right: auto;
+  color: var(--paper);
+  font-family: var(--font-title);
+  font-size: var(--t-large);
+  font-weight: var(--weight-title);
+  line-height: 1;
+}
+
+.settings .swatch i {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: var(--round-full);
+  background: var(--accent);
+}
+
+.settings .swatch i:nth-of-type(2) {
+  background: var(--reminder);
+}
+
+.settings .swatch i:nth-of-type(3) {
+  background: var(--calendar);
+}
+
+@media (max-width: 520px) {
+  .settings .themes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings .themes button {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    column-gap: 0.8rem;
+    align-items: center;
+  }
+
+  .settings .swatch {
+    grid-row: span 2;
+    height: 3.6rem;
+  }
+
+  .settings .themes strong {
+    margin-top: 0;
+    align-self: end;
+  }
+
+  .settings .themes small {
+    align-self: start;
+  }
 }

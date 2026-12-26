@@ -16,8 +16,13 @@
  *     blurred, with a hairline edge. What opens over the whole scene is a
  *     sheet: solid, with a deeper shadow.
  *   - Anything pressed is at least 44px in one direction under a finger.
+ *
+ * A theme (see the end of this file, and src/core/look.ts) is the same set of
+ * names with other values. Rules elsewhere take their colours from here and
+ * not from numbers of their own, so that a theme reaches all of them.
  */
-:root {
+:root,
+[data-theme='night'] {
   color-scheme: dark;
 
   /* Surfaces, from the scene behind everything to what sits on top of it. */
@@ -27,6 +32,15 @@
   --surface-raised: #1a2740;
   --material: rgb(10 19 34 / 0.72);
   --scrim: rgb(4 9 18 / 0.6);
+  /* What a sheet or a see-through panel is made of, what floats by itself (a toast), and the light behind the character. */
+  --sheet: #0a1322;
+  --surface-float: #0d1829;
+  --surface-float-hover: #16243a;
+  --scene-glow: #1b3358;
+  --scene-mid: #0e1a30;
+  /* The bubble of what the user said, and of a note pinned to something. */
+  --bubble-heard: rgb(22 50 68 / 0.88);
+  --bubble-note: rgb(18 34 48 / 0.96);
 
   /* Hairlines, and the faint fills of what can be pressed: at rest, pointed at, held down. */
   --line: rgb(255 255 255 / 0.1);
@@ -84,6 +98,9 @@
   --s7: 48px;
 
   /* Type: seven steps. Nothing read is smaller than the first; nothing typed into is smaller than 16px on a phone. */
+  /* Titles may be set in a face of their own; here they are not. */
+  --font-title: var(--font);
+  --weight-title: 600;
   --font: system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', 'Geeza Pro', sans-serif;
   --t-micro: 0.6875rem;
   --t-caption: 0.75rem;
@@ -95,4 +112,120 @@
 
   --quick: 160ms cubic-bezier(0.2, 0, 0, 1);
   --target: 44px;
+}
+
+/*
+ * Gen Z: loud on purpose. Violet night, acid lime for what to do next, hot
+ * pink and neon for the lists, rounder corners and a rounded face where the
+ * device has one.
+ */
+[data-theme='genz'] {
+  --night: #0a0612;
+  --surface: #130b22;
+  --surface-sunk: #1a1030;
+  --surface-raised: #2a1a48;
+  --material: rgb(18 10 32 / 0.76);
+  --scrim: rgb(8 4 16 / 0.62);
+  --sheet: #120a20;
+  --surface-float: #1a0f2e;
+  --surface-float-hover: #2a1a48;
+  --scene-glow: #5a1e96;
+  --scene-mid: #220f3d;
+  --bubble-heard: rgb(62 34 104 / 0.9);
+  --bubble-note: rgb(30 22 44 / 0.96);
+
+  --paper: #fbf7ff;
+  --ink: #160b2a;
+  --text: var(--paper);
+  --text-soft: #cfc2e8;
+  --text-faint: #a595c4;
+
+  --accent: #c8ff4d;
+  --on-accent: #162400;
+  --accent-wash: rgb(200 255 77 / 0.1);
+  --accent-wash-strong: rgb(200 255 77 / 0.2);
+  --accent-line: rgb(200 255 77 / 0.38);
+  --accent-line-strong: rgb(200 255 77 / 0.62);
+
+  --good: #7dffa8;
+  --good-wash: rgb(125 255 168 / 0.12);
+  --warn: #ffe45c;
+  --warn-wash: rgb(255 228 92 / 0.12);
+  --wrong: #ff8fa8;
+  --wrong-wash: rgb(255 143 168 / 0.12);
+
+  --calendar: #c4a6ff;
+  --medication: #6dffc0;
+  --task: #ffe45c;
+  --reminder: #ff8ad8;
+
+  --round-xs: 10px;
+  --round-s: 14px;
+  --round-m: 20px;
+  --round-l: 28px;
+
+  --font: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', 'Geeza Pro', sans-serif;
+  --font-title: var(--font);
+  --weight-title: 800;
+}
+
+/*
+ * Millennial: quiet and warm. Charcoal with a touch of rose, blush for what
+ * to do next, sage, sand and terracotta for how things stand, and titles in
+ * a serif, as on the page of a magazine.
+ */
+[data-theme='millennial'] {
+  --night: #151214;
+  --surface: #1e1a1c;
+  --surface-sunk: #262022;
+  --surface-raised: #362d30;
+  --material: rgb(28 23 25 / 0.78);
+  --scrim: rgb(12 9 10 / 0.6);
+  --sheet: #1c1719;
+  --surface-float: #241e20;
+  --surface-float-hover: #342b2e;
+  --scene-glow: #5c4048;
+  --scene-mid: #2b2125;
+  --bubble-heard: rgb(74 52 56 / 0.9);
+  --bubble-note: rgb(44 35 37 / 0.96);
+
+  --paper: #f7f0ea;
+  --ink: #2a2022;
+  --text: var(--paper);
+  --text-soft: #d1c5bd;
+  --text-faint: #a89b94;
+
+  --accent: #f2b8ad;
+  --on-accent: #3b1a14;
+  --accent-wash: rgb(242 184 173 / 0.1);
+  --accent-wash-strong: rgb(242 184 173 / 0.2);
+  --accent-line: rgb(242 184 173 / 0.36);
+  --accent-line-strong: rgb(242 184 173 / 0.6);
+
+  --good: #b5d1a8;
+  --good-wash: rgb(181 209 168 / 0.12);
+  --warn: #ecc98f;
+  --warn-wash: rgb(236 201 143 / 0.12);
+  --wrong: #f0a08f;
+  --wrong-wash: rgb(240 160 143 / 0.12);
+
+  --calendar: #cbbbe2;
+  --medication: #b5d1a8;
+  --task: #ecc98f;
+  --reminder: #f0b3bf;
+
+  --font-title: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --weight-title: 600;
+}
+
+/* The titles of screens and of their sections wear the theme's title face. */
+:root[data-theme] h2,
+:root[data-theme] h3 {
+  font-family: var(--font-title);
+  font-weight: var(--weight-title);
+}
+
+:root[data-theme='genz'] h2 {
+  letter-spacing: -0.01em;
+  text-transform: lowercase;
 }

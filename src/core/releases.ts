@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'Two new looks: Gen Z and Millennial',
+    changes: [
+      { kind: 'new', text: 'Settings now starts with Look, where you pick a theme. Gen Z is loud on purpose: a violet night, acid lime for what to do next, neon for the lists, rounder corners and bolder titles. Millennial is quiet and warm: blush, sage and sand on charcoal, with titles in a serif.' },
+      { kind: 'new', text: 'Night, the look the app has always had, stays the one it starts with. The theme you pick is kept by the server, so your phone and your computer wear the same one.' },
+      { kind: 'improved', text: 'Corvo knows which theme is worn and can open Settings at the look. Every theme was checked for words that read well on their ground.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'A model for each kind of work',
     changes: [
       { kind: 'new', text: 'Settings, in the Menu under The app, lets you pick the model for each kind of work: everyday chat, discussion mode, web searches, the morning job search, job applications, the nightly review, speaking first and the key points in History. Every model your account can use is in the list, with its price, not only the main and the cheaper one.' },
