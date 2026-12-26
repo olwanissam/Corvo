@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { assistant } from '../core/assistant';
+import { thread } from '../core/thread';
 import { loudness } from '../voice/loudness';
 import { voiceSettings } from '../voice/settings';
 import { ACTS, rest, shuffled, type Act } from './acts';
@@ -271,7 +272,8 @@ export function Character() {
        * it: he is still speaking. Where the loudness is not known (the browser's own
        * voice, or words shown without a sound) it moves on its own.
        */
-      const talking = mood === 'speaking';
+      /* In the text chat nothing is said aloud: his words are written out, and the mouth stays shut. */
+      const talking = mood === 'speaking' && !thread.isOn();
       const heard = talking ? loudness.at(now) : null;
       const wanted = heard ?? 0;
       voice += (wanted - voice) * (1 - Math.exp(-dt / (wanted > voice ? MOUTH_OPENS_S : MOUTH_SHUTS_S)));

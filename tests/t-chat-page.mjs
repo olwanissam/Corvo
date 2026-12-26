@@ -72,7 +72,12 @@ try {
     check('and its instructions say what that means', seen().system === true, seen());
     check('nothing was spoken', s.spoken === spokenBefore, { before: spokenBefore, after: s.spoken });
 
+    /* The drawn mouth, frame by frame, while a long answer is written out: the two curves of the mouth are 72 apart when it is fully open. */
+    await b.evaluate(`(() => { window.__mouth = []; const watch = () => { requestAnimationFrame(watch); const d = document.querySelector('svg path[fill="#5a2323"]')?.getAttribute('d'); if (!d) return; const n = d.match(/-?[0-9.]+/g).map(Number); window.__mouth.push((n[7] - n[3]) / 72); }; requestAnimationFrame(watch); })()`);
     await tell('long');
+    await sleep(2500);
+    const mouth = await b.t('window.__mouth');
+    check('his mouth stays shut while the answer is written: nothing is being said', mouth.length > 30 && Math.max(...mouth) - Math.min(...mouth) < 0.03, { frames: mouth.length, least: Math.min(...mouth), most: Math.max(...mouth) });
     s = await state();
     check('a second exchange follows the first', s.lines.length === 4 && s.lines[2] === 'you: long' && /^them: Here is the longer answer/.test(s.lines[3]), s.lines);
     const fit = await b.q(`(() => { const p = $('.chat').getBoundingClientRect(), c = $('.composer').getBoundingClientRect(), o = $('.chat ol'); return { top: Math.round(p.top), bottom: Math.round(p.bottom), composer: Math.round(c.top), width: Math.round(p.width), composerWidth: Math.round(c.width), atFoot: o.scrollHeight - o.scrollTop - o.clientHeight < 3 }; })()`);

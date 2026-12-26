@@ -17,6 +17,11 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'A still mouth in the text chat',
+    changes: [{ kind: 'fixed', text: 'In the text chat his mouth kept moving while an answer was being written, though nothing was being said. It stays shut there now, and moves again when you go back to voice.' }],
+  },
+  {
+    date: '2026-12-26',
     title: 'Documents you write yourself',
     changes: [
       { kind: 'new', text: 'New document, at the top of the Documents screen, opens an empty page to write on: a title and the text. Saved, it is kept with the ones Corvo wrote, to read, correct, copy and download like any other.' },
