@@ -38,6 +38,9 @@ import { cheaperModel, chosenModels, mainModel, modelChoice, modelFor, searchMod
 import { FEATURES } from '../src/core/models.ts';
 import { THEMES } from '../src/core/look.ts';
 import { settings } from './settings.ts';
+import { cheaperForNow, overLimit } from './limit.ts';
+import { BACKGROUND, OVER_LIMIT } from '../src/core/settings.ts';
+import { spentToday } from './usage.ts';
 
 /**
  * What the model can do: change the things it keeps track of, and read and
@@ -732,7 +735,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), balances (what each of their accounts in the expense tracker holds, all together in dollars, and this month's income and spending by category; the same figures get_finances gives you), usage (what the model has cost), settings (the theme, one of Night, Gen Z and Millennial, and which model does each kind of work: everyday chat, discussion mode, web searches, the job search, applications, the nightly review, speaking first and the key points; the user changes them there, you cannot), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), balances (what each of their accounts in the expense tracker holds, all together in dollars, and this month's income and spending by category; the same figures get_finances gives you), usage (what the model has cost), settings (the theme, one of Night, Gen Z and Millennial; a daily spending limit; quiet hours; switches for the work you do by yourself; and which model does each kind of work: everyday chat, discussion mode, web searches, the job search, applications, the nightly review, speaking first and the key points; the user changes them there, you cannot), voice (the Voice part of the Settings screen: hands free or hold to talk, pauses, speaking over you, the wake word), news (release notes).",
         },
         id: {
           type: 'string',
@@ -954,8 +957,8 @@ const SCREEN_NAMES: Record<Screen, string> = {
   gallery: 'The Gallery is open',
   balances: 'The Balances screen is open, showing each account and the month\'s income and spending from the expense tracker',
   usage: 'The Usage screen is open',
-  settings: 'The Settings screen is open, where the theme is picked and each kind of work can be given a model of its own',
-  voice: 'The Voice settings are open',
+  settings: 'The Settings screen is open: the look, the voice, the model for each kind of work, the daily spending limit, quiet hours and the switches for background work',
+  voice: 'The Settings screen is open at its Voice part',
   news: 'The release notes are open',
 };
 
@@ -971,6 +974,11 @@ function modelsInWords(discussing = false) {
     return price ? `${dollars(price.input)} in and ${dollars(price.output)} out per million tokens` : 'at a price that is not listed here';
   };
   const [mine, other] = use === 'main' ? [mainModel(), cheaperModel()] : [cheaperModel(), mainModel()];
+  /* Past the day's spending limit, when the user chose so, everything is on the cheaper model whatever else is picked. */
+  if (cheaperForNow()) {
+    const limit = settings().spendLimit!;
+    return `You are thinking with ${cheaperModel()} (${rate(cheaperModel())}), the cheaper model, because today's spending ($${spentToday().toFixed(2)}) has passed the daily limit of $${limit.toFixed(2)} set on the Settings screen. Until tomorrow everything runs on it. The main model is ${mainModel()} (${rate(mainModel())}).`;
+  }
   /* On top of the switch, a kind of work can have a model of its own. */
   const own = chosenModels();
   const kind = discussing ? 'discussion' : 'chat';
@@ -981,7 +989,9 @@ function modelsInWords(discussing = false) {
   const thinking = own[kind]
     ? `You are thinking with ${own[kind]} (${rate(own[kind]!)}), the model picked for ${discussing ? 'discussion mode' : 'everyday chat'} on the Settings screen. The switch on the Usage screen is on the ${use} one of the two models, ${mine} (${rate(mine)}); the other, the ${use === 'main' ? 'cheaper' : 'main'} one, is ${other} (${rate(other)}).`
     : `You are thinking with ${mine} (${rate(mine)}), the ${use} one of the two models. The other, the ${use === 'main' ? 'cheaper' : 'main'} one, is ${other} (${rate(other)}). The user picks between them on the Usage screen, and a change starts a new conversation.`;
-  return thinking + picked;
+  const limit = settings().spendLimit;
+  const limited = limit === null ? '' : ` The daily spending limit set on the Settings screen is $${limit.toFixed(2)}; $${spentToday().toFixed(2)} has been spent today${overLimit() ? ', which is past it' : ''}.`;
+  return thinking + picked + limited;
 }
 
 /** Open a screen on the page, checking first that what is to be highlighted is really there. */
@@ -1209,10 +1219,22 @@ async function rows(screen: Toured): Promise<Row[]> {
     const own = chosenModels();
     const uses = (feature: (typeof FEATURES)[number]) =>
       feature.id === 'search' && !searchModel(modelFor('chat')) ? 'made by the model of the conversation' : `${modelFor(feature.id)}${own[feature.id] ? ', picked for it' : ', by its rule'}`;
-    const theme = settings().theme;
+    const { theme, spendLimit, overLimit: then, quiet, background } = settings();
     return [
       { id: 'settings-look', name: 'the look', about: `Look: the theme. ${THEMES.find((entry) => entry.id === theme)!.name} is worn now. The three to pick from: ${THEMES.map((entry) => `${entry.name} (${entry.hint.replace(/\.$/, '')})`).join('; ')}.` },
+      { id: 'settings-voice', name: 'the voice settings', about: 'Voice: how the user talks to you and hears you on this device. Hands free or hold to talk, how long a pause ends a message, whether they can speak over you, the wake word, whether you speak first, the standby acts and the sounds while an answer is on its way, and the timing of the subtitles. What is picked there is kept by the device, so you cannot read it from here.' },
       { id: 'settings-models', name: 'the models', about: clip(`Models, one for each kind of work. ${FEATURES.map((feature) => `${feature.name}: ${uses(feature)}`).join('. ')}.`, 700) },
+      {
+        id: 'settings-spending',
+        name: 'the spending limit',
+        about:
+          spendLimit === null
+            ? `Spending: no daily limit is set. $${spentToday().toFixed(2)} has been spent on the model today. With a limit, the user is told on Telegram when a day's spending passes it, and can have everything run on the cheaper model until the next day.`
+            : `Spending: the daily limit is $${spendLimit.toFixed(2)}, and $${spentToday().toFixed(2)} has been spent today${overLimit() ? ', which is past it' : ''}. Past the limit: ${OVER_LIMIT.find((entry) => entry.id === then)!.name.toLowerCase()}.`,
+      },
+      { id: 'settings-quiet', name: 'the quiet hours', about: quiet ? `Quiet hours: from ${quiet.from} to ${quiet.to}. Between them no reminder is sent on Telegram and you do not speak first; what came due is sent when they end.` : 'Quiet hours: none are set. With them, no reminder is sent on Telegram and you do not speak first between two times of the day.' },
+      { id: 'settings-data', name: 'the export', about: 'Your data: a button that downloads everything you keep for the user as one zip file (the items, the memory, the conversations, documents, photos, logs and settings), with the sign-in key and the Google connection left out. Only the user can press it; you cannot make or send the export yourself.' },
+      { id: 'settings-background', name: 'the background work', about: `Background work, each with a switch. ${BACKGROUND.map((work) => `${work.name}: ${background[work.id] ? 'on' : 'off'}`).join('. ')}.` },
     ];
   }
   if (screen === 'usage') {

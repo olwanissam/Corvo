@@ -12,6 +12,7 @@ import { store } from './store.ts';
 import { thoughts } from './thoughts.ts';
 import { topics } from './topics.ts';
 import { history, record } from './transcript.ts';
+import { doing, quietNow } from './settings.ts';
 import { spent } from './usage.ts';
 
 /**
@@ -86,6 +87,8 @@ let asking: Promise<string | null> | undefined;
 
 /** Why it will not speak now, or null when it may be asked. */
 async function held(now: Date, state: State): Promise<string | null> {
+  if (!doing('opener')) return 'switched off';
+  if (quietNow(now)) return 'quiet hours';
   const hour = now.getHours();
   if (hour < FROM_HOUR || hour >= UNTIL_HOUR) return 'the hour';
   const spoke = state.day === dayKey(now) ? (state.spoke ?? 0) : 0;

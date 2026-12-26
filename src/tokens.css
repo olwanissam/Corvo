@@ -229,3 +229,12 @@
   letter-spacing: -0.01em;
   text-transform: lowercase;
 }
+
+/* The size of the words, picked on the Settings screen for this device. Everything measured in rem follows. */
+:root[data-text='small'] {
+  font-size: 93.75%;
+}
+
+:root[data-text='large'] {
+  font-size: 112.5%;
+}

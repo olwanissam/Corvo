@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FEATURES, isFeature, modelName, type Feature, type ModelSettings, type PickableModel } from '../src/core/models.ts';
+import { cheaperForNow } from './limit.ts';
 import { priceOf } from './usage.ts';
 
 /**
@@ -79,13 +80,13 @@ export const currentModel = () => (modelChoice() === 'cheaper' ? cheaperModel() 
 /** What a kind of work uses when it is left alone. A web search then has no model of its own: the conversation's makes it. */
 const otherwise = (feature: Feature) => (FEATURES.find((entry) => entry.id === feature)!.follows === 'cheaper' ? cheaperModel() : currentModel());
 
-/** The model a kind of work is done with. */
-export const modelFor = (feature: Feature): string => load().by[feature] ?? otherwise(feature);
+/** The model a kind of work is done with. Past the day's spending limit, when the user chose so, that is the cheaper one for everything. */
+export const modelFor = (feature: Feature): string => (cheaperForNow() ? cheaperModel() : (load().by[feature] ?? otherwise(feature)));
 
 /** The model a web search is handed to, when it is another than the one holding the conversation. Null when the conversation searches for itself. */
 export function searchModel(conversation: string): string | null {
   const own = load().by.search;
-  return own && own !== conversation ? own : null;
+  return own && own !== conversation && !cheaperForNow() ? own : null;
 }
 
 /** The kinds of work that have a model of their own, and which. */

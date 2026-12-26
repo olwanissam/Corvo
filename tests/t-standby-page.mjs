@@ -18,7 +18,7 @@ try {
     const part = (name) => b.q(`(() => { const g = $('.character [data-prop="${name}"]'); return g ? { display: g.getAttribute('display'), transform: g.getAttribute('transform'), opacity: g.getAttribute('opacity') } : null; })()`);
     const showing = (selector) => b.q(`$$(${JSON.stringify('.character ' + selector)}).filter((e) => Number(e.getAttribute('opacity')) > 0.05).length`);
     const until = async (test, ms) => { for (let waited = 0; waited < ms; waited += 200) { if (await test()) return true; await sleep(200); } return false; };
-    const openVoice = async () => { await b.press('.more > button'); await sleep(400); await b.press('.menu button', 'Voice'); await sleep(900); };
+    const openVoice = async () => { await b.press('.more > button'); await sleep(400); await b.press('.menu button', 'Settings'); await sleep(900); };
     const play = async (id) => { await openVoice(); await b.evaluate(`document.querySelector('[data-control="standby-${id}"]').scrollIntoView({ block: 'center' })`); await sleep(200); await b.press(`[data-control="standby-${id}"]`); };
 
     console.log('== by himself');
@@ -162,7 +162,7 @@ try {
     console.log('\n== switched off, and muted');
     await b.press('.more > button');
     await sleep(400);
-    await b.press('.menu button', 'Voice');
+    await b.press('.menu button', 'Settings');
     await sleep(900);
     const toggle = await b.q("(() => { const l = $$('.history:not([data-leaving]) label').find((x) => /Fill the wait with a sound/.test(x.textContent)); return l ? { checked: l.querySelector('input').checked } : null; })()");
     check('the Voice settings have a switch for it, on by default', toggle?.checked === true, JSON.stringify(toggle));

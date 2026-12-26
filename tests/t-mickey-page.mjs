@@ -136,7 +136,7 @@ try {
     const words = await (async () => {
       await b.press('.more > button');
       await sleep(400);
-      await b.press('.menu button', 'Voice');
+      await b.press('.menu button', 'Settings');
       await sleep(900);
       return b.q(`[...document.querySelectorAll('fieldset')].find((f) => f.querySelector('legend')?.textContent === 'Talking')?.innerText ?? null`);
     })();

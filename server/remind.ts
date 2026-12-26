@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dayKey, minutesLate, moments, type Item, type Moment } from '../src/core/items.ts';
+import { heldUntil } from '../src/core/settings.ts';
+import { quietNow, settings } from './settings.ts';
 import { store } from './store.ts';
 import { tellOnTelegram } from './telegram.ts';
 
@@ -16,6 +18,11 @@ import { tellOnTelegram } from './telegram.ts';
  * It can only send while this server is running. One that came due while
  * it was off is still sent when it starts, up to an hour late and said as
  * such; after that it is left for the user to find on the board.
+ *
+ * In quiet hours (the Settings screen) nothing is sent. What came due
+ * during them is sent when they end, said as late, however long ago it was
+ * due; quiet hours that run on past midnight hold nothing over to the next
+ * day.
  */
 
 const FILE = fileURLToPath(new URL('../data/reminded.json', import.meta.url));
@@ -64,13 +71,19 @@ export async function remindCheck(tell: typeof tellOnTelegram = tellOnTelegram, 
   const today = dayKey(now);
   const sent = load();
   const told: Moment[] = [];
+  if (quietNow(now)) return told;
+  const { quiet } = settings();
+  const minute = now.getHours() * 60 + now.getMinutes();
   /* Written as each one goes, from the file as it then stands, so that a slow send does not undo a later one's mark. Earlier days are dropped. */
   const mark = (id: string, stamp: string) => save(Object.fromEntries(Object.entries({ ...load(), [id]: stamp }).filter(([, kept]) => kept.startsWith(today))));
   for (const item of store.list().flatMap(moments)) {
     const late = minutesLate(item, now);
     const stamp = `${today} ${item.time}`;
     const key = item.dose ? `${item.id}@${item.dose}` : item.id;
-    if (late === null || late > LATE_LIMIT_MIN || sent[key] === stamp || sending.has(key)) continue;
+    /* One held back by quiet hours is counted late from the minute they ended, not from its own time. */
+    const held = item.time ? heldUntil(quiet, item.time) : null;
+    const waited = held === null ? late : minute - held;
+    if (late === null || waited === null || waited > LATE_LIMIT_MIN || sent[key] === stamp || sending.has(key)) continue;
     sending.add(key);
     try {
       if (await tell(reminderText(item, late), { done: `${item.id}:${today}${item.dose ? `:${item.dose}` : ''}` })) {

@@ -57,7 +57,7 @@ export interface SessionState {
   habits: boolean;
   /** The Guitar screen is open. */
   guitar: boolean;
-  /** The voice settings are open. */
+  /** The Settings screen was opened at its Voice part. */
   voice: boolean;
   /** The log of every change is open. */
   activity: boolean;
@@ -255,11 +255,12 @@ export const session = {
   },
 
   showSettings(open: boolean) {
-    set({ settings: open });
+    set(open ? { settings: true } : { settings: false, voice: false });
   },
 
+  /** The voice settings are a part of the Settings screen: this opens it there. */
   showVoice(open: boolean) {
-    set({ voice: open });
+    set({ settings: open, voice: open });
   },
 
   showActivity(open: boolean) {

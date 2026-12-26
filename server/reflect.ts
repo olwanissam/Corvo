@@ -6,6 +6,7 @@ import { MEMORY_KINDS, dayKey, type MemoryKind } from '../src/core/items.ts';
 import { memory } from './memory.ts';
 import { activity } from './activity.ts';
 import { fallback, modelFor } from './models.ts';
+import { doing } from './settings.ts';
 import { spent } from './usage.ts';
 import { history } from './transcript.ts';
 
@@ -242,7 +243,8 @@ async function collect() {
 export async function reviewCheck() {
   const state = load();
   if (state.batch) await collect();
-  else if (new Date().getHours() >= REVIEW_HOUR && state.ranOn !== dayKey()) await sendNightly();
+  /* Switched off on the Settings screen, no new review is started; one already sent off is still brought in. */
+  else if (doing('review') && new Date().getHours() >= REVIEW_HOUR && state.ranOn !== dayKey()) await sendNightly();
 }
 
 /** Check now and then whether tonight's review is due or has come back. */

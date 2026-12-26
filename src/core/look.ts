@@ -21,11 +21,24 @@ export interface LookSettings {
   theme: Theme;
 }
 
+/** How large the words are. Kept by each device for itself: a phone and a desk want different sizes. */
+export const SIZES = [
+  { id: 'small', name: 'Small' },
+  { id: 'normal', name: 'Normal' },
+  { id: 'large', name: 'Large' },
+] as const;
+
+export type TextSize = (typeof SIZES)[number]['id'];
+
+const isSize = (value: unknown): value is TextSize => SIZES.some((size) => size.id === value);
+
 const STORAGE_KEY = 'companion.theme';
+const SIZE_KEY = 'companion.text';
 /** The colour a phone's browser draws its own bars in: the night of each theme. */
 const BAR: Record<Theme, string> = { night: '#060b16', genz: '#0a0612', millennial: '#151214' };
 
 let theme: Theme = 'night';
+let size: TextSize = 'normal';
 const listeners = new Set<() => void>();
 
 function wear(next: Theme) {
@@ -49,12 +62,30 @@ export const look = {
     return () => void listeners.delete(listener);
   },
   theme: () => theme,
+  size: () => size,
+
+  /** Set how large the words are on this device. */
+  resize(next: TextSize) {
+    size = next;
+    if (typeof document !== 'undefined') {
+      if (next === 'normal') delete document.documentElement.dataset.text;
+      else document.documentElement.dataset.text = next;
+    }
+    try {
+      localStorage.setItem(SIZE_KEY, next);
+    } catch {
+      /* It holds until the page is closed. */
+    }
+    for (const listener of listeners) listener();
+  },
 
   /** At the page's start: wear what this browser wore last, then ask the server what was picked, here or on another device. */
   start() {
     try {
       const kept = localStorage.getItem(STORAGE_KEY);
       if (isTheme(kept)) wear(kept);
+      const sized = localStorage.getItem(SIZE_KEY);
+      if (isSize(sized)) look.resize(sized);
     } catch {
       /* Nothing kept. */
     }

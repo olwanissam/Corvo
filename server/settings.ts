@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { THEMES, isTheme, type LookSettings } from '../src/core/look.ts';
+import { THEMES, isTheme } from '../src/core/look.ts';
+import { BACKGROUND, LIMIT_LEAST, LIMIT_MOST, OVER_LIMIT, isQuiet, isTime, type Background, type Settings } from '../src/core/settings.ts';
 
 /**
  * The settings that are the user's to pick on the Settings screen and that
@@ -12,25 +13,54 @@ import { THEMES, isTheme, type LookSettings } from '../src/core/look.ts';
 
 const FILE = fileURLToPath(new URL('../data/settings.json', import.meta.url));
 
-export type Settings = LookSettings;
+export type { Settings };
 
-const DEFAULTS: Settings = { theme: 'night' };
+const defaults = (): Settings => ({
+  theme: 'night',
+  spendLimit: null,
+  overLimit: 'warn',
+  quiet: null,
+  background: { opener: true, keyPoints: true, jobSearch: true, review: true },
+});
+
+const isOverLimit = (value: unknown): value is Settings['overLimit'] => OVER_LIMIT.some((entry) => entry.id === value);
+const isLimit = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= LIMIT_LEAST && value <= LIMIT_MOST;
+const isQuietHours = (value: unknown): value is NonNullable<Settings['quiet']> => {
+  const quiet = value as { from?: unknown; to?: unknown } | null;
+  return Boolean(quiet) && typeof quiet === 'object' && isTime(quiet!.from) && isTime(quiet!.to) && quiet!.from !== quiet!.to;
+};
+const cents = (amount: number) => Math.round(amount * 100) / 100;
 
 let kept: Settings | undefined;
 
 function load(): Settings {
   if (kept) return kept;
-  kept = { ...DEFAULTS };
+  kept = defaults();
   try {
+    /* Each field is taken only when it is right, so a file that was spoiled in one place loses that one setting and no other. */
     const file = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, unknown>;
     if (isTheme(file.theme)) kept.theme = file.theme;
+    if (isLimit(file.spendLimit)) kept.spendLimit = cents(file.spendLimit);
+    if (isOverLimit(file.overLimit)) kept.overLimit = file.overLimit;
+    if (isQuietHours(file.quiet)) kept.quiet = { from: file.quiet.from, to: file.quiet.to };
+    const background = (file.background ?? {}) as Record<string, unknown>;
+    for (const { id } of BACKGROUND) if (typeof background[id] === 'boolean') kept.background[id] = background[id];
   } catch {
     /* Nothing picked yet. */
   }
   return kept;
 }
 
-export const settings = (): Settings => ({ ...load() });
+export const settings = (): Settings => {
+  const now = load();
+  return { ...now, quiet: now.quiet && { ...now.quiet }, background: { ...now.background } };
+};
+
+/** Whether a piece of background work is switched on. */
+export const doing = (work: Background) => load().background[work];
+
+/** Whether it is quiet hours on the user's clock. */
+export const quietNow = (now = new Date()) => isQuiet(load().quiet, now.getHours() * 60 + now.getMinutes());
 
 /**
  * Change some of them. Every field given is checked first, and nothing is
@@ -38,15 +68,36 @@ export const settings = (): Settings => ({ ...load() });
  * in words for whoever asked.
  */
 export function changeSettings(change: unknown): { ok: true; settings: Settings } | { ok: false; problem: string } {
-  if (!change || typeof change !== 'object' || Array.isArray(change)) return { ok: false, problem: 'Say which setting to change.' };
+  const NOTHING = 'Say which setting to change.';
+  if (!change || typeof change !== 'object' || Array.isArray(change)) return { ok: false, problem: NOTHING };
   const asked = change as Record<string, unknown>;
   const next: Partial<Settings> = {};
   if ('theme' in asked) {
     if (!isTheme(asked.theme)) return { ok: false, problem: `The theme must be one of: ${THEMES.map((theme) => theme.id).join(', ')}.` };
     next.theme = asked.theme;
   }
-  if (Object.keys(next).length === 0) return { ok: false, problem: 'Say which setting to change.' };
-  Object.assign(load(), next);
+  if ('spendLimit' in asked) {
+    if (asked.spendLimit !== null && !isLimit(asked.spendLimit)) return { ok: false, problem: `The daily limit must be an amount between $${LIMIT_LEAST} and $${LIMIT_MOST}, or nothing for no limit.` };
+    next.spendLimit = asked.spendLimit === null ? null : cents(asked.spendLimit);
+  }
+  if ('overLimit' in asked) {
+    if (!isOverLimit(asked.overLimit)) return { ok: false, problem: `What happens past the limit must be one of: ${OVER_LIMIT.map((entry) => entry.id).join(', ')}.` };
+    next.overLimit = asked.overLimit;
+  }
+  if ('quiet' in asked) {
+    if (asked.quiet !== null && !isQuietHours(asked.quiet)) return { ok: false, problem: 'Quiet hours need two different times, from and to, written like 23:00, or nothing for none.' };
+    next.quiet = asked.quiet === null ? null : { from: asked.quiet.from, to: asked.quiet.to };
+  }
+  let background: Settings['background'] | undefined;
+  if ('background' in asked) {
+    const switches = asked.background as Record<string, unknown> | null;
+    const names = BACKGROUND.map((entry) => entry.id) as string[];
+    if (!switches || typeof switches !== 'object' || Array.isArray(switches) || Object.keys(switches).length === 0 || !Object.entries(switches).every(([name, on]) => names.includes(name) && typeof on === 'boolean'))
+      return { ok: false, problem: `Background work is switched by name, on or off: ${names.join(', ')}.` };
+    background = { ...load().background, ...(switches as Partial<Settings['background']>) };
+  }
+  if (Object.keys(next).length === 0 && !background) return { ok: false, problem: NOTHING };
+  Object.assign(load(), next, background && { background });
   try {
     mkdirSync(dirname(FILE), { recursive: true });
     writeFileSync(FILE, `${JSON.stringify(load())}\n`);

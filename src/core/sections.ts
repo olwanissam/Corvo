@@ -50,7 +50,12 @@ export const PARTS = {
   usage: [{ id: 'usage-totals', name: 'Totals' }],
   settings: [
     { id: 'settings-look', name: 'Look' },
+    { id: 'settings-voice', name: 'Voice' },
     { id: 'settings-models', name: 'Models' },
+    { id: 'settings-spending', name: 'Spending' },
+    { id: 'settings-quiet', name: 'Quiet hours' },
+    { id: 'settings-background', name: 'Background work' },
+    { id: 'settings-data', name: 'Your data' },
   ],
   balances: [
     { id: 'balances-accounts', name: 'Accounts' },

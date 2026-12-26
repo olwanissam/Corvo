@@ -17,6 +17,18 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'Settings in one place',
+    changes: [
+      { kind: 'new', text: 'A daily spending limit. Set an amount in Settings and Corvo tells you on Telegram the first time a day goes past it. If you choose so, everything then runs on the cheaper model until the next day. Settings shows what today has cost so far.' },
+      { kind: 'new', text: 'Quiet hours. Between two times that you set, no reminder is sent on Telegram and Corvo does not speak first. A reminder that came due in them is sent when they end, said as late.' },
+      { kind: 'new', text: 'Switches for what Corvo does by himself: speaking first, the key points in History, the morning job search and the nightly review. One switched off is not done until you switch it on again.' },
+      { kind: 'new', text: 'Text size: small, normal or large, picked for each device by itself.' },
+      { kind: 'new', text: 'Export my data: one button that downloads everything Corvo keeps as a zip file. Your tasks, reminders and medications, his memory, every conversation, documents, photos, logs and settings. The sign-in key and the Google connection are left out.' },
+      { kind: 'improved', text: 'The Voice screen is now a part of Settings, so there is one place for all of it. Asking Corvo for the voice settings opens Settings there.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'Two new looks: Gen Z and Millennial',
     changes: [
       { kind: 'new', text: 'Settings now starts with Look, where you pick a theme. Gen Z is loud on purpose: a violet night, acid lime for what to do next, neon for the lists, rounder corners and bolder titles. Millennial is quiet and warm: blush, sage and sand on charcoal, with titles in a serif.' },

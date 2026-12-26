@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { APPLICATION_STATUSES, KINDS, clockTimes, isClock, isDay, withDoseTimes, type ApplicationStatus, type Kind } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
 import { resumeAsWord, resumeFileName } from './docx.ts';
-import { JobSearchError, jobSearch, searchJobs, startJobSearch } from './jobsearch.ts';
+import { JobSearchError, jobSearch, jobSearchSetUp, searchJobs, startJobSearch } from './jobsearch.ts';
 import { calendarConnected, onCalendarChange, upcoming } from './calendar.ts';
 import { weatherFor } from './weather.ts';
 import { handleSpeak, hostedVoice, micKey, voiceSpeed } from './speech.ts';
@@ -16,7 +16,7 @@ import { MAX_DOCUMENT, documents } from './documents.ts';
 import { MAX_CAPTION, MAX_IMAGE_BYTES, MAX_THUMB_BYTES, photos } from './photos.ts';
 import { reflect, startReflection } from './reflect.ts';
 import { opener } from './opener.ts';
-import { keyPoints, startKeyPoints } from './keypoints.ts';
+import { keyPoints, keyPointsOn, startKeyPoints } from './keypoints.ts';
 import { thinking } from './mind.ts';
 import { startReminders } from './remind.ts';
 import { startBriefing } from './briefing.ts';
@@ -25,7 +25,10 @@ import { adoptZone, restoreZone } from './zone.ts';
 import { canPick, cheaperModel, chooseFor, chooseModel, mainModel, modelChoice, modelSettings } from './models.ts';
 import { isFeature } from '../src/core/models.ts';
 import { changeSettings, settings } from './settings.ts';
-import { priceOf, usageSummary } from './usage.ts';
+import { overLimit } from './limit.ts';
+import { ExportError, exportData } from './export.ts';
+import type { SettingsShown } from '../src/core/settings.ts';
+import { priceOf, spentToday, usageSummary } from './usage.ts';
 import { LedgerError, balanceSheet } from './ledger.ts';
 import { activity } from './activity.ts';
 import { visitors } from './visitors.ts';
@@ -112,7 +115,8 @@ startBriefing();
  *   POST   /api/speak       { text } as MP3 audio in the hosted voice
  *   GET    /api/weather     the weather where the user is
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
- *   GET    /api/settings    the settings picked on the Settings screen (the theme); PUT { theme } changes them
+ *   GET    /api/export      everything kept in the data folder, as a zip to download (keys left out)
+ *   GET    /api/settings    the settings picked on the Settings screen (theme, daily spending limit, quiet hours, background work); PUT with any of them changes those
  *   GET    /api/models      which model each kind of work uses and the models that can be picked; PUT { feature, model | null } picks one
  *   GET    /api/keypoints   the key points picked from finished conversations, each with the time of its exchange
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
@@ -561,12 +565,24 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       return send(res, 200, models());
     }
   }
+  /* Export my data: everything kept, as one zip file to download. */
+  if (pathname === '/api/export' && req.method === 'GET') {
+    try {
+      const { name, bytes } = exportData();
+      res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': bytes.length, 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+      return void res.end(bytes);
+    } catch (error) {
+      if (!(error instanceof ExportError)) console.error('[export]', error);
+      return fail(res, 500, error instanceof ExportError ? error.message : 'The export could not be made just now.');
+    }
+  }
   /* The Settings screen: the look, kept here so that every device wears the same one. */
   if (pathname === '/api/settings') {
-    if (req.method === 'GET') return send(res, 200, settings());
+    const shown = (): SettingsShown => ({ ...settings(), today: spentToday(), over: overLimit(), jobSearchSetUp: jobSearchSetUp(), keyPointsOff: !keyPointsOn() });
+    if (req.method === 'GET') return send(res, 200, shown());
     if (req.method === 'PUT') {
       const changed = changeSettings(await readJson(req));
-      return changed.ok ? send(res, 200, changed.settings) : fail(res, 400, changed.problem);
+      return changed.ok ? send(res, 200, shown()) : fail(res, 400, changed.problem);
     }
   }
   /* The Settings screen: which model each kind of work uses, and every model that can be picked. */

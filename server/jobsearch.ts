@@ -6,6 +6,7 @@ import { FRESH_DAYS, dayKey, daysSince, isDay, isFind, postedWords, type JobSear
 import { applications, resume } from './applications.ts';
 import { activity } from './activity.ts';
 import { fallback, modelFor } from './models.ts';
+import { doing } from './settings.ts';
 import { spent } from './usage.ts';
 import { tellOnTelegram } from './telegram.ts';
 import { record } from './transcript.ts';
@@ -407,6 +408,12 @@ export const jobSearch = {
   },
 };
 
+/** Whether a morning search has been asked for at all: there is a brief and it is on. */
+export const jobSearchSetUp = () => {
+  const state = load();
+  return state.on && Boolean(state.brief);
+};
+
 /** Check now and then whether this morning's search is due, and run it when it is. */
 export function startJobSearch() {
   const shared = globalThis as { companionJobSearch?: ReturnType<typeof setInterval> };
@@ -415,7 +422,7 @@ export function startJobSearch() {
     const state = load();
     const today = dayKey();
     const hour = new Date().getHours();
-    if (!state.on || !state.brief || hour < state.hour || hour > LATEST_HOUR || state.ranOn === today) return;
+    if (!doing('jobSearch') || !state.on || !state.brief || hour < state.hour || hour > LATEST_HOUR || state.ranOn === today) return;
     if (state.weekdays && [0, 6].includes(new Date().getDay())) return;
     if (state.triedOn === today && (state.tries ?? 0) >= TRIES_A_DAY) return;
     searchJobs().catch((error) => {

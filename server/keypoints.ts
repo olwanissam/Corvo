@@ -7,6 +7,7 @@ import { POINT_KINDS, type KeyPoint, type PointKind } from '../src/core/keypoint
 import { SESSION_GAP_MS, intoTalks, type Talk } from '../src/core/sections.ts';
 import { fallback, modelFor } from './models.ts';
 import { history } from './transcript.ts';
+import { doing } from './settings.ts';
 import { spent } from './usage.ts';
 
 /**
@@ -205,7 +206,8 @@ export function startKeyPoints() {
   if (!keyPointsOn()) return;
   let busy = false;
   const check = async () => {
-    if (busy) return;
+    /* Switched off on the Settings screen: the points already picked stay, and no new ones are. */
+    if (busy || !doing('keyPoints')) return;
     busy = true;
     try {
       await pickKeyPoints();

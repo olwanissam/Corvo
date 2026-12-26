@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { handleApi } from './api.ts';
 import { guard } from './auth.ts';
 import { running } from './running.ts';
-import { startTelegram } from './telegram.ts';
+import { startTelegram, tellOnTelegram } from './telegram.ts';
+import { startLimit } from './limit.ts';
 import { startNews } from './news.ts';
 import { startVisitors } from './visitors.ts';
 
@@ -89,6 +90,7 @@ createServer(async (req, res) => {
 }).listen(PORT, () => {
   console.log(`Companion is on http://localhost:${PORT}`);
   startTelegram();
+  startLimit(tellOnTelegram);
   startNews();
   startVisitors();
 });

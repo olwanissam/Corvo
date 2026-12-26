@@ -33,7 +33,6 @@ import { TourBar } from './ui/TourBar';
 import { Balances } from './ui/Balances';
 import { Usage } from './ui/Usage';
 import { Settings } from './ui/Settings';
-import { VoiceSettings } from './ui/VoiceSettings';
 import { speaker } from './voice/speaker';
 
 assistant.setVoice(speaker);
@@ -66,7 +65,6 @@ export function App() {
       <Balances />
       <Usage />
       <Settings />
-      <VoiceSettings />
       <Activity />
       <Bin />
       <Visitors />

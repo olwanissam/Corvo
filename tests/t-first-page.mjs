@@ -51,7 +51,7 @@ try {
   console.log('\n== the setting');
   await b.press('.more > button');
   await sleep(350);
-  await b.press('.menu button', 'Voice');
+  await b.press('.menu button', 'Settings');
   await sleep(800);
   const toggle = await b.q("(() => { const l = $$('.history:not([data-leaving]) label').find((x) => /Say something when I come back/.test(x.textContent)); return l ? { checked: l.querySelector('input').checked } : null; })()");
   check('the Voice settings have a switch for it, on by default', toggle?.checked === true, JSON.stringify(toggle));

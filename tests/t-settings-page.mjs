@@ -89,6 +89,39 @@ const wornAs = async (b, theme) => {
   }
   return w;
 };
+/* The settings below the models: every row with what its control shows. */
+const rest = (b) =>
+  b.q(`(() => {
+    const s = $('.settings:not([data-leaving])');
+    if (!s) return null;
+    const panel = s.querySelector('.history-panel').getBoundingClientRect();
+    return {
+      titles: [...s.querySelectorAll('h3')].map((h) => h.textContent),
+      text: { root: document.documentElement.dataset.text ?? null, px: getComputedStyle(document.documentElement).fontSize, kept: localStorage.getItem('companion.text'), on: s.querySelector('.segments button[aria-pressed=true]')?.dataset.size },
+      today: s.querySelector('.spending .hint b')?.textContent,
+      problem: s.querySelector('.hint.trouble')?.textContent ?? null,
+      rows: Object.fromEntries([...s.querySelectorAll('.row[data-setting]')].map((r) => {
+        const sw = r.querySelector('button[role=switch]'), input = r.querySelector('input'), select = r.querySelector('select');
+        const box = r.getBoundingClientRect();
+        const control = (r.querySelector('.segments button') ?? input ?? select)?.getBoundingClientRect();
+        return [r.dataset.setting, { name: r.querySelector('strong').textContent, note: r.querySelector('small').textContent, on: sw ? sw.getAttribute('aria-checked') === 'true' : null, value: input?.value ?? select?.value ?? null, values: [...r.querySelectorAll('input')].map((i) => i.value), off: select?.disabled ?? null, dim: r.dataset.off !== undefined, inside: box.left >= panel.left && box.right <= panel.right + 1, high: control ? Math.round(control.height) : null }];
+      })),
+    };
+  })()`);
+const restWhen = async (b, ready, tries = 50) => {
+  let r = null;
+  for (let i = 0; i < tries; i++) {
+    r = await rest(b);
+    if (r && ready(r)) return r;
+    await sleep(150);
+  }
+  return r;
+};
+/* Type into a field of the screen as a person would: put the words in, then leave it. */
+const fill = (b, selector, value, leave = true) =>
+  b.evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(value)}); e.dispatchEvent(new Event('input', { bubbles: true })); ${leave ? 'e.blur();' : ''} })()`);
+const server = (b) => asked(b, `fetch('/api/settings').then((r) => r.json())`);
+const scrollTo = async (b, selector) => { await b.evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`); await sleep(250); };
 const row = (v, id) => v.rows.find((r) => r.id === id);
 /* What a request made from the page comes back with. */
 const asked = async (b, expression) => JSON.parse(await b.evaluate(`${expression}.then((value) => JSON.stringify(value))`));
@@ -166,6 +199,88 @@ try {
     const unknown = await asked(b, `fetch('/api/models', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ feature: 'everything', model: null }) }).then((r) => r.status)`);
     check('the server refuses what is not a model, or not a kind of work', refused[0] === 400 && /cannot be picked|not one that can be picked/.test(refused[1]) && unknown === 400 && (await kept(b)).chat === null, [refused, unknown]);
 
+    let r = await restWhen(b, (now) => 'review' in now.rows);
+    check('the screen in full: look, voice, models, spending, quiet hours, background work and your data', r.titles.join(', ') === 'Look, Voice, Models, Spending, Quiet hours, Background work, Your data', r.titles);
+    check('every row is inside the panel', Object.values(r.rows).every((entry) => entry.inside), Object.entries(r.rows).filter(([, entry]) => !entry.inside).map(([name]) => name));
+
+    await scrollTo(b, '.settings .row[data-setting=text]');
+    check('the words are at their normal size to begin with', r.text.root === null && r.text.px === '16px' && r.text.on === 'normal', r.text);
+    await b.press('.settings .segments button[data-size=large]');
+    r = await restWhen(b, (now) => now.text.root === 'large');
+    check('Large makes everything larger, on this device', r.text.px === '18px' && r.text.kept === 'large' && r.text.on === 'large', r.text);
+    await b.shot('settings-desk-6-large');
+    await b.press('.settings .segments button[data-size=small]');
+    r = await restWhen(b, (now) => now.text.root === 'small');
+    check('Small makes it smaller', r.text.px === '15px' && r.text.kept === 'small', r.text);
+    await b.press('.settings .segments button[data-size=normal]');
+    r = await restWhen(b, (now) => now.text.root === null);
+    check('and Normal puts it back', r.text.px === '16px' && r.text.on === 'normal', r.text);
+    check('the server is not told of it: it is this device\'s own', !('textSize' in (await server(b))));
+
+    await scrollTo(b, '.settings .row[data-setting=limit]');
+    check('no daily limit to begin with, and what today has cost is shown', r.rows.limit.value === '' && r.rows.over.off === true && /^\$\d+\.\d\d$/.test(r.today), [r.rows.limit, r.today]);
+    await fill(b, '#settings-limit', '2.5');
+    r = await restWhen(b, (now) => now.rows.over.off === false);
+    check('a limit typed in is kept by the server, and what happens past it can then be picked', (await server(b)).spendLimit === 2.5 && r.rows.limit.value === '2.5' && r.rows.over.value === 'warn', r.rows.limit);
+    await b.evaluate(`(() => { const e = document.querySelector('#settings-over'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, 'cheaper'); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    r = await restWhen(b, (now) => now.rows.over.value === 'cheaper');
+    check('using the cheaper model past the limit is one of the two', (await server(b)).overLimit === 'cheaper', r.rows.over);
+    await fill(b, '#settings-limit', 'plenty');
+    r = await restWhen(b, (now) => now.problem !== null);
+    check('words in place of an amount are refused, with a line that says what is wanted, and the limit stays', /between \$0\.05 and \$500/.test(r.problem ?? '') && r.rows.limit.value === '2.5' && (await server(b)).spendLimit === 2.5, [r.problem, r.rows.limit.value]);
+    await b.shot('settings-desk-7-spending');
+    await fill(b, '#settings-limit', '');
+    r = await restWhen(b, (now) => now.rows.over.off === true);
+    check('emptied, there is no limit again', (await server(b)).spendLimit === null && r.rows.limit.value === '', r.rows.limit);
+
+    await scrollTo(b, '.settings .row[data-setting=quiet]');
+    check('quiet hours are off to begin with, and the two times wait dimmed', r.rows.quiet.on === false && r.rows['quiet-times'].dim && r.rows['quiet-times'].values.join() === '23:00,08:00' && /Off/.test(r.rows.quiet.note), r.rows.quiet);
+    await b.press('.settings .row[data-setting=quiet] button[role=switch]');
+    r = await restWhen(b, (now) => now.rows.quiet.on === true);
+    let kept2 = await server(b);
+    check('switched on, they run from eleven at night to eight', kept2.quiet?.from === '23:00' && kept2.quiet?.to === '08:00' && !r.rows['quiet-times'].dim && /From 23:00 to 08:00/.test(r.rows.quiet.note), kept2.quiet);
+    await fill(b, '.settings .times input[aria-label="Quiet to"]', '06:30', false);
+    r = await restWhen(b, (now) => /06:30/.test(now.rows.quiet.note));
+    check('a time changed is kept at once', (await server(b)).quiet?.to === '06:30' && r.rows['quiet-times'].values.join() === '23:00,06:30', r.rows['quiet-times']);
+    await b.shot('settings-desk-8-quiet');
+    await b.press('.settings .row[data-setting=quiet] button[role=switch]');
+    r = await restWhen(b, (now) => now.rows.quiet.on === false);
+    check('switched off, there are none, and the times are remembered on the screen', (await server(b)).quiet === null && r.rows['quiet-times'].values.join() === '23:00,06:30');
+
+    await scrollTo(b, '.settings .row[data-setting=review]');
+    check('the four kinds of background work are all on', ['opener', 'keyPoints', 'jobSearch', 'review'].every((work) => r.rows[work].on === true), r.rows.review);
+    check('the job search says none is set up, and the key points that this server has them off', /None is set up yet/.test(r.rows.jobSearch.note) && /Switched off for the whole server/.test(r.rows.keyPoints.note), [r.rows.jobSearch.note, r.rows.keyPoints.note]);
+    await b.press('.settings .row[data-setting=review] button[role=switch]');
+    r = await restWhen(b, (now) => now.rows.review.on === false);
+    kept2 = await server(b);
+    check('one switched off is off on the server, and the others stay on', kept2.background.review === false && kept2.background.opener && kept2.background.keyPoints && kept2.background.jobSearch && r.rows.opener.on === true, kept2.background);
+    await b.shot('settings-desk-9-background');
+    const bad = await asked(b, `fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ background: { dreams: true } }) }).then((r) => r.status)`);
+    check('the server refuses a switch there is none of', bad === 400);
+
+    await scrollTo(b, '.settings section.voice');
+    const talk = () => b.q(`(() => { const s = $('.settings section.voice'); const radios = [...s.querySelectorAll('input[name=talk]')]; return { legends: [...s.querySelectorAll('legend')].map((l) => l.textContent), picked: radios.findIndex((r) => r.checked), kept: JSON.parse(localStorage.getItem('companion.voiceSettings') ?? '{}').talk ?? null, dialogs: $$('.history:not([data-leaving])').length }; })()`);
+    let t = await talk();
+    check('the voice settings are a part of this screen now, not a screen of their own', t.legends[0] === 'Talking' && t.legends.length >= 4 && t.dialogs === 1 && t.picked === 0, t);
+    await b.evaluate("document.querySelectorAll('.settings section.voice input[name=talk]')[1].click()");
+    await sleep(300);
+    t = await talk();
+    check('and work there as they did: hold to talk is picked and kept by this device', t.picked === 1 && t.kept === 'hold', t);
+    await b.evaluate("document.querySelectorAll('.settings section.voice input[name=talk]')[0].click()");
+    await b.shot('settings-desk-10-voice');
+
+    await scrollTo(b, '.settings .row[data-setting=export]');
+    const link = await b.q(`(() => { const a = $('.settings a.download'); return { href: a.getAttribute('href'), download: a.hasAttribute('download'), words: a.textContent.trim() }; })()`);
+    check('your data has a button that downloads the export', link.href === '/api/export' && link.download && link.words === 'Download', link);
+    const zipped = await asked(b, `fetch('/api/export').then(async (r) => { const bytes = new Uint8Array(await r.arrayBuffer()); return { status: r.status, type: r.headers.get('content-type'), name: r.headers.get('content-disposition'), kept: r.headers.get('cache-control'), start: String.fromCharCode(bytes[0], bytes[1]), size: bytes.length, end: [bytes.at(-22), bytes.at(-21), bytes.at(-20), bytes.at(-19)] }; })`);
+    check('which is a zip named for the day, not kept by the browser', zipped.status === 200 && zipped.type === 'application/zip' && /attachment; filename="[a-z]+-data-\d{4}-\d\d-\d\d\.zip"/.test(zipped.name) && zipped.kept === 'no-store' && zipped.start === 'PK' && zipped.size > 300 && zipped.end.join() === '80,75,5,6', zipped);
+    await b.shot('settings-desk-11-data');
+
+    await b.key('Escape');
+    await sleep(500);
+    await b.type('point settings settings-voice');
+    v = await until(b, (now) => now.lit.length > 0, 80);
+    check('the assistant can open the screen at the voice settings', !!v && v.lit.join() === 'settings-voice', v?.lit);
     await b.key('Escape');
     await sleep(500);
     await b.press('[data-control=menu]');
@@ -197,6 +312,11 @@ try {
     check('the three themes fit a phone, one under the other, each tall enough for a thumb', w.choices.length === 3 && w.choices.every((c) => c.right <= 390 && c.high >= 44) && w.choices.find((c) => c.on).id === 'millennial', w.choices.map((c) => [c.right, c.high]));
     check('each piece keeps its own face and round dots, whichever theme is worn', /serif/.test(w.choices[2].face) && !/Iowan|Palatino|Georgia/.test(w.choices[0].face) && !/Iowan|Palatino|Georgia/.test(w.choices[1].face) && w.choices.every((c) => c.dot[0] === c.dot[1]), w.choices.map((c) => [c.face.slice(0, 24), c.dot]));
     await b.shot('settings-phone-2-themes');
+    let r = await restWhen(b, (now) => 'review' in now.rows);
+    check('the rest of the settings fit a phone too, with controls tall enough for a thumb', Object.values(r.rows).every((entry) => entry.inside) && ['text', 'limit', 'over', 'quiet-times'].every((name) => r.rows[name].high >= 44), Object.entries(r.rows).map(([name, entry]) => [name, entry.inside, entry.high]));
+    await scrollTo(b, '.settings .row[data-setting=quiet]');
+    await b.shot('settings-phone-3-rest');
+    await scrollTo(b, '.settings .models li');
     check('on a phone each list sits under its name, inside the screen', !!v && !v.over && v.rows.every((r) => r.right <= 390 && r.below), v?.rows.map((r) => [r.right, r.below]));
     check('each is tall enough to press with a thumb', v.rows.every((r) => r.high >= 44), v.rows.map((r) => r.high));
     await b.shot('settings-phone-0-rules');

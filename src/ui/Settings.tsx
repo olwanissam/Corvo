@@ -1,18 +1,35 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ASSISTANT_NAME } from '../config';
-import { THEMES, look, type Theme } from '../core/look';
+import { SIZES, THEMES, look, type Theme } from '../core/look';
 import { FEATURES, type Feature, type ModelSettings, type PickableModel } from '../core/models';
 import { session } from '../core/session';
+import { BACKGROUND, LIMIT_LEAST, LIMIT_MOST, OVER_LIMIT, type Settings as Kept, type SettingsShown } from '../core/settings';
 import { usePresence } from './motion';
+import { VoicePanel } from './VoiceSettings';
 
 const dollars = (amount: number) => (Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`);
 const rate = (model: PickableModel | undefined) => (!model || model.input === null || model.output === null ? 'price not listed' : `${dollars(model.input)} in, ${dollars(model.output)} out per million tokens`);
 
-/** The app's settings: the look, and which model does each kind of work. */
+const money = (amount: number) => `$${amount.toFixed(2)}`;
+
+/** The app's settings: the look, which model does each kind of work, what a day may cost, quiet hours and the work done in the background. */
 export function Settings() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().settings);
+  /** Opened for the voice settings, which are a part of this screen: it then starts there. */
+  const atVoice = useSyncExternalStore(session.subscribe, () => session.getState().voice);
+  const voicePart = useRef<HTMLElement>(null);
   const { shown, leaving } = usePresence(open);
+
+  useEffect(() => {
+    if (open && atVoice) voicePart.current?.scrollIntoView({ block: 'start' });
+  }, [open, atVoice, shown]);
   const theme = useSyncExternalStore(look.subscribe, look.theme);
+  const size = useSyncExternalStore(look.subscribe, look.size);
+  const [kept, setKept] = useState<SettingsShown | null>(null);
+  /** The limit as it is being typed, until it is left or Enter is pressed. */
+  const [limit, setLimit] = useState('');
+  /** The quiet hours as they are being set; they are kept once both times are there. */
+  const [quiet, setQuiet] = useState({ from: '23:00', to: '08:00' });
   const [models, setModels] = useState<ModelSettings | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** The kind of work whose choice is on its way to the server. */
@@ -24,6 +41,10 @@ export function Settings() {
     setProblem(null);
     /* The theme may have been changed on another device since this page was opened. */
     void look.refresh();
+    fetch('/api/settings')
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      .then((answer: SettingsShown) => current && took(answer))
+      .catch(() => current && setProblem('The settings could not be read just now.'));
     fetch('/api/models')
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
       .then((answer: ModelSettings) => current && setModels(answer))
@@ -49,6 +70,38 @@ export function Settings() {
       })
       .catch(() => setProblem('That could not be saved. Try again in a moment.'))
       .finally(() => setSaving(null));
+  };
+
+  /** What the server answered: shown as it is, with the fields that are typed into set from it. */
+  const took = (answer: SettingsShown) => {
+    setKept(answer);
+    setLimit(answer.spendLimit === null ? '' : String(answer.spendLimit));
+    if (answer.quiet) setQuiet(answer.quiet);
+  };
+
+  /** Change some of the settings the server keeps. What it answers is what is shown, so a refusal leaves the screen as it was. */
+  const change = (next: Partial<Omit<Kept, 'background'>> & { background?: Partial<Kept['background']> }) => {
+    setProblem(null);
+    fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) })
+      .then(async (response) => {
+        if (response.ok) return took((await response.json()) as SettingsShown);
+        const answer = (await response.json().catch(() => null)) as { error?: string } | null;
+        setProblem(answer?.error ?? 'That could not be saved. Try again in a moment.');
+        if (kept) took(kept);
+      })
+      .catch(() => setProblem('That could not be saved. Try again in a moment.'));
+  };
+
+  /** Keep the limit that was typed: nothing means no limit. */
+  const keepLimit = () => {
+    const typed = limit.trim().replace(/^\$/, '').replace(',', '.');
+    const amount = typed === '' ? null : Number(typed);
+    if (amount === (kept?.spendLimit ?? null)) return;
+    if (amount !== null && !(amount >= LIMIT_LEAST && amount <= LIMIT_MOST)) {
+      setProblem(`The daily limit is an amount between $${LIMIT_LEAST} and $${LIMIT_MOST}. Leave it empty for no limit.`);
+      return setLimit(kept?.spendLimit == null ? '' : String(kept.spendLimit));
+    }
+    change({ spendLimit: amount });
   };
 
   /** Wear a theme. It shows at once; if the server could not be told, it holds on this device only. */
@@ -101,6 +154,25 @@ export function Settings() {
                 </button>
               ))}
             </div>
+            <div className="row" data-setting="text">
+              <span className="what">
+                <strong>Text size</strong>
+                <small>How large the words are, on this device only.</small>
+              </span>
+              <span className="segments" role="group" aria-label="Text size">
+                {SIZES.map((entry) => (
+                  <button key={entry.id} data-size={entry.id} aria-pressed={size === entry.id} onClick={() => look.resize(entry.id)}>
+                    {entry.name}
+                  </button>
+                ))}
+              </span>
+            </div>
+          </section>
+
+          <section className="voice" ref={voicePart} aria-labelledby="settings-voice-title" data-id="settings-voice" data-region="">
+            <h3 id="settings-voice-title">Voice</h3>
+            <p className="hint">How you talk to {ASSISTANT_NAME} and hear him. These are kept by each device for itself.</p>
+            <VoicePanel />
           </section>
 
           <section className="models" aria-labelledby="settings-models-title" data-id="settings-models" data-region="">
@@ -139,6 +211,125 @@ export function Settings() {
             )}
             {models && !models.live && <p className="hint">The full list of models could not be fetched just now, so only the ones the app knows by heart are offered.</p>}
             {models && <p className="hint">Models that cannot take the requests {ASSISTANT_NAME} makes are left out of the lists.</p>}
+          </section>
+
+          {kept && (
+            <>
+              <section className="spending" aria-labelledby="settings-spending-title" data-id="settings-spending" data-region="">
+                <h3 id="settings-spending-title">Spending</h3>
+                <p className="hint">
+                  What a day of {ASSISTANT_NAME} may cost. The amounts are his own estimate, the ones the Usage screen shows. Today so far: <b data-over={kept.over || undefined}>{money(kept.today)}</b>
+                  {kept.over ? ', which is past the limit.' : '.'}
+                </p>
+                <div className="row" data-setting="limit">
+                  <label className="what" htmlFor="settings-limit">
+                    <strong>Daily limit</strong>
+                    <small>In dollars. Leave it empty for no limit.</small>
+                  </label>
+                  <span className="amount">
+                    <span aria-hidden="true">$</span>
+                    <input
+                      id="settings-limit"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="No limit"
+                      value={limit}
+                      onChange={(event) => setLimit(event.target.value)}
+                      onBlur={keepLimit}
+                      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+                    />
+                  </span>
+                </div>
+                <div className="row" data-setting="over">
+                  <label className="what" htmlFor="settings-over">
+                    <strong>Past the limit</strong>
+                    <small>You are told once, the first time a day goes over.</small>
+                  </label>
+                  <select id="settings-over" value={kept.overLimit} disabled={kept.spendLimit === null} onChange={(event) => change({ overLimit: event.target.value as Kept['overLimit'] })}>
+                    {OVER_LIMIT.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </section>
+
+              <section className="quiet" aria-labelledby="settings-quiet-title" data-id="settings-quiet" data-region="">
+                <h3 id="settings-quiet-title">Quiet hours</h3>
+                <p className="hint">Between these two times no reminder is sent on Telegram and {ASSISTANT_NAME} does not speak first. A reminder that came due in them is sent when they end.</p>
+                <div className="row" data-setting="quiet">
+                  <span className="what">
+                    <strong>Keep quiet</strong>
+                    <small>{kept.quiet ? `From ${kept.quiet.from} to ${kept.quiet.to}, on your clock.` : 'Off: reminders are sent at their time.'}</small>
+                  </span>
+                  <button role="switch" aria-checked={kept.quiet !== null} aria-label="Quiet hours" onClick={() => change({ quiet: kept.quiet ? null : quiet })}>
+                    <i aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="row" data-setting="quiet-times" data-off={kept.quiet === null || undefined}>
+                  <span className="what">
+                    <strong>From and to</strong>
+                    <small>From later than to means through the night.</small>
+                  </span>
+                  <span className="times">
+                    {(['from', 'to'] as const).map((end) => (
+                      <input
+                        key={end}
+                        type="time"
+                        aria-label={end === 'from' ? 'Quiet from' : 'Quiet to'}
+                        value={quiet[end]}
+                        onChange={(event) => {
+                          const next = { ...quiet, [end]: event.target.value };
+                          setQuiet(next);
+                          /* Kept as soon as both are whole and differ, when quiet hours are on. */
+                          if (kept.quiet && /^\d\d:\d\d$/.test(next.from) && /^\d\d:\d\d$/.test(next.to) && next.from !== next.to) change({ quiet: next });
+                        }}
+                      />
+                    ))}
+                  </span>
+                </div>
+              </section>
+
+              <section className="background" aria-labelledby="settings-background-title" data-id="settings-background" data-region="">
+                <h3 id="settings-background-title">Background work</h3>
+                <p className="hint">What {ASSISTANT_NAME} does by himself. Switched off, it is not done until you switch it on again; asking him for it yourself still works.</p>
+                {BACKGROUND.map((work) => {
+                  const note = work.id === 'jobSearch' && !kept.jobSearchSetUp ? ' None is set up yet: ask him to search for jobs each morning.' : work.id === 'keyPoints' && kept.keyPointsOff ? ' Switched off for the whole server in .env.' : '';
+                  return (
+                    <div className="row" key={work.id} data-setting={work.id}>
+                      <span className="what">
+                        <strong>{work.name}</strong>
+                        <small>
+                          {work.hint}
+                          {note}
+                        </small>
+                      </span>
+                      <button role="switch" aria-checked={kept.background[work.id]} aria-label={work.name} onClick={() => change({ background: { [work.id]: !kept.background[work.id] } })}>
+                        <i aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </section>
+            </>
+          )}
+
+          <section className="data" aria-labelledby="settings-data-title" data-id="settings-data" data-region="">
+            <h3 id="settings-data-title">Your data</h3>
+            <p className="hint">
+              Everything {ASSISTANT_NAME} keeps, in one zip file: your tasks, reminders and medications, what he remembers, every conversation, documents, photos, the logs and these settings. The sign-in key and the connection to Google are left out; your
+              finances are kept by the expense tracker.
+            </p>
+            <div className="row" data-setting="export">
+              <span className="what">
+                <strong>Export my data</strong>
+                <small>Downloads a copy to this device. Nothing is removed from {ASSISTANT_NAME}.</small>
+              </span>
+              <a className="download" href="/api/export" download>
+                Download
+              </a>
+            </div>
           </section>
         </div>
       </div>

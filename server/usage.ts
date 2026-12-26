@@ -109,7 +109,32 @@ export function spent(purpose: Purpose, answer: Answer, batch = false): Spend {
   } catch (error) {
     console.error('[usage]', error);
   }
+  /* The day's total is kept in step, and whoever watches the spending is told. Neither may spoil the request that was just paid for. */
+  try {
+    const day = dayKey(new Date(entry.at));
+    if (running?.day === day) running.total += entry.cost ?? 0;
+    for (const watcher of watchers) watcher(entry);
+  } catch (error) {
+    console.error('[usage]', error);
+  }
   return entry;
+}
+
+/** The day's spending so far, added up from the log once and kept in step from then on. */
+let running: { day: string; total: number } | undefined;
+const watchers = new Set<(entry: Spend) => void>();
+
+/** Be told of every request as it is recorded. */
+export function onSpend(watcher: (entry: Spend) => void) {
+  watchers.add(watcher);
+  return () => void watchers.delete(watcher);
+}
+
+/** Dollars spent on the model today, on the user's clock. */
+export function spentToday(now = new Date()): number {
+  const day = dayKey(now);
+  if (running?.day !== day) running = { day, total: readLog().reduce((sum, entry) => (dayKey(new Date(entry.at)) === day ? sum + (entry.cost ?? 0) : sum), 0) };
+  return Number(running.total.toFixed(5));
 }
 
 export interface UsageRow {
