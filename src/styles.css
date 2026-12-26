@@ -1443,14 +1443,12 @@ body[data-arranging] .board-col {
   margin-top: 0.9rem;
 }
 
+/* A thing that opens (a talk, a job, an idea) is a block of shade, as a panel is on the other screens: no outline, and none when it is open. */
 .history details {
   margin-bottom: 0.5rem;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--round-m);
-}
-
-.history details[open] {
-  border-color: var(--accent-line);
+  background: var(--fill-1);
 }
 
 .history summary {
@@ -1466,7 +1464,7 @@ body[data-arranging] .board-col {
 }
 
 .history summary:hover {
-  background: var(--fill-1);
+  background: var(--fill-2);
 }
 
 .history summary strong {
@@ -1479,7 +1477,7 @@ body[data-arranging] .board-col {
 
 .history summary span {
   font-size: var(--t-small);
-  opacity: 0.65;
+  color: var(--text-faint);
 }
 
 .history ol,
@@ -1514,20 +1512,20 @@ body[data-arranging] .board-col {
   display: block;
   margin-bottom: 0.15rem;
   font-size: var(--t-caption);
-  opacity: 0.65;
+  color: var(--text-faint);
 }
 
+/* What was said, each side on its own: yours tinted, the answer a shade of grey. Neither is a white card on a dark page. */
 .history .you {
   justify-self: end;
   border-bottom-right-radius: 0.3rem;
-  background: var(--accent-wash);
+  background: var(--accent-wash-strong);
 }
 
 .history .them {
   justify-self: start;
   border-bottom-left-radius: 0.3rem;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--fill-2);
 }
 
 .history .deeds {
@@ -1536,12 +1534,13 @@ body[data-arranging] .board-col {
   gap: 0.35rem;
 }
 
+/* What was done along the way is a note, not something to press: grey, with no outline. */
 .history .deeds li {
   padding: 0.2rem 0.65rem;
-  border: 1px solid var(--accent-line);
   border-radius: var(--round-full);
+  background: var(--fill-1);
   font-size: var(--t-small);
-  color: var(--accent);
+  color: var(--text-soft);
 }
 
 .history .trouble {
@@ -1554,12 +1553,17 @@ body[data-arranging] .board-col {
   display: block;
   margin: 1rem auto 0;
   padding: 0.5rem 1.1rem;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: var(--round-full);
-  background: none;
+  background: var(--fill-2);
   color: inherit;
   font: inherit;
+  font-size: var(--t-label);
   cursor: pointer;
+}
+
+.history .older:hover {
+  background: var(--fill-3);
 }
 
 @media (max-aspect-ratio: 3/2) {
@@ -1582,9 +1586,9 @@ body[data-arranging] .board-col {
 }
 
 .history .deeds li[data-failed='true'] {
-  border-color: var(--line-strong);
-  color: inherit;
-  opacity: 0.6;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-faint);
 }
 
 /* The "repeat every day" switch in a card's add form looks off until pressed. */
@@ -1926,13 +1930,14 @@ body[data-arranging] .board-col {
   gap: 0.35rem;
 }
 
+/* One thing remembered is a block of shade, as a row is on the other screens. */
 .memory .memories li {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
-  padding: 0.55rem 0.5rem 0.55rem 0.85rem;
-  border: 1px solid var(--line);
+  padding: 0.6rem 0.5rem 0.6rem 0.9rem;
   border-radius: var(--round-m);
+  background: var(--fill-1);
   line-height: 1.4;
 }
 
@@ -1948,16 +1953,15 @@ body[data-arranging] .board-col {
   border: 0;
   border-radius: 50%;
   background: none;
-  color: inherit;
+  color: var(--text-faint);
   font-size: var(--t-title);
   line-height: 1;
   cursor: pointer;
-  opacity: 0.5;
 }
 
 .memory .memories button:hover {
-  opacity: 1;
   background: var(--fill-2);
+  color: var(--wrong);
 }
 
 .memory-add {
@@ -1978,6 +1982,17 @@ body[data-arranging] .board-col {
   font: inherit;
 }
 
+.memory-add select:focus-visible,
+.memory-add input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.memory-add input::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+
 .memory-add select option {
   color: #111;
 }
@@ -1987,33 +2002,57 @@ body[data-arranging] .board-col {
   min-width: 0;
 }
 
+/* Add finishes the job here, so it is the one filled button; until there is something to add it is a grey one. */
 .memory-add button {
+  padding-inline: 1.1rem;
   border-color: transparent;
+  border-radius: var(--round-full);
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: 650;
   cursor: pointer;
 }
 
+.memory-add button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
 .memory-add button:disabled {
-  opacity: 0.4;
+  background: var(--fill-2);
+  color: var(--text-faint);
   cursor: default;
+}
+
+/* On a narrow screen the kind takes a row of its own, so the words have room to be typed. */
+@media (max-width: 640px) {
+  .memory-add {
+    flex-wrap: wrap;
+  }
+
+  .memory-add select {
+    flex-basis: 100%;
+  }
 }
 
 .memory header .spacer {
   font-size: var(--t-small);
   text-align: right;
-  opacity: 0.7;
+  color: var(--text-faint);
 }
 
 .memory header button.review {
   width: auto;
   height: auto;
-  padding: 0.4rem 0.85rem;
-  border: 1px solid var(--line-strong);
+  padding: 0.4rem 0.9rem;
   border-radius: var(--round-full);
+  background: var(--fill-2);
   font-size: var(--t-label);
   white-space: nowrap;
+  opacity: 1;
+}
+
+.memory header button.review:hover {
+  background: var(--fill-3);
 }
 
 /* The job applications screen also borrows the history screen's frame. */
@@ -2090,12 +2129,6 @@ body[data-arranging] .board-col {
 .jobs button.quiet:hover:not(:disabled) {
   background: none;
   color: var(--wrong);
-}
-
-/* A job is a block of shade, as a panel is on the other screens: no outline, and none when it is open. */
-.jobs details {
-  border: 0;
-  background: var(--fill-1);
 }
 
 .jobs select option {
@@ -2726,20 +2759,26 @@ body[data-arranging] .board-col {
   margin: 0.6rem 0 0.2rem;
 }
 
+/* Whose changes to show: blocks of shade to choose from, and the outline is left to the one that is chosen. */
 .activity .choices button {
   padding: 0.35rem 0.85rem;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: var(--round-full);
-  background: none;
-  color: inherit;
+  background: var(--fill-2);
+  color: var(--text-soft);
   font: inherit;
   font-size: var(--t-label);
   cursor: pointer;
 }
 
+.activity .choices button:hover:not([aria-pressed='true']) {
+  background: var(--fill-3);
+  color: var(--text);
+}
+
 .activity .choices button[aria-pressed='true'] {
   border-color: var(--accent);
-  background: var(--accent-wash);
+  background: var(--accent-wash-strong);
   color: var(--accent);
 }
 
@@ -2748,28 +2787,33 @@ body[data-arranging] .board-col {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 0.1rem 0.75rem;
-  padding: 0.55rem 0;
+  gap: 0.15rem 0.75rem;
+  padding: 0.6rem 0;
   border-bottom: 1px solid var(--line);
+}
+
+/* The last change of a day, and of the list, needs no line under it. */
+.activity .history-body > div:has(+ div > h3) > .change,
+.activity .history-body > div:last-of-type > .change,
+.bin .history-body > .change:last-of-type {
+  border-bottom: 0;
 }
 
 .activity .change small {
   grid-column: 1;
   font-size: var(--t-caption);
-  opacity: 0.7;
+  color: var(--text-faint);
 }
 
+/* Who made the change is said in the weight of the name, whoever it was. */
 .activity .change small b {
   font-weight: 600;
-}
-
-.activity .change[data-by='assistant'] small b,
-.activity .change[data-by='telegram'] small b {
-  color: var(--accent);
+  color: var(--text-soft);
 }
 
 .activity .change p {
   grid-column: 1;
+  max-width: none;
   margin: 0;
   padding: 0;
   overflow-wrap: anywhere;
@@ -2777,7 +2821,7 @@ body[data-arranging] .board-col {
 
 .activity .change[data-undone='true'] p {
   text-decoration: line-through;
-  opacity: 0.55;
+  color: var(--text-faint);
 }
 
 .activity .change > button,
@@ -2786,31 +2830,32 @@ body[data-arranging] .board-col {
   grid-row: 1 / span 2;
 }
 
+/* The way back is a pill of shade on every row that has one; none of them is the screen's one filled button. */
 .activity .change > button {
-  padding: 0.3rem 0.75rem;
-  border: 1px solid var(--line-strong);
+  padding: 0.35rem 0.9rem;
+  border: 1px solid transparent;
   border-radius: var(--round-full);
-  background: none;
-  color: var(--accent);
+  background: var(--fill-2);
+  color: inherit;
   font: inherit;
   font-size: var(--t-label);
   font-weight: 600;
   cursor: pointer;
 }
 
-.activity .change > button:hover {
-  background: var(--accent-wash);
+.activity .change > button:hover:not(:disabled) {
+  background: var(--fill-3);
 }
 
 .activity .change > button:disabled {
-  opacity: 0.6;
+  color: var(--text-faint);
   cursor: default;
 }
 
 .activity .change > em {
   font-size: var(--t-small);
   font-style: normal;
-  opacity: 0.6;
+  color: var(--text-faint);
 }
 
 .activity .change .trouble {
@@ -2818,8 +2863,13 @@ body[data-arranging] .board-col {
 }
 
 /* The recycle bin is laid out as the activity log is: one removed thing to a row, with the way back at its side. */
+/* What the bin is for is a note above the list, set as the list is and not across the middle of the page. */
 .bin .hint {
-  margin: 0.6rem 0 0.4rem;
+  max-width: none;
+  margin: 0.9rem 0 0.5rem;
+  padding: 0;
+  font-size: var(--t-small);
+  text-align: left;
 }
 
 .bin .change small i {
@@ -2828,8 +2878,7 @@ body[data-arranging] .board-col {
 }
 
 .bin .change[data-soon='true'] small span {
-  color: #ffc46b;
-  opacity: 1;
+  color: var(--warn);
 }
 
 /*
@@ -4295,6 +4344,7 @@ body[data-arranging] .board-col {
   margin: 0.8rem 0 0;
   border: 0;
   border-radius: 0;
+  background: none;
   font-size: var(--t-label);
 }
 
@@ -5248,12 +5298,6 @@ body[data-arranging] .board-col {
 
 .consider [data-stage='dropped'] {
   --stage: var(--dropped);
-}
-
-/* An idea is a block of shade. Its stage is said once, by the coloured name above the group, and not again down the side of each one. */
-.consider details {
-  border: 0;
-  background: var(--fill-1);
 }
 
 .consider details[data-stage='dropped'] > summary {

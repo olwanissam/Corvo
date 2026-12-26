@@ -17,7 +17,7 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-25',
-    title: 'The toolbar, the Menu and seven screens redrawn',
+    title: 'The toolbar, the Menu and eleven screens redrawn',
     changes: [
       { kind: 'improved', text: 'Today, Discuss and Menu are drawn as one control in three parts, not three separate buttons. The Menu carries a small arrow that turns over when it is open, since it opens a list and the other two are switches.' },
       { kind: 'improved', text: 'The switches for which cards show (Date, Calendar, Medication, Tasks, Reminders) are grey: filled when the card shows, an outline when it does not. The bright colour stays with the three main buttons.' },
@@ -31,6 +31,12 @@ export const RELEASES: Release[] = [
       { kind: 'improved', text: 'Section names ("Found for you", "Requests" on Visitors, the dates on What\'s new) are written as they are said, not in small capitals. On To consider a stage\'s name keeps its colour, and the coloured bar down the side of each idea is gone, since the name above already says it.' },
       { kind: 'improved', text: 'On To consider, List and Map are one grey control with the part in use lighter. The labels on an idea\'s page (What it is, Open questions, Plan) are no longer in capitals, and a phase of the plan is a block of shade whose count turns green when it is finished.' },
       { kind: 'improved', text: 'A found job no longer has a tint and a coloured edge: "Found for you" above it says what it is. The idea map sits on a plain ground without an outline.' },
+      { kind: 'improved', text: 'Memory, History, Activity and the Recycle bin follow the other screens. A thing remembered and a past conversation are blocks of shade without an outline, and a conversation no longer lights up when it is open.' },
+      { kind: 'improved', text: 'In History, what Corvo answered is a grey bubble and not a white card, so a long conversation does not glare, and the notes of what was done along the way ("Searched the web") are grey too: they are not buttons.' },
+      { kind: 'improved', text: 'On Memory, Add is the one filled button and stays grey until there is something to add. Review now is a plain pill, and the cross that forgets a thing is grey until pointed at.' },
+      { kind: 'improved', text: 'In Activity and the Recycle bin, Undo and Restore are plain pills, who made a change is said in bold and not in colour, and the last change of a day has no line under it. The choice of whose changes to show is blocks of shade with the outline kept for the one chosen.' },
+      { kind: 'fixed', text: 'A long change in Activity or the Recycle bin broke onto a new line well before it reached the Undo or Restore button. It uses the whole row now.' },
+      { kind: 'fixed', text: 'On a phone, the box for telling Corvo something to remember was squeezed to a few letters wide by the list of kinds beside it. The kind has a row of its own there now.' },
       { kind: 'fixed', text: 'Under a found job, how old the posting is and when it was found ran together ("posted 3 days agoFound 22 Dec"). There is a dot between them now.' },
       { kind: 'fixed', text: 'On a phone, the settings of the morning search and the buttons under a found job were squeezed until their words broke onto three lines. They go onto a second row now, and a related idea\'s name is shown whole where it used to be cut off.' },
       { kind: 'fixed', text: 'On a phone, the list of guitar sessions put each day so close to the session above that it read as belonging to it. Each session now has its day over it and a line between it and the next.' },
