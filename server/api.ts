@@ -23,6 +23,7 @@ import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
 import { cheaperModel, chooseModel, mainModel, modelChoice } from './models.ts';
 import { priceOf, usageSummary } from './usage.ts';
+import { LedgerError, balanceSheet } from './ledger.ts';
 import { activity } from './activity.ts';
 import { visitors } from './visitors.ts';
 import { meet } from './meet.ts';
@@ -525,6 +526,16 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     return fail(res, 404, 'Not found.');
   }
 
+  /* The Balances screen: the accounts and the month, worked out by the expense tracker's own code. */
+  if (pathname === '/api/balances' && req.method === 'GET') {
+    try {
+      return send(res, 200, { sheet: await balanceSheet() });
+    } catch (error) {
+      /* Not set up, or the tracker could not be reached: the screen says which, in words. */
+      if (!(error instanceof LedgerError)) console.error('[balances]', error);
+      return send(res, 200, { unavailable: error instanceof LedgerError ? error.message : 'The expense tracker could not be read just now.' });
+    }
+  }
   if (pathname === '/api/usage' && req.method === 'GET') {
     const days = Number(new URL(req.url ?? '/', 'http://localhost').searchParams.get('days'));
     return send(res, 200, usageSummary(days >= 1 && days <= 365 ? days : 14));

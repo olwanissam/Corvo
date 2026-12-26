@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { dayKey } from '../src/core/items.ts';
+import type { BalanceSheet } from '../src/core/money.ts';
 import { ASSISTANT_NAME } from '../src/config.ts';
 import { check, cloud, missingCloudSettings, type Cloud } from './cloud.ts';
 import { freshRates, type RateStore } from './rates.ts';
@@ -218,7 +219,7 @@ export async function overview(month = monthOf(dayKey())) {
     return { account: account.name, currency: account.currency, balance, as_of: asOf, in_usd: cents(usd(balance, account.currency)) };
   });
 
-  const previous = monthOf(dayKey(new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 2, 1)));
+  const previous = monthBefore(month);
   const totals = { [month]: { income: 0, spent: 0 }, [previous]: { income: 0, spent: 0 } };
   const names = new Map(categories.map((category) => [category.id, category.name]));
   const byCategory = new Map<string, number>();
@@ -250,6 +251,31 @@ export async function overview(month = monthOf(dayKey())) {
     [`month_${previous}`]: round(totals[previous]),
     note: 'Income and spending leave out transfers between the user\'s own accounts.',
   };
+}
+
+/** The month before a month: "2026-01" gives "2025-12". */
+export const monthBefore = (month: string) => monthOf(dayKey(new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 2, 1)));
+
+/** The overview of one month, as the model is given it, in the shape the Balances screen shows. */
+export function sheetFrom(all: Record<string, unknown>, month: string): BalanceSheet {
+  const previous = monthBefore(month);
+  const accounts = all.accounts as { account: string; currency: string; balance: number; as_of: string | null; in_usd: number | null }[];
+  const now = all[`month_${month}`] as { income: number; spent: number; spent_by_category: { category: string; spent: number }[] };
+  const before = all[`month_${previous}`] as { income: number; spent: number };
+  return {
+    accounts: accounts.map((row) => ({ name: row.account, currency: row.currency, balance: cents(row.balance), asOf: row.as_of ?? null, inUsd: typeof row.in_usd === 'number' && Number.isFinite(row.in_usd) ? row.in_usd : null })),
+    netWorth: all.net_worth as number,
+    month: { key: month, income: now.income, spent: now.spent, byCategory: now.spent_by_category },
+    previous: { key: previous, income: before.income, spent: before.spent },
+    ratesFrom: all.rates_from as Record<string, string>,
+    unpriced: all.currencies_without_a_rate as string[],
+  };
+}
+
+/** What the Balances screen shows: every account with what it holds, and this month beside the last. */
+export async function balanceSheet(): Promise<BalanceSheet> {
+  const month = monthOf(dayKey());
+  return sheetFrom((await overview(month)) as Record<string, unknown>, month);
 }
 
 export interface Search {

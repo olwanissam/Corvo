@@ -105,6 +105,7 @@ export function Board() {
         { name: 'Habits', hint: 'How strong each habit is, and the days it was done', badge: '', open: () => session.showHabits(true) },
         { name: 'Guitar', hint: 'A tuner, a chord check and practice drills that listen as you play', badge: '', open: () => session.showGuitar(true) },
         { name: 'Gallery', hint: 'Your photos, each with a caption or a few lines, by the day you posted it', badge: '', open: () => session.showGallery(true) },
+        { name: 'Balances', hint: 'What each account holds, and the month\'s income and spending', badge: '', open: () => session.showBalances(true) },
       ],
     },
     {

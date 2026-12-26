@@ -12,7 +12,8 @@ import { moveHome, weatherFor, WeatherError } from './weather.ts';
 import { memory } from './memory.ts';
 import { history } from './transcript.ts';
 import { BIN_DAYS, MEMORY_KINDS, SCROLL_DIRECTIONS, TOURED, TOUR_PACES, isFind, postedOn, postedWords, type MemoryKind, type ScrollDirection, type TourPace } from '../src/core/items.ts';
-import { LedgerError, addEntry, categorizeOpen, createAccount, overview, removeEntry, transactions } from './ledger.ts';
+import { LedgerError, addEntry, balanceSheet, categorizeOpen, createAccount, overview, removeEntry, transactions } from './ledger.ts';
+import { amount, monthName } from '../src/core/money.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
 import { activity, clip } from './activity.ts';
@@ -726,13 +727,13 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), usage (what the model has cost), voice (voice settings), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one), balances (what each of their accounts in the expense tracker holds, all together in dollars, and this month's income and spending by category; the same figures get_finances gives you), usage (what the model has cost), voice (voice settings), news (release notes).",
         },
         id: {
           type: 'string',
           description:
             'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic, or an idea of theirs to load for discussion (discuss), a memory (memory), an idea of theirs (consider), one of your own (ideas), a job application (jobs), a document, which opens it for reading, or resume for the résumé on file (documents), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). A part is then shown by itself, and so is the part a thing sits in: the rest of that screen is put away until they press Show everything, or until you show the screen again without an id when they ask for all of it. ' +
-            `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
+            `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On balances: ${PARTS.balances.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
             'A release note (news) and a past conversation (history) have ids too; a tour lists them, and so does the error for an id that is not there. Leave out to just open the screen.',
         },
         tour: {
@@ -919,6 +920,7 @@ const SCREEN_NAMES: Record<Screen, string> = {
   habits: 'The Habits screen is open',
   guitar: 'The Guitar screen is open',
   gallery: 'The Gallery is open',
+  balances: 'The Balances screen is open, showing each account and the month\'s income and spending from the expense tracker',
   usage: 'The Usage screen is open',
   voice: 'The Voice settings are open',
   news: 'The release notes are open',
@@ -1140,6 +1142,25 @@ async function rows(screen: Toured): Promise<Row[]> {
     await guitar.ready;
     const words = guitar.parts();
     return PARTS.guitar.map((part) => ({ id: part.id, name: `the part called ${part.name}`, about: clip(words[part.id], 500) }));
+  }
+  if (screen === 'balances') {
+    /* The two parts are always there to point at; what is said of each needs the expense tracker. */
+    const sheet = await balanceSheet().catch(() => null);
+    const none = 'The expense tracker could not be read just now, so there are no figures to give.';
+    return [
+      {
+        id: PARTS.balances[0].id,
+        name: 'the accounts',
+        about: sheet ? clip(`Accounts. ${amount(sheet.netWorth, 'USD')} all together. ${sheet.accounts.map((account) => `${account.name}: ${amount(account.balance, account.currency)}`).join('; ')}.`, 500) : none,
+      },
+      {
+        id: PARTS.balances[1].id,
+        name: 'this month',
+        about: sheet
+          ? clip(`${monthName(sheet.month.key)}. ${amount(sheet.month.income, 'USD')} came in and ${amount(sheet.month.spent, 'USD')} was spent${sheet.month.byCategory.length ? `, most of it on ${sheet.month.byCategory.slice(0, 3).map((row) => `${row.category} (${amount(row.spent, 'USD')})`).join(', ')}` : ''}. The month before: ${amount(sheet.previous.income, 'USD')} in, ${amount(sheet.previous.spent, 'USD')} spent.`, 500)
+          : none,
+      },
+    ];
   }
   if (screen === 'usage') {
     const spent = usageSummary(30);

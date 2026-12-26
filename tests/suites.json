@@ -152,6 +152,10 @@
    "name": "rates",
    "file": "t-rates-unit.mjs",
    "needs": "EXPENSE_TRACKER_DIR"
+  },
+  {
+   "name": "balances-unit",
+   "file": "t-balances-unit.mjs"
   }
  ],
  "page": [
@@ -438,6 +442,16 @@
   {
    "name": "owndoc-phone",
    "file": "t-owndoc-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "balances-desk",
+   "file": "t-balances-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "balances-phone",
+   "file": "t-balances-page.mjs",
    "part": "phone"
   },
   {

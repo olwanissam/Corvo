@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'Your balances on a screen',
+    changes: [
+      { kind: 'new', text: 'Balances, in the Menu under Life and practice, shows the accounts kept in your expense tracker: what each one holds in its own currency, what that comes to in dollars, and all of them together. The figures are worked out by the tracker itself each time the screen opens, so the two always agree.' },
+      { kind: 'new', text: 'Below the accounts is the month: what came in, what was spent and what is left, then the spending by category, largest first, and last month in a line for comparison. Read again fetches the figures afresh.' },
+      { kind: 'new', text: 'Corvo can open it when you ask to see your balances, and point at the accounts or the month.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'A still mouth in the text chat',
     changes: [{ kind: 'fixed', text: 'In the text chat his mouth kept moving while an answer was being written, though nothing was being said. It stays shut there now, and moves again when you go back to voice.' }],
   },

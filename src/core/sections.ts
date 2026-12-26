@@ -48,6 +48,10 @@ export const PARTS = {
     { id: 'guitar-progress', name: 'Progress' },
   ],
   usage: [{ id: 'usage-totals', name: 'Totals' }],
+  balances: [
+    { id: 'balances-accounts', name: 'Accounts' },
+    { id: 'balances-month', name: 'This month' },
+  ],
 } as const satisfies Record<string, readonly Part[]>;
 
 /** One release note on the What's new screen. */

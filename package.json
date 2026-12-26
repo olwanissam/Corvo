@@ -1,7 +1,7 @@
 {
   "name": "companion",
   "private": true,
-  "version": "1.9.1",
+  "version": "1.10.0",
   "type": "module",
   "description": "A personal assistant with a face",
   "scripts": {

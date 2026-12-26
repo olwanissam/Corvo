@@ -30,6 +30,7 @@ import { SpeechBubble } from './ui/SpeechBubble';
 import { FocusBar } from './ui/FocusBar';
 import { Toasts } from './ui/Toasts';
 import { TourBar } from './ui/TourBar';
+import { Balances } from './ui/Balances';
 import { Usage } from './ui/Usage';
 import { VoiceSettings } from './ui/VoiceSettings';
 import { speaker } from './voice/speaker';
@@ -61,6 +62,7 @@ export function App() {
       <Health />
       <Habits />
       <Guitar />
+      <Balances />
       <Usage />
       <VoiceSettings />
       <Activity />

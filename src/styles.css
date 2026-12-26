@@ -7347,3 +7347,207 @@ body[data-arranging] .board-col {
     min-height: 2.5rem;
   }
 }
+
+/* The Balances screen: the accounts as rows of shade, the month as three figures and a bar for each category. */
+.balances .spacer {
+  flex: 1;
+}
+
+.balances header button.again {
+  width: auto;
+  height: auto;
+  min-height: 2rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--round-full);
+  background: var(--fill-2);
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-label);
+  opacity: 1;
+}
+
+.balances header button.again:hover:not(:disabled) {
+  background: var(--fill-3);
+}
+
+.balances header button.again:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.balances section {
+  padding: 0.4rem 0 1rem;
+}
+
+.balances .worth {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin: 0.6rem 0 0.9rem;
+}
+
+.balances .worth small,
+.balances dt {
+  color: var(--text-soft);
+  font-size: var(--t-caption);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.balances .worth strong {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.balances ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.balances .accounts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--round-m);
+  background: var(--fill-1);
+}
+
+.balances .accounts li span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.balances .accounts .holds {
+  flex: none;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.balances .accounts .holds strong {
+  font-size: var(--t-title);
+}
+
+.balances li small {
+  color: var(--text-soft);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+
+.balances h3 {
+  margin: 0.4rem 0 0.5rem;
+  color: inherit;
+  font-size: var(--t-title);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.balances .totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 0.9rem;
+}
+
+.balances .totals div {
+  min-width: 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--round-m);
+  background: var(--fill-1);
+}
+
+.balances dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.balances .totals div[data-short] dd {
+  color: #ff9d8a;
+}
+
+.balances .spent li {
+  display: grid;
+  grid-template-columns: minmax(6rem, 12rem) 1fr 5.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  font-size: var(--t-label);
+}
+
+.balances .spent .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.balances .spent .bar {
+  height: 0.5rem;
+  border-radius: var(--round-full);
+  background: var(--fill-1);
+  overflow: hidden;
+}
+
+.balances .spent .bar i {
+  display: block;
+  height: 100%;
+  border-radius: var(--round-full);
+  background: var(--accent);
+  opacity: 0.75;
+}
+
+.balances .spent .sum {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.balances .hint {
+  margin: 0.8rem 0 0;
+  padding: 0;
+  color: var(--text-soft);
+  font-size: var(--t-small);
+  text-align: left;
+}
+
+.balances .worth {
+  padding: 0;
+}
+
+@media (max-width: 760px) {
+  .balances .totals {
+    gap: 0.35rem;
+  }
+
+  .balances .totals div {
+    padding: 0.6rem 0.6rem;
+  }
+
+  .balances .totals dd {
+    font-size: 0.95rem;
+  }
+
+  .balances .totals dt {
+    letter-spacing: 0.02em;
+  }
+
+  .balances .spent li {
+    grid-template-columns: minmax(5rem, 7.5rem) 1fr 4.6rem;
+    gap: 0.5rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .balances header button.again {
+    min-height: var(--target);
+    padding-inline: 1.1rem;
+  }
+}

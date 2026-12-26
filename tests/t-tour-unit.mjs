@@ -74,7 +74,7 @@ r = await ask('show me that idea');
 check('an id that is not there is refused, with the ones that are', !r.control && /Not on ideas: nope\. The ids there are: /.test(result()), result().slice(0, 90));
 script.push(tool('show_screen', { screen: 'voice', tour: 'all', asked: true }), text('I can only point at one thing there.'));
 r = await ask('walk me through today');
-check('a screen that cannot be toured is refused', !r.control && /A tour works on: consider, ideas, memory, jobs, documents, activity, discuss, today, health, habits, guitar, usage, news, history\. voice has nothing to go through/.test(result()), result().slice(0, 80));
+check('a screen that cannot be toured is refused', !r.control && /A tour works on: consider, ideas, memory, jobs, documents, activity, discuss, today, health, habits, guitar, balances, usage, news, history\. voice has nothing to go through/.test(result()), result().slice(0, 80));
 script.push(tool('show_screen', { screen: 'jobs', tour: 'all', asked: true }), text('There are none yet.'));
 r = await ask('go through my applications');
 check('an empty list is said to be empty', !r.control && /nothing on jobs to go through yet/.test(result()), result());

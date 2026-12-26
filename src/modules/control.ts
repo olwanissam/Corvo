@@ -53,6 +53,7 @@ const NAMES: Record<Screen, string> = {
   habits: 'the Habits screen',
   guitar: 'the Guitar screen',
   gallery: 'the Gallery',
+  balances: 'the Balances screen',
   usage: 'the Usage screen',
   voice: 'the Voice settings',
   news: 'the release notes',
@@ -120,7 +121,7 @@ export async function spotlight(id: string, alone = false) {
 /** Whether one of the Menu's screens is the one open. The day's cards and the main page are put in place again every time. */
 function isOpen(screen: Screen): boolean {
   const open = session.getState();
-  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, bin: open.bin, visitors: open.visitors, memory: open.memory, jobs: open.jobs, documents: open.documents, consider: open.consider, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, gallery: open.gallery, usage: open.usage, voice: open.voice, news: open.news };
+  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, bin: open.bin, visitors: open.visitors, memory: open.memory, jobs: open.jobs, documents: open.documents, consider: open.consider, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, gallery: open.gallery, balances: open.balances, usage: open.usage, voice: open.voice, news: open.news };
   return flags[screen] === true;
 }
 
@@ -171,6 +172,7 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false, alo
   else if (open === 'habits') session.showHabits(true);
   else if (open === 'guitar') session.showGuitar(true);
   else if (open === 'gallery') session.showGallery(true);
+  else if (open === 'balances') session.showBalances(true);
   else if (open === 'usage') session.showUsage(true);
   else if (open === 'voice') session.showVoice(true);
   else if (open === 'news') session.showNews(true);
