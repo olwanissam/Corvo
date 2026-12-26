@@ -17,6 +17,17 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: "A tidier What's new, Visitors and Usage",
+    changes: [
+      { kind: 'fixed', text: "What's new lit up every release each time it was opened. Only the ones that are new to you are lit now, with some room around their words." },
+      { kind: 'improved', text: "On a phone, each line of What's new has the whole width, with its kind written above it." },
+      { kind: 'improved', text: 'History and Activity name a day the same way: Today, Yesterday, then the weekday and the date, with the year only when it is not this one.' },
+      { kind: 'fixed', text: 'On Visitors, the explanations under three headings were set far in from the edge, like the message of an empty list. On a phone the state of the door and its button no longer squeeze each other.' },
+      { kind: 'fixed', text: 'On Usage, on a phone, a full stop could end up on a line of its own.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'Settings in one place',
     changes: [
       { kind: 'new', text: 'A daily spending limit. Set an amount in Settings and Corvo tells you on Telegram the first time a day goes past it. If you choose so, everything then runs on the cheaper model until the next day. Settings shows what today has cost so far.' },

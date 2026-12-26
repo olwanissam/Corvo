@@ -40,6 +40,20 @@ try {
   await b.press('.menu button', 'Habits');
   await sleep(600);
   check('an entry still opens its screen and closes the menu', (await b.q("[!!$('.habits'), !$('.menu') || $('.menu').dataset.leaving === 'true']")).every(Boolean));
+  if (PART === 'desk') {
+    /* What's new, opened for the first time in this browser: the latest release is marked as new, and only that one is lit. */
+    await b.key('Escape');
+    await sleep(600);
+    await b.press('[data-control=menu]');
+    await sleep(400);
+    await b.press('.menu button', "What's new");
+    await sleep(900);
+    const news = await b.q("({ all: $$('.news section').length, lit: $$('.news section[data-fresh]').length, first: $('.news section')?.hasAttribute('data-fresh'), chips: $$('.news h3 span').length, room: parseFloat(getComputedStyle($('.news section')).paddingLeft) })");
+    check("in What's new only the release that is new is lit, with room around its words", news.all > 20 && news.lit === 1 && news.first === true && news.chips === 1 && news.room >= 10, JSON.stringify(news));
+    await b.shot('menu-desk-news');
+    await b.key('Escape');
+    await sleep(500);
+  }
   if (PART === 'phone') {
     /* A short screen: the menu scrolls rather than running off the bottom. */
     await b.key('Escape');

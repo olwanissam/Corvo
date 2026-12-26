@@ -126,16 +126,18 @@ export function Usage() {
               </div>
               <p className="hint">
                 {ASSISTANT_NAME} thinks with the one picked here, from your next message on. Changing it starts a new conversation. A kind of work can be given a model of its own in{' '}
-                <button
-                  className="link"
-                  onClick={() => {
-                    session.showUsage(false);
-                    session.showSettings(true);
-                  }}
-                >
-                  Settings
-                </button>
-                .
+                <span className="together">
+                  <button
+                    className="link"
+                    onClick={() => {
+                      session.showUsage(false);
+                      session.showSettings(true);
+                    }}
+                  >
+                    Settings
+                  </button>
+                  .
+                </span>
               </p>
             </div>
           )}

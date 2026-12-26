@@ -252,7 +252,7 @@ export function Visitors() {
               ))}
 
               <h3>When you accept a meeting</h3>
-              <p className="hint">
+              <p className="lead">
                 If they gave an email address, the meeting goes on your Google Calendar with a Google Meet link, and Google sends them the invitation. If they gave a phone number, a reminder to call them is set for that time, and the meeting goes on your calendar too, with a Google Meet link for you to send them.
               </p>
               <div className="change calendar" data-calendar={view.calendar}>
@@ -280,7 +280,7 @@ export function Visitors() {
               </div>
 
               <h3>Links</h3>
-              <p className="hint">Each link opens the door for whoever has it. Make one per person or place, so that one can be taken back without the others.</p>
+              <p className="lead">Each link opens the door for whoever has it. Make one per person or place, so that one can be taken back without the others.</p>
               {view.links.map((link) => (
                 <div className="change link" key={link.id} data-id={link.id}>
                   <p>
@@ -320,7 +320,7 @@ export function Visitors() {
               </form>
 
               <h3>What visitors are told about you</h3>
-              <p className="hint">This is all the public assistant knows about you. It sees nothing else of yours.</p>
+              <p className="lead">This is all the public assistant knows about you. It sees nothing else of yours.</p>
               <form
                 className="told"
                 onSubmit={(event) => {

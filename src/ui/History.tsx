@@ -5,16 +5,10 @@ import { POINT_LABELS, type KeyPoint } from '../core/keypoints';
 import { intoTalks, talkId } from '../core/sections';
 import { session } from '../core/session';
 import { usePresence } from './motion';
+import { dayName } from '../core/days';
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-function dayName(iso: string) {
-  const date = new Date(iso);
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86_400_000);
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  return date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-}
 
 const field = (input: unknown, name: string) => {
   const value = (input as Record<string, unknown> | null)?.[name];

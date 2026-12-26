@@ -178,6 +178,10 @@
   {
    "name": "export-unit",
    "file": "t-export-unit.mjs"
+  },
+  {
+   "name": "days",
+   "file": "t-days-unit.mjs"
   }
  ],
  "page": [

@@ -2317,8 +2317,17 @@ body[data-arranging] .board-col {
 }
 
 .news section {
-  padding: 0.2rem 0 0.9rem;
+  margin: 0 -0.75rem;
+  padding: 0.85rem 0.75rem 1rem;
   border-bottom: 1px solid var(--line);
+}
+
+.news section[data-fresh] {
+  border-radius: var(--round-m);
+}
+
+.news section h3 {
+  margin-top: 0;
 }
 
 .news section:last-child {
@@ -2354,7 +2363,7 @@ body[data-arranging] .board-col {
 
 .news li b {
   flex: none;
-  width: 4.6rem;
+  width: 5.2rem;
   font-size: var(--t-caption);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2362,11 +2371,23 @@ body[data-arranging] .board-col {
 }
 
 .news li b[data-kind='improved'] {
-  color: #b9a7ff;
+  color: var(--calendar);
 }
 
 .news li b[data-kind='fixed'] {
-  color: #ffc98a;
+  color: var(--task);
+}
+
+/* On a phone the kind sits above its line, so that the line has the whole width. */
+@media (max-width: 640px) {
+  .news li {
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  .news li b {
+    width: auto;
+  }
 }
 
 /* The morning job search on the Jobs screen. */
@@ -6857,6 +6878,7 @@ body[data-arranging] .board-col {
 
 .visitors .door-state {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   padding: 0.7rem 0.9rem;
@@ -6866,11 +6888,11 @@ body[data-arranging] .board-col {
 
 .visitors .door-state[data-paused='true'],
 .visitors .door-state[data-running='false'] {
-  border-color: rgb(255 157 138 / 0.5);
+  border-color: color-mix(in srgb, var(--wrong) 50%, transparent);
 }
 
 .visitors .door-state p {
-  flex: 1;
+  flex: 1 1 14rem;
   margin: 0;
 }
 
@@ -7758,6 +7780,11 @@ body[data-arranging] .board-col {
 }
 
 /* A way to another screen inside a line of text: reads as a link, is a button. */
+/* The link and the full stop after it stay on one line. */
+.usage .hint .together {
+  white-space: nowrap;
+}
+
 .usage .hint button.link {
   display: inline;
   min-height: 0;

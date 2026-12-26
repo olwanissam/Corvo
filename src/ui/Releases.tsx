@@ -40,7 +40,7 @@ export function Releases() {
 
         <div className="history-body">
           {RELEASES.map((release, index) => (
-            <section key={`${release.date} ${release.title}`} data-fresh={index < fresh} data-id={releaseId(release)} aria-labelledby={`${releaseId(release)}-name`}>
+            <section key={`${release.date} ${release.title}`} data-fresh={index < fresh || undefined} data-id={releaseId(release)} aria-labelledby={`${releaseId(release)}-name`}>
               <h3>
                 {day(release.date)}
                 {index < fresh && <span>new</span>}

@@ -72,7 +72,7 @@ export function Ideas() {
         </div>
 
         <form className="memory-add" onSubmit={add}>
-          <input value={text} onChange={(event) => setText(event.target.value)} placeholder={`Add something to build for ${ASSISTANT_NAME}`} aria-label={`Something to build for ${ASSISTANT_NAME}`} maxLength={600} />
+          <input value={text} onChange={(event) => setText(event.target.value)} placeholder={`Add an idea for ${ASSISTANT_NAME}`} aria-label={`Something to build for ${ASSISTANT_NAME}`} maxLength={600} />
           <button type="submit" disabled={!text.trim()}>
             Add
           </button>

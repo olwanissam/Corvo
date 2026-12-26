@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ACTOR_NAMES, activityLog, type Activity as Entry, type Actor } from '../core/activity';
 import { session } from '../core/session';
 import { usePresence } from './motion';
+import { dayName } from '../core/days';
 
 const FILTERS: { name: string; by: Actor[] | null }[] = [
   { name: 'Everything', by: null },
@@ -12,15 +13,6 @@ const FILTERS: { name: string; by: Actor[] | null }[] = [
 ];
 
 const clock = (at: string) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-function dayName(at: string) {
-  const day = new Date(at);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (day.toDateString() === today.toDateString()) return 'Today';
-  if (day.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-}
 
 /** Every change made to what the assistant keeps, by whom and when, newest first. */
 export function Activity() {

@@ -67,10 +67,16 @@ for (const [name, width, height] of [['desktop', 1440, 900], ['phone', 390, 844]
   said = await voice(b, `open usage id:${ids.fact}`);
   check('an id where nothing can be highlighted is refused', /Nothing on usage has the id/.test(said.said ?? '') && (await screen(b)).open.join() === 'ideas', said.said);
 
-  for (const [word, cls] of [['history', 'history'], ['activity', 'activity'], ['usage', 'usage'], ['voice', 'voice'], ['news', 'news'], ['ideas', 'ideas']]) {
+  for (const [word, cls] of [['history', 'history'], ['activity', 'activity'], ['usage', 'usage'], ['voice', 'settings'], ['news', 'news'], ['ideas', 'ideas']]) {
     await voice(b, `open ${word}`);
     s = await screen(b);
-    check(`"open ${word}" shows that screen and only that`, s.open.length === 1 && (s.open[0] === cls || s.open[0].includes(cls)), s.open.join());
+    check(`"open ${word}" shows ${word === cls ? 'that screen' : 'the ' + cls + ' screen'} and only that`, s.open.length === 1 && (s.open[0] === cls || s.open[0].includes(cls)), s.open.join());
+    if (word === 'voice') {
+      /* The voice settings are a part of Settings now: asked for by their old name, Settings opens with that part in view. */
+      await sleep(900);
+      const at = await b.q("(() => { const part = $('.settings section.voice'); const body = part?.closest('.history-body'); if (!part || !body) return null; const p = part.getBoundingClientRect(); const o = body.getBoundingClientRect(); return { top: Math.round(p.top - o.top), room: Math.round(o.height) }; })()");
+      check('and it opens at the voice settings', !!at && at.top >= -4 && at.top < at.room / 2, JSON.stringify(at));
+    }
   }
 
   said = await voice(b, `open today id:${ids.task}`);
