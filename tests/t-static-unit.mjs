@@ -38,6 +38,9 @@ try {
     const robots = await get('/robots.txt', null);
     const page = await get('/', 'gzip');
     const api = await get('/api/items', null);
+    const health = await get('/healthz', null);
+    const told = JSON.parse(health.body.toString());
+    check('asked whether it is up, it says so and which version, signed in or not', health.status === 200 && told.ok === true && told.version === JSON.parse(readFileSync(`${APP}/package.json`, 'utf8')).version && typeof told.commit === 'string' && health.headers['cache-control'] === 'no-store', health.body.toString());
     check('search engines are told to stay out of the private app: a robots file that closes everything', robots.status === 200 && robots.body.toString() === 'User-agent: *\nDisallow: /\n', robots.body.toString());
     check('and a header on the page, on a file and on an answer of the server', [robots, page, api].every((answer) => answer.headers['x-robots-tag'] === 'noindex, nofollow') && /<meta name="robots" content="noindex, nofollow"/.test(readFileSync(`${APP}/index.html`, 'utf8')), `${page.headers['x-robots-tag']} | ${api.headers['x-robots-tag']}`);
   }

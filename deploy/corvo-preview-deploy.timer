@@ -1,0 +1,12 @@
+# Looks for a new commit to preview once a minute. See corvo-preview-deploy.service.
+
+[Unit]
+Description=Look for a newer commit of Corvo to preview every minute
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

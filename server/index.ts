@@ -5,6 +5,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleApi } from './api.ts';
 import { guard } from './auth.ts';
+import { running } from './running.ts';
 import { startTelegram } from './telegram.ts';
 import { startNews } from './news.ts';
 import { startVisitors } from './visitors.ts';
@@ -53,6 +54,8 @@ createServer(async (req, res) => {
   /* The app is its owner's alone: nothing of it belongs in a search engine, the sign-in page included. */
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   if ((req.url ?? '').split('?')[0] === '/robots.txt') return void res.writeHead(200, { 'Content-Type': 'text/plain' }).end('User-agent: *\nDisallow: /\n');
+  /* Up, and which code: asked by the deploy after a restart, and by anything that watches from outside. */
+  if ((req.url ?? '').split('?')[0] === '/healthz') return void res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ ok: true, ...running }));
   if (guard(req, res) || handleApi(req, res)) return;
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
 

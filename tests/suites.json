@@ -278,14 +278,12 @@
   {
    "name": "tour-c1",
    "file": "t-tour-page.mjs",
-   "part": "c1",
-   "needsFile": "mic.wav"
+   "part": "c1"
   },
   {
    "name": "tour-c2",
    "file": "t-tour-page.mjs",
-   "part": "c2",
-   "needsFile": "mic.wav"
+   "part": "c2"
   },
   {
    "name": "tour-d",
@@ -494,14 +492,14 @@
    "env": {
     "SETTLE": "6000"
    },
-   "timeout": 560
+   "timeout": 560,
+   "shard": 6
   },
   {
    "name": "ears",
    "file": "t-ears-page.mjs",
    "part": "-",
-   "before": "start-carry.sh",
-   "needsFile": "mic.wav"
+   "before": "start-carry.sh"
   }
  ]
 }

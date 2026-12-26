@@ -5,7 +5,9 @@ const V = process.env.TEST_WORK;
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'pass' : 'FAIL'}  ${name}${detail !== '' ? `  (${detail})` : ''}`); };
 const door = (path) => fetch(`http://127.0.0.1:5196${path}`).then((r) => r.text());
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+/* The wake word needs its model files (.wake/, not in the repository). Without them it cannot start listening, and the checks that it is listening are left out. */
+const HEARS = existsSync(`${V}/app/.wake/melspectrogram.onnx`);
 let serverPid = null;
 const stopServer = () => { if (serverPid) { try { process.kill(serverPid); } catch {} serverPid = null; } };
 const restart = () => { stopServer(); execSync(`sleep 1; bash ${V}/start-control.sh; sleep 5`, { shell: '/bin/bash' }); serverPid = Number(readFileSync(`${V}/server-control.pid`, 'utf8').trim()); };
@@ -141,7 +143,8 @@ if (!only || only === 'sound') {
   const b = await browser({ port: 9653, mic: `${V}/silence.wav` });
   await b.open({ 'companion.voice': 'on', 'companion.voiceSettings': JSON.stringify({ talk: 'tap', pause: 1800, interrupt: false, delay: 0, wake: true }) });
   for (let i = 0; i < 40 && (await b.q(`$('.composer .mic').dataset.wake`)) !== 'true'; i++) await sleep(150);
-  check('the wake word is on to begin with', (await b.q(`$('.composer .mic').dataset.wake`)) === 'true');
+  if (!HEARS) console.log('note  no wake word model here (.wake/), so whether it is listening is not checked');
+  if (HEARS) check('the wake word is on to begin with', (await b.q(`$('.composer .mic').dataset.wake`)) === 'true');
   const muted = () => b.q(`localStorage.getItem('companion.voice')`);
   const played = async () => (await b.t('__t.sources')).filter((x) => !x.loop && x.start !== null).length;
 
@@ -171,7 +174,7 @@ if (!only || only === 'sound') {
   await sleep(1500);
   check('"stop listening" is answered, and then he no longer listens', !(await b.view()).live && !(await b.view()).armed && (await b.t('__t.sr.live === null')), JSON.stringify({ live: (await b.view()).live, sr: await b.t('__t.sr.live === null') }));
   check('he is told the ways back, the wake word among them because the page said it is on', /To talk to you again they press the microphone button, or say "Hey Jarvis"; typing still reaches you\./.test(said.said ?? ''), said.said);
-  check('the wake word is still listening', (await b.q(`$('.composer .mic').dataset.wake`)) === 'true');
+  if (HEARS) check('the wake word is still listening', (await b.q(`$('.composer .mic').dataset.wake`)) === 'true');
 
   said = await tell(b, 'start listening');
   for (let i = 0; i < 40 && !(await b.view()).live; i++) await sleep(150);
@@ -183,7 +186,7 @@ if (!only || only === 'sound') {
   check('he is not told of a wake word that is off', !/or say "Hey Jarvis"/.test(said.said ?? '') && /The wake word is off\./.test(said.said ?? ''), said.said);
   said = await tell(b, 'wake word on');
   for (let i = 0; i < 40 && (await b.q(`$('.composer .mic').dataset.wake`)) !== 'true'; i++) await sleep(150);
-  check('"wake word on" switches it back on', (await b.q(`$('.composer .mic').dataset.wake`)) === 'true' && /saying "Hey Jarvis" starts a conversation/.test(said.said ?? ''), said.said);
+  check('"wake word on" switches it back on', (!HEARS || (await b.q(`$('.composer .mic').dataset.wake`)) === 'true') && /saying "Hey Jarvis" starts a conversation/.test(said.said ?? ''), said.said);
   console.log(b.errors.length ? 'page messages:\n' + b.errors.join('\n') : 'no page errors');
   failed += b.errors.length;
   await b.close();

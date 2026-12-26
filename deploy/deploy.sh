@@ -4,9 +4,16 @@
 # checks, rebuild it and restart the service. Run every minute by
 # corvo-deploy.timer, in the folder the app runs from.
 #
+# The new page is built beside the one being served and the two are swapped
+# when it is done, so the page is whole at every moment. After the restart
+# the app is asked which commit it is running (/healthz), and only that
+# commit's answer counts as back up.
+#
 # It does nothing unless the branch on GitHub has moved. A commit is taken
-# only when every check GitHub ran for it has passed (.github/workflows), so
-# one that fails, or was never checked, stays out. When the build fails or the
+# only when every run of the checking workflow for it has passed
+# (.github/workflows/check.yml), so one that fails, or was never checked,
+# stays out. Other workflows (the release, the look from outside) have no say:
+# a site that is down must not keep out the commit that would mend it. When the build fails or the
 # app does not come back up, the copy returns to the commit it was on, that
 # commit is restarted, and the new one is not tried again; the next push is.
 # Each update that goes in, and each that does not, is told on Telegram when
@@ -18,6 +25,7 @@
 # of it. Settings, all optional, from the unit or the shell:
 #   DEPLOY_BRANCH (master), DEPLOY_SERVICE (corvo), DEPLOY_PORT (5180),
 #   DEPLOY_WAIT_MINUTES (20: a commit still unchecked after this long is told of),
+#   DEPLOY_WORKFLOW (check.yml: the workflow whose runs decide),
 #   GITHUB_TOKEN (only for a private repository, or to be asked less sparingly).
 
 set -euo pipefail
@@ -31,6 +39,7 @@ main() {
   SERVICE=${DEPLOY_SERVICE:-corvo}
   PORT=${DEPLOY_PORT:-5180}
   WAIT_MINUTES=${DEPLOY_WAIT_MINUTES:-20}
+  WORKFLOW=${DEPLOY_WORKFLOW:-check.yml}
   STATE=.deploy
   mkdir -p "$STATE"
 
@@ -78,28 +87,30 @@ main() {
     return 0
   }
 
-  # What GitHub made of the commit: passed, pending, none (no check has started), failed with the names,
-  # or unknown when the answer is not a list of checks at all.
+  # What GitHub made of the commit: passed, pending, none (no check has started), failed with how it ended,
+  # or unknown when the answer is not a list of runs at all.
   repo=$(git remote get-url origin | sed -E 's#^(https://github\.com/|git@[^:]+:)##; s#\.git$##')
   auth=()
   [ -n "${GITHUB_TOKEN:-}" ] && auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
   # -L: a repository that was renamed or moved answers with its new address.
-  if ! runs=$(curl -fsSL -m 20 -H 'Accept: application/vnd.github+json' "${auth[@]}" "https://api.github.com/repos/$repo/commits/$want/check-runs?per_page=100"); then
+  if ! runs=$(curl -fsSL -m 20 -H 'Accept: application/vnd.github+json' "${auth[@]}" "https://api.github.com/repos/$repo/actions/runs?head_sha=$want&per_page=100"); then
     once "GitHub could not be asked about $(short "$want"); trying again"
     waiting "GitHub could not be asked about its checks"
     exit 0
   fi
-  verdict=$(node -e '
+  verdict=$(WORKFLOW="$WORKFLOW" node -e '
     let runs;
     try {
-      runs = JSON.parse(require("fs").readFileSync(0, "utf8")).check_runs;
+      runs = JSON.parse(require("fs").readFileSync(0, "utf8")).workflow_runs;
     } catch {}
     if (!Array.isArray(runs)) {
       console.log("unknown");
       process.exit(0);
     }
+    /* Only the checking workflow counts, and a run that was called off for a newer one of the same commit says nothing. */
+    runs = runs.filter((run) => String(run.path ?? "").split("@")[0].endsWith("/" + process.env.WORKFLOW));
     const bad = runs.filter((run) => run.status === "completed" && !["success", "skipped", "neutral"].includes(run.conclusion));
-    if (bad.length > 0) console.log("failed: " + bad.map((run) => run.name).join(", "));
+    if (bad.length > 0) console.log("failed: " + [...new Set(bad.map((run) => run.conclusion))].join(", "));
     else if (runs.length === 0) console.log("none");
     else console.log(runs.every((run) => run.status === "completed") ? "passed" : "pending");
   ' <<< "$runs")
@@ -119,19 +130,35 @@ main() {
       cp package-lock.json "$STATE/lock"
     fi
   }
-  # Up, and answering: signed out it answers 401, which is as good as 200 here.
+  # Up, and running the commit named: the app says which one it started on. The old server may still
+  # be the one answering for a moment after the restart, so anything else is not an answer yet.
   healthy() {
+    local body
     for _ in $(seq 1 40); do
-      code=$(curl -s -o /dev/null -m 3 -w '%{http_code}' "http://127.0.0.1:$PORT/api/items" || true)
-      if [ "$code" = 200 ] || [ "$code" = 401 ]; then return 0; fi
+      body=$(curl -s -m 3 "http://127.0.0.1:$PORT/healthz" || true)
+      case "$body" in *"\"commit\":\"$1\""*) return 0 ;; esac
       sleep 1
     done
     return 1
   }
+  # Build beside the page being served, starting from a copy of it (a page opened before the update still
+  # asks for the files of the build it came from), then swap. A commit from before BUILD_OUT builds in place.
+  build() {
+    if ! grep -q BUILD_OUT vite.config.ts; then
+      npm run build
+      return
+    fi
+    rm -rf dist.next dist.old
+    if [ -d dist ]; then cp -a dist dist.next || return 1; fi
+    BUILD_OUT=dist.next npm run build || return 1
+    if [ -d dist ]; then mv dist dist.old || return 1; fi
+    mv dist.next dist || return 1
+    rm -rf dist.old
+  }
   back() {
     log "going back to $(short "$have")"
     git reset --quiet --hard "$have"
-    install && npm run build && systemctl --user restart "$SERVICE" || log "the earlier commit could not be brought back up by itself"
+    install && build && systemctl --user restart "$SERVICE" || log "the earlier commit could not be brought back up by itself"
     systemctl --user try-restart "$SERVICE-hello" 2>/dev/null || true
     reject "$*"
     exit 1
@@ -140,21 +167,29 @@ main() {
   log "taking $(short "$want"): $(git log -1 --format=%s "$want")"
   git merge --quiet --ff-only "$want"
   install || back "what it needs could not be installed"
-  npm run build || back "it did not build"
+  build || back "it did not build"
   systemctl --user restart "$SERVICE"
-  healthy || back "the app did not come back up with it"
+  healthy "$want" || back "the app did not come back up with it"
   # The public door for visitors, where it is installed, runs the same code and is restarted with it.
   systemctl --user try-restart "$SERVICE-hello" 2>/dev/null || true
   echo "$want" > "$STATE/deployed"
   rm -f "$STATE/said"
   log "running $(short "$want")"
+  # A change to the database is run by hand (supabase/migrations), so an update that brings one says so.
+  migrations=$(git diff --name-only --diff-filter=A "$have" "$want" -- supabase/migrations | sed 's#.*/##' | paste -sd, - | sed 's/,/, /g')
+  todo=""
+  if [ -n "$migrations" ]; then
+    todo="
+It brings a change to the database, to be run by hand: $migrations."
+    log "brings a change to the database to run by hand: $migrations"
+  fi
   # What went in, oldest first: one line for a single commit, a list for several.
   count=$(git rev-list --count "$have..$want")
   if [ "$count" = 1 ]; then
-    tell "Updated and running again: $(git log -1 --format=%s "$want") ($(short "$want"))."
+    tell "Updated and running again: $(git log -1 --format=%s "$want") ($(short "$want")).$todo"
   else
     tell "Updated and running again with $count changes, now at $(short "$want"):
-$(git log --reverse --format='- %s' "$have..$want" | head -20)"
+$(git log --reverse --format='- %s' "$have..$want" | head -20)$todo"
   fi
 }
 

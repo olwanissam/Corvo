@@ -3,11 +3,13 @@
  * Runs the test suites, each against a brand-new copy of the app with an empty data folder.
  *
  *   node tests/run.mjs unit              the server-side suites (no browser)
- *   node tests/run.mjs page              the browser suites (needs `npm run build` first, and google-chrome)
+ *   node tests/run.mjs page              the browser suites (needs google-chrome)
  *   node tests/run.mjs all               both
  *   node tests/run.mjs page --shard 2/6  the second sixth of them, for running in parallel jobs
  *   node tests/run.mjs --only topics-desk,topics-phone
  *   node tests/run.mjs --list
+ *
+ * Build first (`npm run build`): the browser suites open the built page, and one server-side suite reads it.
  *
  * Nothing here talks to a model or to any service outside the machine: each suite brings a pretend model
  * (the preload-*.mjs files) and made-up data. The copies, the servers' logs, the screenshots and each
@@ -58,7 +60,9 @@ if (value('--shard')) {
     console.error('--shard takes i/n, such as 2/6');
     process.exit(2);
   }
-  suites = suites.filter((_, at) => at % n === i - 1);
+  /* Dealt out in turn, except a suite that names its share: the longest one is put where the others are short. */
+  let at = 0;
+  suites = suites.filter((s) => (s.shard ? (s.shard - 1) % n : at++ % n) === i - 1);
 }
 if (flag('--list')) {
   for (const s of suites) console.log(`${s.kind}  ${s.name}  ${s.file}${s.part && s.part !== '-' ? '  ' + s.part : ''}`);
@@ -67,7 +71,7 @@ if (flag('--list')) {
 
 /* The work folder holds a copy of these files, so that a test finds its helpers, its start scripts and the copies of the app side by side. */
 mkdirSync(join(WORK, 'shots'), { recursive: true });
-for (const file of readdirSync(HERE)) if (/\.(mjs|sh|json|wav)$/.test(file) && file !== 'run.mjs') copyFileSync(join(HERE, file), join(WORK, file));
+for (const file of readdirSync(HERE)) if (/\.(mjs|sh|json)$/.test(file) && file !== 'run.mjs') copyFileSync(join(HERE, file), join(WORK, file));
 const app = join(WORK, 'app');
 try {
   if (lstatSync(app).isSymbolicLink()) unlinkSync(app);
@@ -80,12 +84,26 @@ if (!existsSync(join(WORK, 'silence.wav'))) {
   wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
   writeFileSync(join(WORK, 'silence.wav'), wav);
 }
+if (!existsSync(join(WORK, 'mic.wav'))) {
+  /*
+   * A minute of microphone for the voice detector: twelve seconds of nothing, four and a half of a person
+   * talking, then nothing again. The talking is speech.wav, a sentence in a synthetic voice (Piper), so no
+   * one's recording is in the repository.
+   */
+  const speech = readFileSync(join(HERE, 'speech.wav'));
+  const said = speech.subarray(44);
+  const lead = 576001 * 2, whole = 2954454 * 2;
+  const header = Buffer.from(speech.subarray(0, 44));
+  header.writeUInt32LE(36 + whole, 4);
+  header.writeUInt32LE(whole, 40);
+  writeFileSync(join(WORK, 'mic.wav'), Buffer.concat([header, Buffer.alloc(lead), said, Buffer.alloc(whole - lead - said.length)]));
+}
 if (!existsSync(join(ROOT, 'node_modules'))) {
   console.error('Nothing is installed here yet: run npm ci first.');
   process.exit(2);
 }
-if (suites.some((s) => s.kind === 'page') && !existsSync(join(ROOT, 'dist', 'index.html'))) {
-  console.error('The browser suites open the built page: run npm run build first.');
+if (!existsSync(join(ROOT, 'dist', 'index.html'))) {
+  console.error('The suites use the built page: run npm run build first.');
   process.exit(2);
 }
 
@@ -129,7 +147,7 @@ async function attempt(suite) {
   const lines = text.split('\n');
   const pass = lines.filter((l) => l.startsWith('pass')).length;
   const fail = lines.filter((l) => l.startsWith('FAIL')).length;
-  const clean = !late && fail === 0 && lines.some((l) => l === 'ALL PASS');
+  const clean = !late && fail === 0 && lines.some((l) => l.startsWith('ALL PASS'));
   if (clean && flag('--clean')) {
     const dir = resolve(WORK, copy);
     if (dir.startsWith(WORK + sep) && /^(un|fin)_/.test(basename(dir))) rmSync(dir, { recursive: true, force: true });

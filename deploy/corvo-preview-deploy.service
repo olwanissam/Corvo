@@ -1,0 +1,20 @@
+# One look at the checkout the preview runs from: when it has a new commit, rebuild it and restart
+# the preview (deploy/preview.sh). Started every minute by corvo-preview-deploy.timer.
+#
+# WorkingDirectory and ExecStart name the checkout of the branch being previewed; change both if
+# yours is somewhere else.
+#
+#   cp deploy/corvo-preview-deploy.service deploy/corvo-preview-deploy.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now corvo-preview-deploy.timer
+#
+# Logs: journalctl --user -u corvo-preview-deploy -n 50
+
+[Unit]
+Description=Bring the preview of Corvo up to the newest commit of its checkout
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/workspace/companion-dev
+ExecStart=%h/workspace/companion-dev/deploy/preview.sh
+TimeoutStartSec=15min

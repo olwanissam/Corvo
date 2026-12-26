@@ -1,8 +1,16 @@
-# A version tag pushed here (v1.2.3) becomes a release on GitHub, with the tag's own message as its notes.
-# The tag is put on a commit once it is running in production (see "Release notes" in the README).
+# A version becomes a release on GitHub by itself. When the checks have passed for a commit on
+# master and the version in package.json has no tag yet, that commit is tagged v<version> and
+# released, with the entries added to the release notes (src/core/releases.ts) since the version
+# before as its notes (deploy/notes.mjs). The server takes the same commit within a minute or two.
+#
+# A version tag pushed by hand (v1.2.3) is released as well, with the tag's own message as the notes.
 name: Release
 
 on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+    branches: [master]
   push:
     tags: ['v*.*.*']
 
@@ -10,8 +18,43 @@ permissions:
   contents: write
 
 jobs:
+  version:
+    name: Tag and release a new version
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Release the version in package.json, unless it has been
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if git rev-parse --quiet --verify "refs/tags/$tag" > /dev/null; then
+            echo "$tag is already released." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Only the tip of master is released: an older commit of a push that has since been followed is passed over.
+          if [ "$(git rev-parse origin/master)" != "$SHA" ]; then
+            echo "master has moved on from $SHA; the newer commit's run decides." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          last=$(git tag --list 'v*.*.*' --sort=-version:refname | head -1)
+          node deploy/notes.mjs $last > notes.md
+          gh release create "$tag" --target "$SHA" --title "$tag" --notes-file notes.md
+          echo "Released $tag." >> "$GITHUB_STEP_SUMMARY"
+
   release:
     name: Publish the release
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

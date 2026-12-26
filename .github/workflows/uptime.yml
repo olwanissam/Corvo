@@ -1,0 +1,54 @@
+# A look at the app from outside the machine it runs on, every quarter of an hour. The watchdog on
+# the server (deploy/watch.sh) cannot say that the machine itself is off or cut off from the
+# network; this can. When an address does not answer, the run fails and GitHub sends its usual
+# email about a failed workflow to whoever last changed this file's schedule.
+#
+# The addresses are kept out of the repository: put them, separated by spaces, in a repository
+# secret named UPTIME_URLS (Settings, Secrets and variables, Actions). Without it nothing is asked.
+# A secret, not a variable, so that the addresses are starred out in the public log.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  ask:
+    name: Is it answering?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          URLS: ${{ secrets.UPTIME_URLS }}
+        run: |
+          if [ -z "$URLS" ]; then
+            echo "No addresses to ask: the UPTIME_URLS secret is not set." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          down=0
+          n=0
+          for url in $URLS; do
+            n=$((n + 1))
+            ok=no
+            # Three tries a few seconds apart: one miss is a restart for an update, not an outage.
+            for try in 1 2 3; do
+              code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$url" || true)
+              # Signed out, the app answers 401, which is as good as 200 here.
+              case "$code" in 200|401) ok=yes; break ;; esac
+              sleep 20
+            done
+            if [ "$ok" = yes ]; then
+              echo "Address $n is answering."
+            else
+              echo "::error::Address $n is not answering (last answer: $code)."
+              down=1
+            fi
+          done
+          exit $down

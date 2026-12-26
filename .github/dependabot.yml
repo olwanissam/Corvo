@@ -1,0 +1,21 @@
+# Updates to what the app is built from, proposed as pull requests that go through the same checks
+# as any other change. Once a week, the small ones together in one pull request so that they do not
+# pile up; a new major version of a package comes on its own, to be looked at.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: saturday
+    open-pull-requests-limit: 3
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2

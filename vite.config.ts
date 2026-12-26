@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants as zlib, gzip } from 'node:zlib';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
@@ -99,11 +99,14 @@ async function clearOld(folder: string): Promise<void> {
 }
 
 let building = false;
+/* Where the build is written: dist, or the folder named by BUILD_OUT (the deploy builds beside the page being served). */
+let builtIn = join(process.cwd(), 'dist');
 
 const api: Plugin = {
   name: 'companion-api',
   configResolved(config) {
     building = config.command === 'build';
+    builtIn = resolve(config.root, config.build.outDir);
   },
   async configureServer(server) {
     server.middlewares.use(await middleware());
@@ -123,11 +126,11 @@ const api: Plugin = {
   },
   async closeBundle() {
     if (!building) return;
-    const out = join(process.cwd(), 'dist', 'vad');
+    const out = join(builtIn, 'vad');
     await mkdir(out, { recursive: true });
     await Promise.all(Object.entries(VAD_FILES).map(([name, [folder]]) => copyFile(join(folder, name), join(out, name))));
-    await clearOld(join(process.cwd(), 'dist', 'assets'));
-    await compress(join(process.cwd(), 'dist'));
+    await clearOld(join(builtIn, 'assets'));
+    await compress(builtIn);
   },
 };
 
@@ -145,7 +148,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), api],
-    build: { emptyOutDir: false },
+    build: { emptyOutDir: false, outDir: process.env.BUILD_OUT || 'dist' },
     server: { port: 5180, allowedHosts },
     preview: { allowedHosts },
   };
