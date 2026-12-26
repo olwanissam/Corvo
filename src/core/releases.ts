@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'Speaking over Corvo on a phone, as an experiment',
+    changes: [
+      { kind: 'new', text: 'On a phone, Settings, Voice now offers "Stop talking when I speak" as an experiment, switched off until you tick it. While Corvo answers, the phone listens for your voice. When it hears you he pauses and listens.' },
+      { kind: 'new', text: 'If nothing was said after all, because it was a noise or his own voice from the loudspeaker, he carries on where he stopped within a few seconds, instead of losing the reply.' },
+      { kind: 'improved', text: 'What to expect: your first word or two may be missed while the microphone changes hands, so keep talking or say it again. The phone shows its microphone as in use and may play him more quietly. Headphones help. Tapping the microphone still stops him at once.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'A personality for Corvo: Classic, Gen Z or Millennial',
     changes: [
       { kind: 'new', text: 'Settings has a Personality part, where you pick how Corvo talks to you. Classic is him as he has been. Gen Z is casual, quick and deadpan, with the slang of people in their twenties. Millennial is upbeat, wry and a bit self-aware. Each shows a line said in it.' },

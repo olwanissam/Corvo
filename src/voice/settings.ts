@@ -20,6 +20,8 @@ export interface VoiceSettings {
   fill: boolean;
   /** On an iPhone, play the voice as music and video are played, so that the silent switch does not silence it. */
   loud: boolean;
+  /** On a phone, an experiment: open the microphone while the assistant answers, so that it can be spoken over there too. */
+  overPhone: boolean;
 }
 
 export const PAUSES = [
@@ -31,7 +33,7 @@ export const PAUSES = [
 export const MAX_DELAY_MS = 1000;
 
 const STORAGE_KEY = 'companion.voiceSettings';
-const DEFAULTS: VoiceSettings = { talk: 'tap', pause: 1800, interrupt: true, delay: 0, wake: false, first: true, standby: true, fill: true, loud: false };
+const DEFAULTS: VoiceSettings = { talk: 'tap', pause: 1800, interrupt: true, delay: 0, wake: false, first: true, standby: true, fill: true, loud: false, overPhone: false };
 
 function load(): VoiceSettings {
   try {
@@ -46,6 +48,7 @@ function load(): VoiceSettings {
       standby: typeof kept.standby === 'boolean' ? kept.standby : DEFAULTS.standby,
       fill: typeof kept.fill === 'boolean' ? kept.fill : DEFAULTS.fill,
       loud: kept.loud === true,
+      overPhone: kept.overPhone === true,
     };
   } catch {
     return DEFAULTS;

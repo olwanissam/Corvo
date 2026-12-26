@@ -13,16 +13,20 @@
  * the first time it is needed, from this app's own server.
  */
 
+import { voiceSettings } from './settings';
+
 /** Where the detector's files are served from; see `vite.config.ts`. */
 const ASSETS = '/vad/';
 /**
  * How sure the detector must be that a frame is speech. Stricter than its
  * default, because a false alarm here cuts the assistant off mid-sentence.
  */
-const SPEECH = 0.6;
+const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+/* Stricter still on a phone, whose loudspeaker sits beside its microphone: more of his own voice gets back in. */
+const SPEECH = PHONE ? 0.75 : 0.6;
 const NOT_SPEECH = 0.4;
 /** This much speech must be heard before it counts as someone talking, so that a cough or a door does not. */
-const CONFIRM_MS = 250;
+const CONFIRM_MS = PHONE ? 400 : 250;
 /** A voice is taken to have stopped after this much quiet. */
 const RELEASE_MS = 500;
 /** How often starting the detector is tried before it is given up for this reply, and the wait between tries. One request that fails on the way should not leave a whole reply that cannot be spoken over. */
@@ -35,14 +39,27 @@ const REFUSED = ['NotAllowedError', 'NotFoundError', 'SecurityError'];
 const WORKLET = 'vad.worklet.bundle.min.js';
 const FILES = ['silero_vad_v5.onnx', WORKLET, 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'];
 
-const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-
+/** A page not served over HTTPS (or from localhost) gets no microphone at all. */
+const possible = window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia) && typeof AudioWorkletNode === 'function';
 /**
- * Whether this browser can keep a microphone open beside the speech
- * recogniser. Phones cannot share the microphone between the two, and a
- * page not served over HTTPS (or from localhost) gets no microphone at all.
+ * Whether the detector may be used here. A computer keeps a microphone open
+ * for it beside the speech recogniser. A phone gives its microphone to one
+ * listener at a time, so there it is an experiment the user switches on:
+ * the detector has the microphone only while the assistant answers, and
+ * lets go of it before the recogniser starts (see `conversation.ts`).
  */
-const available = !PHONE && window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia) && typeof AudioWorkletNode === 'function';
+const available = () => possible && (!PHONE || voiceSettings.get().overPhone);
+
+/* An iPhone hears through the microphone only when the page's sound is of the kind that both plays and records. */
+const audioSession = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+function sessionAs(kind: 'play-and-record' | 'auto') {
+  if (!PHONE || !audioSession) return;
+  try {
+    if (audioSession.type !== kind) audioSession.type = kind;
+  } catch {
+    /* Not a kind this phone knows. */
+  }
+}
 
 interface Detector {
   destroy(): Promise<void>;
@@ -138,14 +155,23 @@ window.addEventListener('keydown', wake, true);
  * need it, asked for a file that was no longer there: its replies could not
  * be spoken over until the page was loaded again, and nothing said so.
  */
-if (available) setTimeout(() => void loadDetector().catch(() => {}), 4000);
+if (available()) setTimeout(() => void loadDetector().catch(() => {}), 4000);
+/* Switched on later, on a phone: fetched then, so that the first reply after it can already be spoken over. */
+voiceSettings.subscribe(() => PHONE && available() && void loadDetector().catch(() => {}));
 
 export const ears = {
-  available,
+  /** Whether the detector may be used here, now. */
+  get available() {
+    return available();
+  },
+  /** A phone that could run it: the experiment can be offered. */
+  offered: PHONE && possible,
+  /** Here the microphone goes to one listener at a time. */
+  phone: PHONE,
 
   /** Open the microphone and start listening for a voice. Resolves false when that cannot be done. */
   open(): Promise<boolean> {
-    if (!available) return Promise.resolve(false);
+    if (!available()) return Promise.resolve(false);
     if (opening) return opening;
     const mine = ++generation;
     const once = async (last: boolean): Promise<boolean | 'again'> => {
@@ -153,6 +179,7 @@ export const ears = {
       let vad: Detector | null = null;
       let sound: AudioContext | null = null;
       try {
+        sessionAs('play-and-record');
         tracks = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
         await fetchDetectorFiles();
         const { MicVAD } = await loadDetector();
@@ -261,6 +288,7 @@ export const ears = {
     generation++;
     opening = null;
     voiced = false;
+    if (stream || detector) sessionAs('auto');
     release(stream, detector, context);
     stream = null;
     detector = null;
@@ -276,7 +304,7 @@ export const ears = {
    * Asking starts the count again.
    */
   report(): string {
-    if (!available) return 'not possible here';
+    if (!available()) return 'not possible here';
     if (!detector) return opening ? 'opening' : problem ? `failed ${problem}` : 'closed';
     const said = `open ${context?.state ?? 'unknown'} ${frames} frames peak ${Math.round(peak * 100)}${plain ? ` in the page after ${problem}` : ''}`;
     frames = 0;

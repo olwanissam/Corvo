@@ -47,6 +47,8 @@ export interface ListenOptions {
   pause: number;
   /** Start quiet: listen, but report nothing and never finish, until `begin()`. Used while the assistant is talking. */
   quiet?: boolean;
+  /** Give up when no word has been heard this many milliseconds after starting. Used where a reply waits, paused, to learn whether anything is being said. */
+  within?: number;
   /** Whether a voice can be heard right now, when something can tell. The message is not finished while one can. */
   voiced?: () => boolean;
   /** How the message came to its end, in numbers only, for finding out why one was cut short. */
@@ -158,6 +160,7 @@ export function listen(options: ListenOptions): Listening {
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
   let startTimer: ReturnType<typeof setTimeout> | undefined;
+  let withinTimer: ReturnType<typeof setTimeout> | undefined;
   /** When a voice was last heard, for as long as something can tell. */
   let lastVoiceAt = 0;
   const sampling = options.voiced ? setInterval(() => options.voiced!() && (lastVoiceAt = Date.now()), 150) : undefined;
@@ -174,6 +177,7 @@ export function listen(options: ListenOptions): Listening {
     clearTimeout(pauseTimer);
     clearTimeout(closeTimer);
     clearTimeout(startTimer);
+    clearTimeout(withinTimer);
   };
 
   const deliver = () => {
@@ -370,6 +374,8 @@ export function listen(options: ListenOptions): Listening {
   };
 
   start();
+  /* Nothing may be being said at all: whoever asked is waiting to find out, and not for long. */
+  if (options.within && !quiet) withinTimer = setTimeout(() => !said() && finish('first'), options.within);
 
   return {
     stop: () => finish('stop'),

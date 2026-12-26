@@ -19,6 +19,14 @@ import { speaker } from './speaker';
  * Hold to talk listens only while the button is held and sends on release.
  * Nothing is open in between, so there the assistant is interrupted by
  * pressing the button.
+ *
+ * A phone gives its microphone to one listener at a time, so there speaking
+ * over the assistant is an experiment the user switches on. While it
+ * answers, only the voice detector has the microphone. When a voice is
+ * heard the reply is paused, not dropped, the detector lets go, and the
+ * recogniser takes what is said. If that turns out to be nothing (the
+ * assistant's own voice from the loudspeaker, a noise), the reply carries
+ * on from where it stopped.
  */
 
 export interface ConversationState {
@@ -40,7 +48,7 @@ interface Ear {
    * word for the tour ("slower", "go back") and not a message. This is the
    * last the user heard of the reply, should it turn out to be a message.
    */
-  aside?: { heard: string; paused: boolean };
+  aside?: { heard: string; paused: boolean; tour: boolean };
 }
 
 /**
@@ -50,6 +58,8 @@ interface Ear {
  * first words through.
  */
 const SETTLE_MS = 400;
+/** On a phone, how long a paused reply waits for a first word before it carries on. */
+const PHONE_WORD_MS = 4500;
 
 let state: ConversationState = { live: false, interim: '', armed: false };
 const listeners = new Set<() => void>();
@@ -94,11 +104,12 @@ function cannotBeSpokenOver(why: 'off' | 'browser' | 'voice' | 'detector') {
 }
 
 /** Start the recogniser for `ear`. It must already be in its place (`taking` or `standby`), as the outcome can come at once. */
-function attend(ear: Ear, quiet: boolean, hold = false) {
+function attend(ear: Ear, quiet: boolean, hold = false, within = 0) {
   beforeListening.forEach((act) => act());
   ear.handle = listen({
     pause: hold ? 0 : voiceSettings.get().pause,
     quiet,
+    within,
     voiced: ears.voiced,
     onInterim: (text) => taking === ear && set({ interim: text }),
     /* Numbers only, never the words: how each spoken message ended, for the server's log. */
@@ -140,7 +151,8 @@ function arm() {
   const ear: Ear = { handle: null, unheard: false };
   standby = ear;
   set({ armed: true });
-  attend(ear, true);
+  /* On a phone the recogniser cannot run beside the detector: it is started when a voice is heard (see `aside`). */
+  if (!ears.phone) attend(ear, true);
   /* Usually open since the conversation began. Without it nothing can tell a voice has started, so the reply is left alone. */
   void ears.open().then((open) => {
     if (open || standby !== ear) return;
@@ -194,26 +206,35 @@ function quit(keepMicrophone = false) {
  * The user has started speaking during a tour. The assistant falls silent
  * but its reply is kept, until it is known whether this is a word for the
  * tour, which the page carries out itself, or a message, which ends it.
+ *
+ * On a phone every reply is spoken over this way: what set it off may have
+ * been the assistant's own voice, so the reply is kept until a word is heard.
  */
 function aside() {
   const ear = standby;
   if (!ear) return;
   standby = null;
-  ear.aside = { heard: assistant.getState().caption ?? '', paused: tour.getState()?.paused ?? false };
+  const { caption, said, mood } = assistant.getState();
+  const told = tour.isBeingTold();
+  ear.aside = { heard: caption ?? '', paused: tour.getState()?.paused ?? false, tour: told };
+  /* Stopped before any of the reply was heard: should it be a message, the server is told that nothing was. */
+  ear.unheard = caption === null && said === null;
+  if (ears.phone) note({ kind: 'over', what: 'paused', since: mood === 'speaking' ? Date.now() - speakingSince : -1, detector: ears.report() });
   assistant.pause();
   taking = ear;
   set({ live: true, interim: '', armed: false });
   assistant.setMood('listening');
   if (ear.handle) ear.handle.begin();
-  else attend(ear, false);
+  else attend(ear, false, false, ears.phone ? PHONE_WORD_MS : 0);
 }
 
 /** What was said during a tour has been heard, or nothing was. */
 function afterAside(ear: Ear, said: string | null) {
-  const command = said === null ? null : tourCommand(said);
+  /* "Stop" and "slower" are words for a tour only while there is one. */
+  const command = said === null || !ear.aside?.tour ? null : tourCommand(said);
   if (said !== null && !command) {
     /* A message after all: the reply is stopped as it would have been at the first sound. */
-    spokenOver = ear.aside?.heard ?? '';
+    spokenOver = ear.unheard ? '' : (ear.aside?.heard ?? '');
     turn++;
     assistant.hush();
     return void answer(said);
@@ -227,14 +248,18 @@ function afterAside(ear: Ear, said: string | null) {
   if (command) tour.act(command);
   /* A noise, or a word that leaves the tour going: the reply carries on, unless it is paused. */
   const paused = command ? (tour.getState()?.paused ?? false) : (ear.aside?.paused ?? false);
+  if (ears.phone && !ear.aside?.tour) note({ kind: 'over', what: 'carried', detector: 'closed' });
   assistant.setMood('idle');
   if (!paused) assistant.resume();
-  if (tour.isBeingTold()) arm();
+  if (tour.isBeingTold() || (ears.phone && voiceSettings.get().talk === 'tap')) arm();
 }
+
+/* On a phone the detector lets go of the microphone before the recogniser asks for it. */
+beforeListening.add(() => ears.phone && ears.close());
 
 ears.onVoice(() => {
   if (!standby) return;
-  const interrupt = tour.isBeingTold() ? aside : bargeIn;
+  const interrupt = tour.isBeingTold() || ears.phone ? aside : bargeIn;
   const since = Date.now() - speakingSince;
   if (assistant.getState().mood === 'speaking' && since < SETTLE_MS) {
     setTimeout(() => ears.voiced() && interrupt(), SETTLE_MS - since);
@@ -305,7 +330,8 @@ export const conversation = {
 
   /** Tap to talk: start a conversation, or speak over the assistant by hand. */
   start() {
-    const wanted = voiceSettings.get().interrupt && ears.available;
+    /* Kept open for the whole conversation on a computer; on a phone it is opened for each reply by itself. */
+    const wanted = voiceSettings.get().interrupt && ears.available && !ears.phone;
     quit(wanted);
     assistant.hush();
     if (wanted) void ears.open();

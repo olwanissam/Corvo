@@ -148,7 +148,10 @@ const audioSession = (navigator as Navigator & { audioSession?: { type: string }
 const canBeLoud = PHONE && audioSession !== undefined;
 function playAs(kind: 'playback' | 'auto') {
   if (!canBeLoud || !audioSession) return;
-  const wanted = kind === 'playback' && voiceSettings.get().loud ? 'playback' : 'auto';
+  const { loud, overPhone, interrupt } = voiceSettings.get();
+  /* With the experiment on, the microphone is open while he speaks (ears.ts), and a page that only plays is not given it. */
+  if (kind === 'playback' && overPhone && interrupt) return;
+  const wanted = kind === 'playback' && loud ? 'playback' : 'auto';
   try {
     if (audioSession.type !== wanted) audioSession.type = wanted;
   } catch {

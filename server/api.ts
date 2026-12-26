@@ -159,9 +159,13 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       const what =
         trace.what === 'spoken'
           ? `reply spoken over${number(trace.since) >= 0 ? `, ${number(trace.since)} ms into his speaking` : ', before he spoke'}`
-          : trace.what === 'unused'
-            ? 'reply heard out with the detector listening'
-            : `replies cannot be spoken over: ${trace.what === 'off' ? 'the setting is off' : trace.what === 'browser' ? 'not possible in this browser' : trace.what === 'voice' ? "he speaks in the browser's own voice" : trace.what === 'detector' ? 'the voice detector did not start' : 'unknown'}`;
+          : trace.what === 'paused'
+            ? `reply paused for a voice, on a phone${number(trace.since) >= 0 ? `, ${number(trace.since)} ms into his speaking` : ', before he spoke'}`
+            : trace.what === 'carried'
+              ? 'no word followed, so the reply carried on'
+              : trace.what === 'unused'
+                ? 'reply heard out with the detector listening'
+                : `replies cannot be spoken over: ${trace.what === 'off' ? 'the setting is off' : trace.what === 'browser' ? 'not possible in this browser' : trace.what === 'voice' ? "he speaks in the browser's own voice" : trace.what === 'detector' ? 'the voice detector did not start' : 'unknown'}`;
       console.log(`[voice] ${what}${heardBy}, ${on}`);
       return send(res, 200, {});
     }

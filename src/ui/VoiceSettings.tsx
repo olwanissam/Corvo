@@ -64,20 +64,38 @@ export function VoicePanel() {
         </small>
       </fieldset>
 
-      <fieldset disabled={!handsFree || !ears.available}>
-        <legend>Speaking over him</legend>
-        <label>
-          <input type="checkbox" checked={settings.interrupt && ears.available} onChange={(event) => voiceSettings.set({ interrupt: event.target.checked })} />
-          <span>
-            <b>Stop talking when I speak</b>
-            <small>
-              {ears.available
-                ? 'The microphone stays open while he answers. The moment your voice is heard he stops, and what you say becomes your next message. The detection runs in this browser. Works best with headphones; switch it off if he stops himself through the speakers.'
-                : 'Not available here. It needs a computer rather than a phone, and a page opened over HTTPS or on this machine.'}
-            </small>
-          </span>
-        </label>
-      </fieldset>
+      {ears.offered ? (
+        <fieldset disabled={!handsFree} data-setting="over-phone">
+          <legend>Speaking over him</legend>
+          <label>
+            {/* On a phone it is off until asked for, and asking for it switches the one setting it rests on back on. */}
+            <input type="checkbox" checked={settings.overPhone && settings.interrupt} onChange={(event) => voiceSettings.set(event.target.checked ? { overPhone: true, interrupt: true } : { overPhone: false })} />
+            <span>
+              <b>Stop talking when I speak (an experiment on a phone)</b>
+              <small>
+                While he answers, the microphone listens for your voice. When it hears you he pauses and then listens, so your first word or two may be missed: keep talking, or say it again. If nothing was said after all, he
+                carries on where he stopped. The phone shows its microphone as in use and may play him more quietly. If he keeps pausing by himself, he is hearing his own voice: use headphones, or switch this off. Tapping the
+                microphone stops him either way.
+              </small>
+            </span>
+          </label>
+        </fieldset>
+      ) : (
+        <fieldset disabled={!handsFree || !ears.available}>
+          <legend>Speaking over him</legend>
+          <label>
+            <input type="checkbox" checked={settings.interrupt && ears.available} onChange={(event) => voiceSettings.set({ interrupt: event.target.checked })} />
+            <span>
+              <b>Stop talking when I speak</b>
+              <small>
+                {ears.available
+                  ? 'The microphone stays open while he answers. The moment your voice is heard he stops, and what you say becomes your next message. The detection runs in this browser. Works best with headphones; switch it off if he stops himself through the speakers.'
+                  : 'Not available here. It needs a page opened over HTTPS or on this machine.'}
+              </small>
+            </span>
+          </label>
+        </fieldset>
+      )}
 
       <fieldset>
         <legend>While he thinks</legend>

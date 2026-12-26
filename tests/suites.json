@@ -564,6 +564,12 @@
    "file": "t-ears-page.mjs",
    "part": "-",
    "before": "start-carry.sh"
+  },
+  {
+   "name": "phoneover",
+   "file": "t-phoneover-page.mjs",
+   "part": "-",
+   "before": "start-carry.sh"
   }
  ]
 }
