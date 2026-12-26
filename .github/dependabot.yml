@@ -1,6 +1,7 @@
 # Updates to what the app is built from, proposed as pull requests that go through the same checks
 # as any other change. Once a week, the small ones together in one pull request so that they do not
-# pile up; a new major version of a package comes on its own, to be looked at.
+# pile up. A new major version of a package is not proposed: those are taken by hand, when there is
+# a reason to (asked for on 26 December 2026, after five branches appeared in one day).
 version: 2
 updates:
   - package-ecosystem: npm
@@ -13,6 +14,9 @@ updates:
     groups:
       small-updates:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev

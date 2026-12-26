@@ -518,7 +518,7 @@ The work in progress has a preview of its own that keeps up the same way. `deplo
 
 The way to `master` is through `dev`. A change is pushed to `dev`, GitHub puts it through the suites, and when they pass `master` is moved up to the same commit (`git push origin dev:master`), which is live a minute or two later. A rule on GitHub can hold that line: in the repository's settings, a ruleset for `master` that requires the status checks of `check.yml` refuses any commit that has not passed them.
 
-`.github/dependabot.yml` has GitHub propose updates to the packages once a week as pull requests against `dev`, the small ones together, where they go through the same suites as any other change.
+`.github/dependabot.yml` has GitHub propose updates to the packages once a week as pull requests against `dev`, the small ones together, where they go through the same suites as any other change. New major versions of packages are left out, to be taken by hand; the actions the workflows use are still proposed, once a month.
 
 ### Told when it is not answering
 
