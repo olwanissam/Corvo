@@ -65,7 +65,7 @@ globalThis.fetch = async (input, init = {}) => {
   }
   const body = JSON.parse(init.body);
   const system = systemOf(body);
-  const kind = system.includes('you may speak first') ? 'opener' : system.startsWith('You write job applications') ? 'writer' : system.startsWith('You find job openings') ? 'search' : system.startsWith('You are ') && body.tools?.length > 5 ? 'chat' : 'review';
+  const kind = system.startsWith('You pick the key points') ? 'points' : system.includes('you may speak first') ? 'opener' : system.startsWith('You write job applications') ? 'writer' : system.startsWith('You find job openings') ? 'search' : system.startsWith('You are ') && body.tools?.length > 5 ? 'chat' : 'review';
   requests.push({ kind, body, beta: new Headers(init.headers).get('anthropic-beta') });
   if (state.fail) return json({ type: 'error', error: { type: 'invalid_request_error', message: state.fail } }, 400);
   const wrong = kind === 'chat' ? misshapen(body.messages) : null;
@@ -73,6 +73,7 @@ globalThis.fetch = async (input, init = {}) => {
     state.misshapen = (state.misshapen ?? 0) + 1;
     return json({ type: 'error', error: { type: 'invalid_request_error', message: wrong } }, 400);
   }
+  if (kind === 'points') return say(body.model, JSON.stringify(typeof state.points === 'function' ? state.points(body) : (state.points ?? { points: [] })));
   if (kind === 'opener') return say(body.model, state.opener ?? 'NOTHING');
   if (kind === 'writer') return say(body.model, JSON.stringify(state.writer));
   if (kind === 'search') return call(body.model, 'report_jobs', state.report);

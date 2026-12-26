@@ -122,7 +122,8 @@ function clock() {
 let made = 0;
 async function attempt(suite) {
   const copy = `${suite.kind === 'unit' ? 'un' : 'fin'}_${suite.name}_${Date.now().toString(36)}${made++}`;
-  const env = { ...process.env, TEST_WORK: WORK, ...clock(), ...(suite.env ?? {}) };
+  /* Picking key points is a request of its own to the model, which would arrive in the middle of a suite's scripted answers; the suites about it turn it on. */
+  const env = { ...process.env, TEST_WORK: WORK, KEY_POINTS: 'off', ...clock(), ...(suite.env ?? {}) };
   execFileSync('bash', [join(WORK, 'mkcopy.sh'), copy], { env, stdio: 'ignore' });
   const out = join(WORK, `out-${suite.name}.txt`);
   const fd = openSync(out, 'w');

@@ -7551,3 +7551,94 @@ body[data-arranging] .board-col {
     padding-inline: 1.1rem;
   }
 }
+
+/* History: a conversation and the key points pinned under its heading share one block of shade, open or closed. */
+.history .talk {
+  margin-bottom: 0.5rem;
+  border-radius: var(--round-m);
+  background: var(--fill-1);
+}
+
+.history .talk > details {
+  margin: 0;
+  background: none;
+}
+
+.history .pins {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0 0.4rem 0.5rem;
+}
+
+.history .pins button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 0;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: var(--round-s);
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: var(--t-label);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history .pins button:hover {
+  background: var(--fill-2);
+  color: var(--text);
+}
+
+.history .pins button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The kind of point, as a small tag of a fixed width so that the lines start together. */
+.history .pins small {
+  flex: none;
+  width: 4.6rem;
+  padding: 0.1rem 0;
+  border-radius: var(--round-full);
+  background: var(--fill-2);
+  color: var(--text-soft);
+  font-size: var(--t-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.history .pins [data-kind='deadline'] small {
+  background: var(--warn-wash);
+  color: var(--warn);
+}
+
+.history .pins [data-kind='date'] small {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.history .pins span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The exchange a key point led to, marked for a moment. */
+.history ol > li[data-found] {
+  border-radius: var(--round-m);
+  box-shadow: 0 0 0 2px var(--accent-line), 0 0 0 8px var(--accent-wash);
+  transition: box-shadow var(--quick);
+}
+
+/* On a touch screen and on a narrow one, each point is tall enough for a thumb. */
+@media (pointer: coarse), (max-width: 760px) {
+  .history .pins button {
+    min-height: 2.5rem;
+    padding-block: 0.55rem;
+  }
+}

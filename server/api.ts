@@ -16,6 +16,7 @@ import { MAX_DOCUMENT, documents } from './documents.ts';
 import { MAX_CAPTION, MAX_IMAGE_BYTES, MAX_THUMB_BYTES, photos } from './photos.ts';
 import { reflect, startReflection } from './reflect.ts';
 import { opener } from './opener.ts';
+import { keyPoints, startKeyPoints } from './keypoints.ts';
 import { thinking } from './mind.ts';
 import { startReminders } from './remind.ts';
 import { startBriefing } from './briefing.ts';
@@ -36,6 +37,7 @@ import { ThoughtError, thoughts } from './thoughts.ts';
 
 restoreZone();
 startReflection();
+startKeyPoints();
 startJobSearch();
 startReminders();
 startBriefing();
@@ -108,6 +110,7 @@ startBriefing();
  *   POST   /api/speak       { text } as MP3 audio in the hosted voice
  *   GET    /api/weather     the weather where the user is
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
+ *   GET    /api/keypoints   the key points picked from finished conversations, each with the time of its exchange
  *   POST   /api/zone        { zone } the user's time zone, as their browser reports it
  *   GET    /api/events      server-sent events: one message per change to an item, a named event
  *                           when the topics, the ideas to consider, the memory, the job hunt, the health log, the habits or the guitar log change, and an `activity`
@@ -574,6 +577,9 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     const before = new URL(req.url ?? '/', 'http://localhost').searchParams.get('before');
     return send(res, 200, await history(before && !Number.isNaN(Date.parse(before)) ? before : undefined));
   }
+
+  /* What was pinned from finished conversations, for the History screen. */
+  if (pathname === '/api/keypoints' && req.method === 'GET') return send(res, 200, keyPoints());
 
   if (pathname === '/api/topics') {
     if (req.method === 'GET') {

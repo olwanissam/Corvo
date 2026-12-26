@@ -14,7 +14,7 @@ import { dayKey } from '../src/core/items.ts';
 const FILE = fileURLToPath(new URL('../data/usage.jsonl', import.meta.url));
 
 /** What the request was for. */
-export type Purpose = 'chat' | 'discussion' | 'application' | 'review' | 'job search' | 'opener';
+export type Purpose = 'chat' | 'discussion' | 'application' | 'review' | 'job search' | 'opener' | 'key points';
 
 /** Dollars per million tokens: fresh input, output, read from the cache. */
 const PRICES: Record<string, [number, number, number]> = {
@@ -160,6 +160,7 @@ const PURPOSE_NAMES: Record<Purpose, string> = {
   review: 'the nightly review of the memory',
   'job search': 'the morning job search',
   opener: 'speaking first when the user comes back',
+  'key points': 'picking the key points of finished conversations',
 };
 
 const money = (cost: number) => (cost > 0 && cost < 0.005 ? 'under $0.01' : `$${cost.toFixed(2)}`);

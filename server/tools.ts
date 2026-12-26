@@ -14,6 +14,7 @@ import { history } from './transcript.ts';
 import { BIN_DAYS, MEMORY_KINDS, SCROLL_DIRECTIONS, TOURED, TOUR_PACES, isFind, postedOn, postedWords, type MemoryKind, type ScrollDirection, type TourPace } from '../src/core/items.ts';
 import { LedgerError, addEntry, balanceSheet, categorizeOpen, createAccount, overview, removeEntry, transactions } from './ledger.ts';
 import { amount, monthName } from '../src/core/money.ts';
+import { keyPointsOf } from './keypoints.ts';
 import { store, type ItemPatch } from './store.ts';
 import { topics } from './topics.ts';
 import { activity, clip } from './activity.ts';
@@ -1178,6 +1179,11 @@ async function rows(screen: Toured): Promise<Row[]> {
   if (screen === 'news') {
     return RELEASES.map((release) => ({ id: releaseId(release), name: `the release note ${JSON.stringify(release.title)}`, about: `${release.date}, ${release.title}: ${clip(release.changes.map((change) => change.text).join(' '), 320)}` }));
   }
+  /* The key points pinned above a conversation on the screen, so that he can say what is in it. */
+  const pinned = (firstAt: string) => {
+    const points = keyPointsOf(firstAt);
+    return points.length ? `. Pinned above it as key points: ${points.map((point) => `${point.kind}: ${clip(point.text, 140)}`).join('; ')}` : '';
+  };
   /* History: the conversations the screen lists, which are the latest exchanges grouped by the pauses between them. */
   return intoTalks(await history()).map((talk) => {
     const first = talk.exchanges[0];
@@ -1185,7 +1191,7 @@ async function rows(screen: Toured): Promise<Row[]> {
     return {
       id: talkId(talk.id),
       name: `the conversation that began at ${minute(first.at)}`,
-      about: `Began ${minute(first.at)}, ${talk.exchanges.length} ${talk.exchanges.length === 1 ? 'exchange' : 'exchanges'}${talk.exchanges.some((exchange) => exchange.channel === 'telegram') ? ', on Telegram' : ''}. It opened with them saying: ${JSON.stringify(clip(first.heard, 140))}${last.said ? `; your last answer in it: ${JSON.stringify(clip(last.said, 140))}` : ''}`,
+      about: `Began ${minute(first.at)}, ${talk.exchanges.length} ${talk.exchanges.length === 1 ? 'exchange' : 'exchanges'}${talk.exchanges.some((exchange) => exchange.channel === 'telegram') ? ', on Telegram' : ''}. It opened with them saying: ${JSON.stringify(clip(first.heard, 140))}${last.said ? `; your last answer in it: ${JSON.stringify(clip(last.said, 140))}` : ''}${pinned(talk.id)}`,
     };
   });
 }

@@ -156,6 +156,13 @@
   {
    "name": "balances-unit",
    "file": "t-balances-unit.mjs"
+  },
+  {
+   "name": "keypoints-unit",
+   "file": "t-keypoints-unit.mjs",
+   "env": {
+    "KEY_POINTS": "on"
+   }
   }
  ],
  "page": [
@@ -452,6 +459,16 @@
   {
    "name": "balances-phone",
    "file": "t-balances-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "keypoints-desk",
+   "file": "t-keypoints-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "keypoints-phone",
+   "file": "t-keypoints-page.mjs",
    "part": "phone"
   },
   {

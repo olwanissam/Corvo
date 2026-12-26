@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import type { PastExchange } from '../core/items';
+import { POINT_LABELS, type KeyPoint } from '../core/keypoints';
 import { intoTalks, talkId } from '../core/sections';
 import { session } from '../core/session';
 import { usePresence } from './motion';
@@ -68,8 +69,24 @@ function deed({ tool, input }: PastExchange['did'][number]): string {
   }
 }
 
-const matches = (exchange: PastExchange, words: string) =>
-  `${exchange.heard}\n${exchange.said}\n${exchange.did.map(deed).join('\n')}`.toLowerCase().includes(words);
+const matches = (exchange: PastExchange, words: string, pinned: KeyPoint[] = []) =>
+  `${exchange.heard}\n${exchange.said}\n${exchange.did.map(deed).join('\n')}\n${pinned.map((point) => point.text).join('\n')}`.toLowerCase().includes(words);
+
+/** The key points of one conversation, pinned under its heading. Each leads to the exchange it comes from. */
+function Pins({ points, onPick }: { points: KeyPoint[]; onPick: (at: string) => void }) {
+  return (
+    <ul className="pins" aria-label="Key points">
+      {points.map((point) => (
+        <li key={`${point.at} ${point.text}`}>
+          <button data-kind={point.kind} title="Go to where this was said" onClick={() => onPick(point.at)}>
+            <small>{POINT_LABELS[point.kind]}</small>
+            <span>{point.text}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** Every conversation with the assistant, grouped into sessions, newest first. */
 export function History() {
@@ -79,6 +96,10 @@ export function History() {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [more, setMore] = useState(false);
   const [words, setWords] = useState('');
+  /** What was picked out of finished conversations, by the time of the exchange each comes from. */
+  const [pinned, setPinned] = useState<Map<string, KeyPoint[]>>(new Map());
+  /** The conversations opened or closed by hand, by id; the rest follow the rule (the newest, and all of them in a search). */
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   const panel = useRef<HTMLDivElement>(null);
 
   const load = async (before?: string) => {
@@ -95,11 +116,41 @@ export function History() {
     }
   };
 
+  /* The key points are an extra: without them the history reads as it always did. */
+  const loadPinned = async () => {
+    try {
+      const response = await fetch('/api/keypoints');
+      if (!response.ok) return;
+      const byExchange = new Map<string, KeyPoint[]>();
+      for (const point of (await response.json()) as KeyPoint[]) byExchange.set(point.at, [...(byExchange.get(point.at) ?? []), point]);
+      setPinned(byExchange);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  /** Open the conversation a key point belongs to and bring the exchange it comes from into view. */
+  const goTo = (talk: string, at: string) => {
+    setOpened((earlier) => ({ ...earlier, [talk]: true }));
+    /* Two frames: one for the conversation to open, one for it to be laid out. */
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const row = [...(panel.current?.querySelectorAll<HTMLElement>('li[data-at]') ?? [])].find((entry) => entry.dataset.at === at);
+        if (!row) return;
+        row.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        row.dataset.found = 'true';
+        window.setTimeout(() => delete row.dataset.found, 2600);
+      }),
+    );
+  };
+
   useEffect(() => {
     if (!open) return;
     setState('loading');
     setWords('');
+    setOpened({});
     void load();
+    void loadPinned();
     panel.current?.focus();
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && session.showHistory(false);
     window.addEventListener('keydown', onKey);
@@ -108,11 +159,14 @@ export function History() {
 
   const sessions = useMemo(() => {
     const wanted = words.trim().toLowerCase();
-    return intoTalks(wanted ? exchanges.filter((exchange) => matches(exchange, wanted)) : exchanges);
-  }, [exchanges, words]);
+    return intoTalks(wanted ? exchanges.filter((exchange) => matches(exchange, wanted, pinned.get(exchange.at))) : exchanges);
+  }, [exchanges, words, pinned]);
+
+  const searching = words.trim() !== '';
+  /* A search opens everything it finds, whatever was opened or closed before it. */
+  useEffect(() => setOpened({}), [searching]);
 
   if (!shown) return null;
-  const searching = words.trim() !== '';
 
   return (
     <div className="history" role="dialog" data-leaving={leaving || undefined} aria-modal="true" aria-label="Chat history" onClick={() => session.showHistory(false)}>
@@ -143,51 +197,66 @@ export function History() {
             const last = entry.exchanges.at(-1)!;
             const newDay = index === 0 || dayName(sessions[index - 1].exchanges[0].at) !== dayName(first.at);
             const places = [...new Set(entry.exchanges.map((exchange) => (exchange.channel === 'telegram' ? 'Telegram' : 'Screen')))];
+            const points = entry.exchanges.flatMap((exchange) => pinned.get(exchange.at) ?? []);
+            const isOpen = opened[entry.id] ?? (searching || index === 0);
+            const pins = points.length > 0 && <Pins points={points} onPick={(at) => goTo(entry.id, at)} />;
             return (
               <div key={entry.id}>
                 {newDay && <h3>{dayName(first.at)}</h3>}
-                <details open={searching || index === 0} data-id={talkId(entry.id)}>
-                  <summary>
-                    <strong>{first.heard}</strong>
-                    <span>
-                      {clock(first.at)}
-                      {clock(last.at) !== clock(first.at) && `–${clock(last.at)}`} · {entry.exchanges.length}{' '}
-                      {entry.exchanges.length === 1 ? 'exchange' : 'exchanges'} · {places.join(' and ')}
-                    </span>
-                  </summary>
-                  <ol>
-                    {entry.exchanges.map((exchange) => (
-                      <li key={exchange.at}>
-                        <p className="you">
-                          <small>
-                            You · {clock(exchange.at)}
-                            {exchange.channel === 'telegram' && ' · Telegram'}
-                            {exchange.voice && ' · voice note'}
-                          </small>
-                          {exchange.heard}
-                        </p>
-                        {exchange.did.length > 0 && (
-                          <ul className="deeds">
-                            {exchange.did.map((done, at) => (
-                              <li key={at} data-failed={done.failed ?? false}>
-                                {done.failed ? `Tried: ${deed(done)}` : deed(done)}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        {exchange.said && (
-                          <p className="them">
-                            <small>{ASSISTANT_NAME}</small>
-                            {exchange.said}
+                <div className="talk">
+                  <details
+                    open={isOpen}
+                    data-id={talkId(entry.id)}
+                    onToggle={(event) => {
+                      const now = event.currentTarget.open;
+                      if (now !== isOpen) setOpened((earlier) => ({ ...earlier, [entry.id]: now }));
+                    }}
+                  >
+                    <summary>
+                      <strong>{first.heard}</strong>
+                      <span>
+                        {clock(first.at)}
+                        {clock(last.at) !== clock(first.at) && `–${clock(last.at)}`} · {entry.exchanges.length}{' '}
+                        {entry.exchanges.length === 1 ? 'exchange' : 'exchanges'} · {places.join(' and ')}
+                      </span>
+                    </summary>
+                    {isOpen && pins}
+                    <ol>
+                      {entry.exchanges.map((exchange) => (
+                        <li key={exchange.at} data-at={exchange.at}>
+                          <p className="you">
+                            <small>
+                              You · {clock(exchange.at)}
+                              {exchange.channel === 'telegram' && ' · Telegram'}
+                              {exchange.voice && ' · voice note'}
+                            </small>
+                            {exchange.heard}
                           </p>
-                        )}
-                        {exchange.problem && (
-                          <p className="trouble">{exchange.problem === 'interrupted' ? 'Interrupted before it finished.' : 'This one failed.'}</p>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                </details>
+                          {exchange.did.length > 0 && (
+                            <ul className="deeds">
+                              {exchange.did.map((done, at) => (
+                                <li key={at} data-failed={done.failed ?? false}>
+                                  {done.failed ? `Tried: ${deed(done)}` : deed(done)}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {exchange.said && (
+                            <p className="them">
+                              <small>{ASSISTANT_NAME}</small>
+                              {exchange.said}
+                            </p>
+                          )}
+                          {exchange.problem && (
+                            <p className="trouble">{exchange.problem === 'interrupted' ? 'Interrupted before it finished.' : 'This one failed.'}</p>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                  {/* Closed, the points stay in sight under the heading. */}
+                  {!isOpen && pins}
+                </div>
               </div>
             );
           })}

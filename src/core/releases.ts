@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'Key points pinned in History',
+    changes: [
+      { kind: 'new', text: 'Each conversation in History now carries its key points under the heading: deadlines, dates, contacts, decisions and findings, a line each. They show whether the conversation is open or closed, so what mattered can be found without reading it through.' },
+      { kind: 'new', text: 'Pressing a point opens the conversation at the exchange it comes from, marked for a moment. The search finds a conversation by the words of its points too.' },
+      { kind: 'new', text: 'The points are picked once a conversation has been over for half an hour, by the cheaper model, one short reading each; small talk is not read at all. Earlier conversations are worked through a few at a time. The cost has a line of its own on the Usage screen, and KEY_POINTS=off in .env stops it.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'Your balances on a screen',
     changes: [
       { kind: 'new', text: 'Balances, in the Menu under Life and practice, shows the accounts kept in your expense tracker: what each one holds in its own currency, what that comes to in dollars, and all of them together. The figures are worked out by the tracker itself each time the screen opens, so the two always agree.' },
