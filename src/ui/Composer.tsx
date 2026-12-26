@@ -262,7 +262,7 @@ export function Composer() {
                 ? `Type to ${ASSISTANT_NAME}`
                 : discussing
                   ? narrow
-                    ? 'Think it through'
+                    ? 'Think it over'
                     : about
                       ? `Discussing “${about.title.length > 30 ? `${about.title.slice(0, 29)}…` : about.title}”`
                       : `Think something through with ${ASSISTANT_NAME}`
