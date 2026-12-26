@@ -498,7 +498,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaToolUnion[] = [
   {
     name: 'get_document',
     description:
-      'Read one of the documents on the Documents screen in full, by its id from the current state. Call it before changing a document, quoting from it or answering about what it says, unless you wrote that very text earlier in this conversation and the state does not show it changed since: the user corrects documents on the screen themselves.',
+      'Read one of the documents on the Documents screen in full, by its id from the current state. Call it before changing a document, quoting from it or answering about what it says, unless you wrote that very text earlier in this conversation and the state does not show it changed since: the user corrects documents on the screen themselves, and writes their own there too. Asked to look at one, read it and say what you think of it; do not rewrite it unless they ask you to.',
     input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
   },
   {

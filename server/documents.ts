@@ -139,8 +139,8 @@ export const documents = {
   /** The documents as a line each for the language model: enough to know what exists, not what they say. */
   describe(): string {
     const all = documents.list();
-    if (all.length === 0) return 'Documents you have written for the user (the Documents screen): none yet.';
-    return `Documents you have written for the user (the Documents screen), the latest changed first. A line says only that one exists: read it with get_document before you change it, quote it or answer about what it says.\n${all
+    if (all.length === 0) return 'Documents you have written for the user (the Documents screen), and ones they write there themselves: none yet.';
+    return `Documents you have written for the user (the Documents screen), and ones they wrote there themselves, the latest changed first. A line says only that one exists: read it with get_document before you change it, quote it or answer about what it says. Asked to look at one, read it and say what you think; rewrite it only when they ask.\n${all
       .map((paper) => `- [${paper.id}] ${JSON.stringify(paper.title)}: ${sizeInWords(paper.text)}, last changed ${paper.updatedAt.slice(0, 10)}`)
       .join('\n')}`;
   },

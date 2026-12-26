@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ASSISTANT_NAME } from '../config';
+import { ask } from '../core/brain';
 import { copyText } from '../core/clipboard';
 import { documents, sizeOf } from '../core/documents';
 import type { Paper } from '../core/items';
@@ -23,14 +24,17 @@ function download(paper: Paper) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-/** What the assistant has written out for the user, to read, correct, copy and download; and the résumé on file, to read. */
+/** The id a document being written has before it is kept. */
+const NEW = 'new';
+
+/** What the assistant has written out for the user and what the user writes there themselves, to read, correct, copy and download; and the résumé on file, to read. */
 export function Documents() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().documents);
   const picked = useSyncExternalStore(session.subscribe, () => session.getState().document);
   const { shown, leaving } = usePresence(open);
   const list = useSyncExternalStore(documents.subscribe, documents.getAll);
   const [copied, setCopied] = useState<'' | 'yes' | 'no'>('');
-  /* The correction being typed, while one is. */
+  /* The correction being typed, or the new document being written, while one is. */
   const [draft, setDraft] = useState<{ id: string; title: string; text: string } | null>(null);
   const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState(false);
@@ -38,7 +42,8 @@ export function Documents() {
   const chosen = list.find((paper) => paper.id === picked);
   /* With none picked, the latest is the one on the page; on a narrow screen the list is shown first instead. */
   const paper = chosen ?? list[0];
-  const editing = draft !== null && draft.id === paper?.id;
+  const writing = draft?.id === NEW;
+  const editing = draft !== null && (writing || draft.id === paper?.id);
 
   useEffect(() => {
     if (!open) return;
@@ -69,10 +74,27 @@ export function Documents() {
   const save = async () => {
     if (!draft) return;
     setSaving(true);
+    if (draft.id === NEW) {
+      const made = await documents.create({ title: draft.title, text: draft.text });
+      setSaving(false);
+      if ('problem' in made) return setProblem(made.problem);
+      setProblem('');
+      setDraft(null);
+      return session.readDocument(made.id);
+    }
     const wrong = await documents.save(draft.id, { title: draft.title, text: draft.text });
     setSaving(false);
     setProblem(wrong ?? '');
     if (!wrong) setDraft(null);
+  };
+  const begin = () => {
+    setProblem('');
+    setDraft({ id: NEW, title: '', text: '' });
+  };
+  /* Hand the document to the assistant in words, as if the user had asked. */
+  const show = (shown: Paper) => {
+    session.showDocuments(false);
+    void ask(shown.kept ? 'Have a look at my résumé on file and tell me what you think of it.' : `Have a look at my document "${shown.title}" and tell me what you think of it.`);
   };
 
   return (
@@ -81,23 +103,26 @@ export function Documents() {
         <header>
           <h2>Documents</h2>
           <span className="spacer" />
+          <button className="new" data-control="new-document" disabled={writing} title={`Write a document yourself. ${ASSISTANT_NAME} can read it when you ask him to.`} onClick={begin}>
+            New document
+          </button>
           <button aria-label="Close documents" title="Close" onClick={() => session.showDocuments(false)}>
             ×
           </button>
         </header>
 
-        {list.length === 0 ? (
+        {list.length === 0 && !writing ? (
           <div className="history-body">
             <p className="hint">
-              Nothing written yet. Ask {ASSISTANT_NAME} for a letter, a statement, a plan or anything else you will send somewhere, and it is kept here to read, correct and copy.
+              Nothing written yet. Ask {ASSISTANT_NAME} for a letter, a statement, a plan or anything else you will send somewhere, or press New document and write one yourself. Either way it is kept here to read, correct and copy.
             </p>
           </div>
         ) : (
-          <div className="documents-body" data-reading={chosen ? true : undefined}>
+          <div className="documents-body" data-reading={chosen || writing ? true : undefined} data-alone={list.length === 0 || undefined}>
             <nav aria-label="All documents">
               <ul>
                 {list.map((entry) => (
-                  <li key={entry.id} data-id={entry.id} data-current={entry.id === paper?.id || undefined}>
+                  <li key={entry.id} data-id={entry.id} data-current={(!writing && entry.id === paper?.id) || undefined}>
                     <button onClick={() => read(entry.id)} aria-label={`Read ${entry.title}`}>
                       <b>{entry.title}</b>
                       <small>{entry.kept ? `On file for job applications · ${day(entry.updatedAt)}` : `${day(entry.updatedAt)} · ${sizeOf(entry.text).characters.toLocaleString('en-GB')} characters`}</small>
@@ -107,15 +132,22 @@ export function Documents() {
               </ul>
             </nav>
 
-            {paper && (
-              <article data-about={paper.id}>
+            {(paper || writing) && (
+              <article data-about={writing ? NEW : paper!.id}>
                 <button className="back" onClick={() => read(null)}>
                   ‹ All documents
                 </button>
                 {editing ? (
                   <>
-                    <input className="title" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} aria-label="Title" maxLength={120} />
-                    <textarea className="sheet" value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} aria-label="Text of the document" spellCheck />
+                    <input className="title" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} aria-label="Title" placeholder={writing ? 'Title' : undefined} autoFocus={writing} maxLength={120} />
+                    <textarea
+                      className="sheet"
+                      value={draft.text}
+                      onChange={(event) => setDraft({ ...draft, text: event.target.value })}
+                      aria-label="Text of the document"
+                      placeholder={writing ? `Write it here. Once it is saved, ${ASSISTANT_NAME} can read it when you ask him to look at it.` : undefined}
+                      spellCheck
+                    />
                     <div className="tools">
                       <small>{count(draft.text.trim())}</small>
                       <span className="spacer" />
@@ -126,7 +158,7 @@ export function Documents() {
                       </button>
                     </div>
                   </>
-                ) : (
+                ) : paper ? (
                   <>
                     <div className="title">{paper.title}</div>
                     <small className="meta">
@@ -150,6 +182,9 @@ export function Documents() {
                           Edit
                         </button>
                       )}
+                      <button data-control="show-document" title={`${ASSISTANT_NAME} reads it and says what he thinks. He changes it only if you ask.`} onClick={() => show(paper)}>
+                        Ask {ASSISTANT_NAME}
+                      </button>
                       <span className="spacer" />
                       {paper.kept ? (
                         <small>Replace it on the Jobs screen, or send {ASSISTANT_NAME} a new one.</small>
@@ -161,7 +196,7 @@ export function Documents() {
                     </div>
                     <div className="sheet">{paper.text}</div>
                   </>
-                )}
+                ) : null}
               </article>
             )}
           </div>

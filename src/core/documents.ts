@@ -54,6 +54,19 @@ export const documents = {
     }
   },
 
+  /** Keep a document written on the screen. Resolves to its id, or to what went wrong. */
+  async create(paper: { title: string; text: string }): Promise<{ id: string } | { problem: string }> {
+    try {
+      const response = await fetch('/api/documents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(paper) });
+      const answer = (await response.json().catch(() => null)) as { id?: string; error?: string } | null;
+      if (!response.ok || !answer?.id) return { problem: answer?.error ?? 'It could not be saved.' };
+      await refresh();
+      return { id: answer.id };
+    } catch {
+      return { problem: 'The server could not be reached, so it was not saved.' };
+    }
+  },
+
   remove(id: string) {
     commit(list.filter((paper) => paper.id !== id));
     fetch(`/api/documents/${id}`, { method: 'DELETE' }).then(refresh, refresh);

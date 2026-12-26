@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'Documents you write yourself',
+    changes: [
+      { kind: 'new', text: 'New document, at the top of the Documents screen, opens an empty page to write on: a title and the text. Saved, it is kept with the ones Corvo wrote, to read, correct, copy and download like any other.' },
+      { kind: 'new', text: 'Ask Corvo, beside Edit on every document, hands it to him: the screen steps aside and he reads it and says what he thinks. He is told that some documents are your own, and to change one only when you ask him to.' },
+      { kind: 'improved', text: 'Correcting a document was already there, under Edit, for the ones he wrote. It works the same for your own.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'Saved topics, kept short',
     changes: [
       { kind: 'improved', text: 'The saved topics in the Discuss view are a short list now: the three newest still to be read, one line each with its date. Show all, under them, lists every one, and says how many more are waiting and how many are read.' },

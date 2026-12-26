@@ -7297,3 +7297,53 @@ body[data-arranging] .board-col {
     min-height: 2.5rem;
   }
 }
+
+/* Documents: writing one yourself. The button is a pill of shade, as on the other screens; a first document has the page to itself. */
+.documents header button.new {
+  width: auto;
+  height: auto;
+  min-height: 2rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--round-full);
+  background: var(--fill-2);
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-label);
+  white-space: nowrap;
+  opacity: 1;
+}
+
+.documents header button.new:hover:not(:disabled) {
+  background: var(--fill-3);
+}
+
+.documents header button.new:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.documents-body[data-alone] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.documents-body[data-alone] nav {
+  display: none;
+}
+
+/* With no list beside it, the page sits in the middle at the width of its sheet. */
+.documents-body[data-alone] article {
+  width: 100%;
+  max-width: 47rem;
+  margin-inline: auto;
+}
+
+.documents input.title::placeholder,
+.documents textarea.sheet::placeholder {
+  color: var(--text-faint);
+}
+
+@media (pointer: coarse) {
+  .documents header button.new {
+    min-height: 2.5rem;
+  }
+}

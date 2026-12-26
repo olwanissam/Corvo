@@ -64,6 +64,7 @@ startBriefing();
  *   POST   /api/memories    { kind, text } add one
  *   DELETE /api/memories/:id forget one
  *   GET    /api/documents   what the assistant has written out for the user, and the résumé on file
+ *   POST   /api/documents   { title, text } keep one the user wrote on the screen
  *   PATCH  /api/documents/:id { title, text } correct one
  *   DELETE /api/documents/:id remove one
  *   GET    /api/photos      the gallery, the newest first
@@ -278,6 +279,16 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   if (pathname === '/api/documents' && req.method === 'GET') {
     await documents.ready;
     return send(res, 200, documents.all());
+  }
+  if (pathname === '/api/documents' && req.method === 'POST') {
+    await documents.ready;
+    const body = (await readJson(req)) as Record<string, unknown>;
+    const title = typeof body.title === 'string' ? body.title.trim() : '';
+    const text = typeof body.text === 'string' ? body.text : '';
+    if (!title) return fail(res, 400, 'A document needs a title.');
+    if (!text.trim()) return fail(res, 400, 'A document needs some text.');
+    if (text.length > MAX_DOCUMENT) return fail(res, 400, `A document holds ${MAX_DOCUMENT.toLocaleString('en-US')} characters at most.`);
+    return send(res, 200, documents.write(title, text));
   }
   if (pathname.startsWith('/api/documents/')) {
     await documents.ready;
