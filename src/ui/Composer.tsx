@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import { assistant } from '../core/assistant';
+import { isHotkey, isKeyOf } from '../core/hotkey';
 import { ask } from '../core/brain';
 import { session } from '../core/session';
 import { thread } from '../core/thread';
 import { thoughts } from '../core/thoughts';
 import { conversation } from '../voice/conversation';
 import { canListen } from '../voice/listener';
+import { micKey } from '../voice/micKey';
 import { wake } from '../voice/wake';
 import { voiceSettings } from '../voice/settings';
 import { speaker } from '../voice/speaker';
@@ -45,6 +47,49 @@ export function Composer() {
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => conversation.end(), []);
+
+  /*
+   * The key on the keyboard for the microphone (MIC_KEY on the server) does
+   * what the microphone button does, from anywhere on the page: one press to
+   * start and one to send, or held down for as long as the user talks,
+   * whichever way of talking is chosen.
+   */
+  const shortcut = useSyncExternalStore(micKey.subscribe, micKey.get);
+  useEffect(() => {
+    if (!canListen || !shortcut) return;
+    let held = false;
+    /* A key that types is left to a box being written in, and Space to a button it would press. */
+    const taken = (target: EventTarget | null) =>
+      shortcut.types && target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || (shortcut.code === 'Space' && target.tagName === 'BUTTON'));
+    const down = (event: globalThis.KeyboardEvent) => {
+      if (!isHotkey(shortcut, event) || taken(event.target)) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      /* He is to hear what is said next, so a text chat gives way to the voice. */
+      if (thread.isOn()) thread.set(false);
+      if (voiceSettings.get().talk === 'hold') {
+        held = true;
+        conversation.press();
+      } else if (conversation.getState().live) conversation.stop();
+      else conversation.start();
+    };
+    const letGo = () => {
+      if (!held) return;
+      held = false;
+      conversation.release();
+    };
+    /* Let go of the key itself, whatever was held with it, or the window left with it still down. */
+    const up = (event: globalThis.KeyboardEvent) => isKeyOf(shortcut, event) && letGo();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', letGo);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', letGo);
+      letGo();
+    };
+  }, [shortcut]);
 
   /* Whatever sits above the message box (the conversation) keeps clear of it as it grows. */
   const form = useRef<HTMLFormElement>(null);
@@ -284,7 +329,8 @@ export function Composer() {
             data-wake={wakeable}
             aria-pressed={live}
             aria-label={micLabel}
-            title={micLabel}
+            aria-keyshortcuts={shortcut?.label.replace('Ctrl', 'Control').replace('Cmd', 'Meta')}
+            title={shortcut ? `${micLabel} (${shortcut.label})` : micLabel}
             {...(hold ? holdToTalk : { onClick: () => (live ? conversation.stop() : conversation.start()) })}
           >
             <Icon>

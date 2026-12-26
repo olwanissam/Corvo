@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { parseHotkey } from '../src/core/hotkey.ts';
 
 /**
  * The assistant's voice, made on the server and played by the browser.
@@ -28,6 +29,25 @@ const MAX_CHARS = 1200;
 export function voiceSpeed() {
   const speed = Number(process.env.VOICE_SPEED);
   return Number.isFinite(speed) && speed > 0 ? Math.min(1.5, Math.max(0.7, speed)) : 1;
+}
+
+/** The key that opens the microphone when MIC_KEY names none: one no browser uses for anything of its own. */
+const MIC_KEY = 'F2';
+let refused = '';
+/**
+ * MIC_KEY: the key on the keyboard that opens the microphone, written as in
+ * a menu ("F2", "Ctrl+Space", "Alt+M"). F2 when not set, and "off" for none.
+ * One the page cannot listen for is said so in the log, once, and F2 stands.
+ */
+export function micKey(): string | null {
+  const written = process.env.MIC_KEY?.trim();
+  if (!written) return MIC_KEY;
+  if (/^(off|none|no)$/i.test(written)) return null;
+  const read = parseHotkey(written);
+  if (read) return read.label;
+  if (refused !== written) console.warn(`[voice] MIC_KEY "${written}" is not a key the page can listen for, so ${MIC_KEY} is used. Write one key, alone or with Ctrl, Alt, Shift or Cmd: F2, Ctrl+Space, Alt+M.`);
+  refused = written;
+  return MIC_KEY;
 }
 
 const key = () => process.env.ELEVENLABS_API_KEY?.trim();

@@ -5,6 +5,7 @@ import { assistant } from '../core/assistant';
 import { session } from '../core/session';
 import { ears } from '../voice/ears';
 import { canListen } from '../voice/listener';
+import { micKey } from '../voice/micKey';
 import { MAX_DELAY_MS, PAUSES, voiceSettings } from '../voice/settings';
 import { speaker } from '../voice/speaker';
 import { wake } from '../voice/wake';
@@ -16,6 +17,7 @@ export function VoiceSettings() {
   const { shown, leaving } = usePresence(open);
   const settings = useSyncExternalStore(voiceSettings.subscribe, voiceSettings.get);
   const waking = useSyncExternalStore(wake.subscribe, wake.getState);
+  const shortcut = useSyncExternalStore(micKey.subscribe, micKey.get);
 
   useEffect(() => {
     if (!open) return;
@@ -48,14 +50,18 @@ export function VoiceSettings() {
               <input type="radio" name="talk" checked={handsFree} onChange={() => voiceSettings.set({ talk: 'tap' })} />
               <span>
                 <b>Hands free</b>
-                <small>Press the microphone once and talk. {ASSISTANT_NAME} answers, then listens again, until you say nothing.</small>
+                <small>
+                  Press the microphone once{shortcut && `, or ${shortcut.label} on the keyboard,`} and talk. {ASSISTANT_NAME} answers, then listens again, until you say nothing.
+                </small>
               </span>
             </label>
             <label>
               <input type="radio" name="talk" checked={!handsFree} onChange={() => voiceSettings.set({ talk: 'hold' })} />
               <span>
                 <b>Hold to talk</b>
-                <small>He listens only while you hold the microphone button, or Space with the button in focus, and your message is sent when you let go.</small>
+                <small>
+                  He listens only while you hold the microphone button{shortcut ? `, or ${shortcut.label} on the keyboard,` : ', or Space with the button in focus,'} and your message is sent when you let go.
+                </small>
               </span>
             </label>
           </fieldset>

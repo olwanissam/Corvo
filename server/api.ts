@@ -5,7 +5,7 @@ import { resumeAsWord, resumeFileName } from './docx.ts';
 import { JobSearchError, jobSearch, searchJobs, startJobSearch } from './jobsearch.ts';
 import { calendarConnected, onCalendarChange, upcoming } from './calendar.ts';
 import { weatherFor } from './weather.ts';
-import { handleSpeak, hostedVoice, voiceSpeed } from './speech.ts';
+import { handleSpeak, hostedVoice, micKey, voiceSpeed } from './speech.ts';
 import { handleChat, handleFile } from './chat.ts';
 import { BodyTooLarge, fail, readBytes, readJson, send } from './http.ts';
 import { store, type ItemPatch } from './store.ts';
@@ -102,7 +102,7 @@ startBriefing();
  *   POST   /api/activity/undo  { ids } take those changes back
  *   GET    /api/wake        the wake word: the phrase and the model files to load
  *   GET    /api/wake/:file  one of those files
- *   GET    /api/voice       whether a hosted voice is configured
+ *   GET    /api/voice       whether a hosted voice is configured, its pace, and the keyboard's key for the microphone
  *   POST   /api/speak       { text } as MP3 audio in the hosted voice
  *   GET    /api/weather     the weather where the user is
  *   GET    /api/history     past exchanges, newest first; ?before=<ISO time> for older ones
@@ -532,7 +532,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       return send(res, 200, models());
     }
   }
-  if (pathname === '/api/voice' && req.method === 'GET') return send(res, 200, { hosted: hostedVoice(), speed: voiceSpeed() });
+  if (pathname === '/api/voice' && req.method === 'GET') return send(res, 200, { hosted: hostedVoice(), speed: voiceSpeed(), micKey: micKey() });
   if (pathname === '/api/speak' && req.method === 'POST') return handleSpeak(req, res, await readJson(req));
 
   if (pathname === '/api/weather' && req.method === 'GET') {

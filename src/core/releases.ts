@@ -17,6 +17,14 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'A key on the keyboard for the microphone',
+    changes: [
+      { kind: 'new', text: 'A key on the keyboard for the microphone: F2. It does what the microphone button does, from anywhere on the page: on hands free, one press to start and one to send; on hold to talk, he listens for as long as it is held. In the text chat it goes back to voice and listens. The button\'s tip and the Voice screen say which key it is.' },
+      { kind: 'new', text: 'The key is a setting on the server, MIC_KEY, so it is the same in every browser: a key alone ("F9") or with Ctrl, Alt, Shift or Cmd held ("Ctrl+Space", "Alt+M"), or "off" for none. A key that types, such as a letter by itself, is left alone while you are writing in a box.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'His mouth follows his voice',
     changes: [
       { kind: 'improved', text: 'His mouth now follows his voice. It opens on the loud sounds and shuts in the pauses, where before it went up and down on a timer whatever he was saying, and kept moving through the gaps between sentences. Each sentence of his voice is measured for loudness before it is played, and the mouth keeps to that as it plays.' },
