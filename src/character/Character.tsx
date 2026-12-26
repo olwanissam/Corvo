@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { assistant } from '../core/assistant';
+import { loudness } from '../voice/loudness';
 import { voiceSettings } from '../voice/settings';
 import { ACTS, rest, shuffled, type Act } from './acts';
 import { GAZE_OVERRIDE, POSES, POSE_KEYS, type Pose } from './expressions';
@@ -17,6 +18,10 @@ const NECK = '500 780';
 const ATTENTION_MS = 3500;
 /** And how long the eyes are given to get back, before he counts as standing by. */
 const SETTLE_MS = 1500;
+/** How far the mouth opens on his loudest sounds, and how quickly it gets there and back, in seconds. */
+const MOUTH_LOUDEST = 0.66;
+const MOUTH_OPENS_S = 0.03;
+const MOUTH_SHUTS_S = 0.07;
 /** Standing by, a frame is drawn no sooner than this after the last one: 30 a second on a 60 Hz screen, and on a 120 Hz one. */
 const RESTING_FRAME_MS = 30;
 
@@ -140,6 +145,8 @@ export function Character() {
     let raf = 0;
     let last = performance.now() / 1000;
     let drawn = -Infinity;
+    /* How far his voice has the mouth open, 0 to 1, eased from one frame to the next. */
+    let voice = 0;
 
     /* Standby: the act being played, how far in, and when the next is due. */
     const turn = { act: null as Act | null, s: 0, leaving: 0, next: last + rand(...FIRST_ACT_S), bag: [] as Act[], last: null as string | null, asked: assistant.getState().asked?.n ?? 0, rings: 0 };
@@ -257,12 +264,20 @@ export function Character() {
       }
       const lidTop = pose.lidTop + (1 - pose.lidTop) * closed;
 
-      /* The mouth moves on its own while speaking. */
-      const talking = shown === 'speaking';
-      const chatter = talking
-        ? 0.12 + 0.5 * Math.abs(Math.sin(t * 11)) * (0.6 + 0.4 * Math.sin(t * 3.7))
-        : 0;
-      const open = Math.max(0, pose.mouthOpen + chatter);
+      /*
+       * While he speaks the mouth follows how loud his voice is at this moment:
+       * open on the loud sounds, shut in the pauses. It opens faster than it
+       * shuts, as a jaw does. A passing look (surprise, a smile) does not stop
+       * it: he is still speaking. Where the loudness is not known (the browser's own
+       * voice, or words shown without a sound) it moves on its own.
+       */
+      const talking = mood === 'speaking';
+      const heard = talking ? loudness.at(now) : null;
+      const wanted = heard ?? 0;
+      voice += (wanted - voice) * (1 - Math.exp(-dt / (wanted > voice ? MOUTH_OPENS_S : MOUTH_SHUTS_S)));
+      const chatter = !talking ? 0 : heard === null ? 0.12 + 0.5 * Math.abs(Math.sin(t * 11)) * (0.6 + 0.4 * Math.sin(t * 3.7)) : MOUTH_LOUDEST * voice;
+      /* A look that has the mouth open already (a smile at the start of a greeting) leaves the voice that much less to add, so he still speaks through it. */
+      const open = Math.max(0, pose.mouthOpen + chatter * (1 - Math.min(1, Math.max(0, pose.mouthOpen))));
 
       const breath = Math.sin(t * 1.6) * life;
 

@@ -17,6 +17,14 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-26',
+    title: 'His mouth follows his voice',
+    changes: [
+      { kind: 'improved', text: 'His mouth now follows his voice. It opens on the loud sounds and shuts in the pauses, where before it went up and down on a timer whatever he was saying, and kept moving through the gaps between sentences. Each sentence of his voice is measured for loudness before it is played, and the mouth keeps to that as it plays.' },
+      { kind: 'improved', text: 'It allows for headphones that play late: if you have set a delay on the Voice screen, the mouth is held back by the same amount as the words on the screen, so it matches what you hear.' },
+    ],
+  },
+  {
+    date: '2026-12-26',
     title: 'Text chat: type and read, with nothing spoken',
     changes: [
       { kind: 'new', text: 'A text chat. Press the speech-bubble button at the left of the message box and the conversation becomes a column of messages above it: you type, Corvo answers in writing as the words arrive, and nothing is spoken or listened for. Back to voice, at the top of the chat, or the same button again, returns to talking.' },

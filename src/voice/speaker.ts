@@ -1,5 +1,6 @@
 import type { VoiceOutput } from '../core/assistant';
 import { fillersFor } from './fillers';
+import { loudness } from './loudness';
 import { beforeListening } from './microphone';
 import { voiceSettings } from './settings';
 
@@ -378,6 +379,8 @@ function playClip(ctx: AudioContext, buffer: AudioBuffer, onStart: (seconds: num
       onStart(buffer.duration);
     };
     const telling = setTimeout(tell, lead * 1000 + late);
+    /* His mouth is told when the clip will be heard, which is when its line is shown. */
+    const hushed = loudness.begin(buffer, performance.now() + lead * 1000 + late);
     let done = false;
     const finish = (played: boolean) => {
       if (done) return;
@@ -400,6 +403,7 @@ function playClip(ctx: AudioContext, buffer: AudioBuffer, onStart: (seconds: num
         } catch {
           /* It had not started. */
         }
+        hushed();
         finish(false);
       },
     };
@@ -557,6 +561,8 @@ async function next() {
     if (clip) playAs('playback');
     const played = clip && ctx && (await running(ctx)) && isCurrent() ? await playClip(ctx, clip, start) : false;
     if (played) setUnheard(false);
+    /* From here the words are said, if at all, by a voice the page cannot measure. */
+    if (!played && !started && isCurrent()) loudness.unknown();
     if (!played && !started && isCurrent() && canSound()) await synthesise(line.text, isCurrent, () => start(null));
     /* His own voice was there and could not be played, so the browser's spoke instead: worth knowing as well. */
     if (clip && !played && started && isCurrent()) report('browser voice');
