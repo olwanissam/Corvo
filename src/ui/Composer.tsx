@@ -3,6 +3,7 @@ import { ASSISTANT_NAME } from '../config';
 import { assistant } from '../core/assistant';
 import { isHotkey, isKeyOf } from '../core/hotkey';
 import { ask } from '../core/brain';
+import { shrink } from '../core/photos';
 import { session } from '../core/session';
 import { thread } from '../core/thread';
 import { thoughts } from '../core/thoughts';
@@ -16,7 +17,7 @@ import { speaker } from '../voice/speaker';
 /** The largest file the server takes. */
 const MAX_FILE_BYTES = 20_000_000;
 /** The kinds of file the assistant can read, for the file picker. */
-const READABLE = '.pdf,.docx,.txt,.md,.csv,.xlsx,.xls,application/pdf,text/plain';
+const READABLE = '.pdf,.docx,.txt,.md,.csv,.xlsx,.xls,application/pdf,text/plain,image/*';
 /** How tall the message box grows before it scrolls, in pixels: about six lines. */
 const MAX_HEIGHT = 140;
 /** A screen too narrow for the full prompt in the message box, which would be cut off mid-word. */
@@ -114,8 +115,16 @@ export function Composer() {
     if (live) area.scrollTop = area.scrollHeight;
   }, [shown, live]);
 
-  const attach = (chosen: File | null | undefined) => {
+  const attach = async (chosen: File | null | undefined) => {
     if (!chosen) return;
+    /* A picture, such as a photo of a receipt, is made small here, as one for the gallery is: the original never leaves the device. */
+    if (chosen.type.startsWith('image/')) {
+      const made = await shrink(chosen).catch(() => null);
+      if (!made) return void assistant.say('That picture could not be read.');
+      const name = `${chosen.name.replace(/\.[^.]*$/, '') || 'picture'}.${made.image.type === 'image/webp' ? 'webp' : 'jpg'}`;
+      setFile(new File([made.image], name, { type: made.image.type }));
+      return void box.current?.focus();
+    }
     if (chosen.size > MAX_FILE_BYTES) return void assistant.say('That file is too big for me. Twenty megabytes is the most I can take.');
     setFile(chosen);
     box.current?.focus();
@@ -141,7 +150,7 @@ export function Composer() {
       event.preventDefault();
       depth = 0;
       setDropping(false);
-      attach(event.dataTransfer?.files[0]);
+      void attach(event.dataTransfer?.files[0]);
     };
     window.addEventListener('dragenter', onEnter);
     window.addEventListener('dragover', onOver);
@@ -279,7 +288,7 @@ export function Composer() {
             </Icon>
           </button>
         )}
-        <button type="button" className="attach" aria-label="Attach a file" title="Attach a PDF, Word or text file, or a bank statement" onClick={() => picker.current?.click()}>
+        <button type="button" className="attach" aria-label="Attach a file" title="Attach a PDF, Word or text file, a bank statement, or a picture such as a receipt" onClick={() => picker.current?.click()}>
           <Icon>
             <path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.5 3.5 0 015 5L10 17.5a2 2 0 01-3-3l7.5-7.5" />
           </Icon>
@@ -294,7 +303,7 @@ export function Composer() {
             const pasted = event.clipboardData.files[0];
             if (!pasted) return;
             event.preventDefault();
-            attach(pasted);
+            void attach(pasted);
           }}
           onBlur={() => !live && stopListening()}
           readOnly={live}
@@ -351,7 +360,7 @@ export function Composer() {
         accept={READABLE}
         hidden
         onChange={(event) => {
-          attach(event.target.files?.[0]);
+          void attach(event.target.files?.[0]);
           event.target.value = '';
         }}
       />

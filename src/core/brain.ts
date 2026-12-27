@@ -72,7 +72,7 @@ const serverBrain: Brain = {
           else if (event.type === 'application') session.wrote(event.id);
           else if (event.type === 'working') assistant.work(event.what);
           else if (event.type === 'control') controls.apply(event);
-          else if (event.type === 'document') continue;
+          else if (event.type === 'document' || event.type === 'photos') continue;
           else {
             /* The results panel takes the place of the day's cards. */
             board.close();
@@ -118,7 +118,7 @@ export async function ask(input: string, file?: File, spokenOver?: string, again
   assistant.hush();
   assistant.hear(heard);
   assistant.setMood('thinking');
-  if (file) assistant.work(`Reading ${file.name}…`);
+  if (file) assistant.work(`${file.type.startsWith('image/') ? 'Looking at' : 'Reading'} ${file.name}…`);
   try {
     /* Being hushed cancels the request at once, even before the first word of the reply has arrived. */
     const answered = await assistant.say(brain.respond(input, file, spokenOver, again), () => brain.cancel?.());

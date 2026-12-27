@@ -25,7 +25,12 @@ const reply = (body) => {
   const said = turns.at(-1).content.filter((b) => b.type === 'text').at(-1).text.replace(/^\[[^\]]*\]\s*/, '');
   const answered = last.find((b) => b.type === 'tool_result');
   const given = answered ? (typeof answered.content === 'string' ? answered.content : answered.content.map((b) => b.text ?? '').join('')) : '';
-  writeFileSync(process.env.SEEN_LOG, JSON.stringify({ count, said, given: given.slice(0, 300) }));
+  /* A picture that came with the message: what kind it is and what it weighs. */
+  const picture = turns.at(-1).content.find((b) => b.type === 'image');
+  writeFileSync(process.env.SEEN_LOG, JSON.stringify({ count, said, given: given.slice(0, 300), ...(picture && { picture: { type: picture.source.media_type, bytes: Math.floor((picture.source.data.length * 3) / 4) } }) }));
+  const showing = /^show photo (\w+)$/.exec(said);
+  if (showing) return answered && !last.some((b) => b.type === 'text') ? text('Here it is.')(body) : tool('show_photos', { ids: [showing[1]] })(body);
+  if (/^\[picture: /.test(said)) return text('I see a picture.')(body);
   const touring = /^tour (\w+)$/.exec(said);
   if (touring) {
     if (!answered || last.some((b) => b.type === 'text')) return tool('show_screen', { screen: touring[1], tour: 'all', asked: true })(body);

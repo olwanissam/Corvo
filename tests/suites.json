@@ -186,6 +186,14 @@
   {
    "name": "personality",
    "file": "t-personality-unit.mjs"
+  },
+  {
+   "name": "phototools",
+   "file": "t-phototools-unit.mjs"
+  },
+  {
+   "name": "receipts",
+   "file": "t-receipts-unit.mjs"
   }
  ],
  "page": [

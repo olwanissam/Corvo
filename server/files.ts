@@ -47,9 +47,53 @@ export function passages(file: ReadFile, wanted: string, most = 6, around = 500)
 /** A file that could not be read, with a sentence that can be said to the user. */
 export class FileError extends Error {}
 
+/**
+ * Something the model is to look at as it is, and not as words taken out of
+ * it: a picture, such as a photo of a receipt, or a short PDF that is a scan
+ * and so holds no words to take.
+ */
+export interface Seen {
+  name: string;
+  type: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif' | 'application/pdf';
+  bytes: Uint8Array;
+}
+
+/** The heaviest picture or scan handed on. It travels as base64, a third larger, and the API takes five megabytes of that. */
+export const MAX_SEEN_BYTES = 3_500_000;
+/** A scan longer than this is a document, not a receipt, and each page costs as much as a picture. */
+export const MAX_SEEN_PAGES = 4;
+
 const starts = (bytes: Uint8Array, ...signature: number[]) => signature.every((byte, at) => bytes[at] === byte);
 
 export const isPdf = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-');
+
+/** What kind of picture a file is, by how it begins, when it is one the model can look at. */
+export function pictureType(bytes: Uint8Array): Exclude<Seen['type'], 'application/pdf'> | null {
+  if (starts(bytes, 0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (starts(bytes, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
+  if (starts(bytes, 0x47, 0x49, 0x46, 0x38)) return 'image/gif';
+  if (bytes.length > 12 && starts(bytes, 0x52, 0x49, 0x46, 0x46) && new TextDecoder('latin1').decode(bytes.subarray(8, 12)) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+/**
+ * A PDF in which no words were found, as something to look at: its pages are
+ * pictures. Null when it is too long or too heavy for that, or cannot be opened.
+ */
+export async function scanned(name: string, bytes: Uint8Array): Promise<Seen | null> {
+  if (!isPdf(bytes) || bytes.length > MAX_SEEN_BYTES) return null;
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  /* The reader takes the buffer for itself, so it gets a copy. */
+  const task = getDocument({ data: new Uint8Array(bytes), useSystemFonts: false, verbosity: 0 });
+  try {
+    const pages = (await task.promise).numPages;
+    return pages >= 1 && pages <= MAX_SEEN_PAGES ? { name, type: 'application/pdf', bytes } : null;
+  } catch {
+    return null;
+  } finally {
+    await task.destroy();
+  }
+}
 
 const SHAPED = /[\uFB50-\uFDFF\uFE70-\uFEFC]/;
 const MIRROR: Record<string, string> = { '(': ')', ')': '(', '[': ']', ']': '[' };

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Photo } from '../src/core/items.ts';
+import { dayKey, type Photo } from '../src/core/items.ts';
 import { activity, clip } from './activity.ts';
 import { cloud, cloudConfigured, type Cloud } from './cloud.ts';
 import { synced } from './synced.ts';
@@ -137,6 +137,25 @@ function forget(photo: Kept) {
   });
 }
 
+const newestFirst = () => [...list.get()].sort((a, b) => b.postedAt.localeCompare(a.postedAt) || b.id.localeCompare(a.id));
+/** The day a photo was posted, on the user's own clock. */
+const dayOf = (photo: Pick<Kept, 'postedAt'>) => dayKey(new Date(photo.postedAt));
+/** A photo as one line for the model: its id, when it was posted, and the start of what is written about it. */
+export function photoLine(photo: Photo, most = 160) {
+  const at = new Date(photo.postedAt);
+  const when = `${at.toLocaleDateString('en-GB', { weekday: 'long' })} ${at.getDate()} ${at.toLocaleDateString('en-GB', { month: 'long' })} ${at.getFullYear()} at ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  const words = photo.caption.replace(/\s+/g, ' ').trim();
+  return `[${photo.id}] posted ${when}: ${words ? JSON.stringify(words.length > most ? `${words.slice(0, most - 1)}…` : words) : 'nothing written about it'}`;
+}
+
+/** Which photos to look for: words that all appear in what is written, and the days they were posted between. */
+export interface PhotoSearch {
+  text?: string;
+  /** YYYY-MM-DD, on the user's clock; both ends are included. */
+  from?: string;
+  to?: string;
+}
+
 export const photos = {
   /** Resolves once the list is loaded. Files still waiting to be copied to the cloud are then sent. */
   ready: list.ready.then(() => {
@@ -144,7 +163,33 @@ export const photos = {
   }),
 
   /** The newest first. */
-  list: (): Photo[] => [...list.get()].sort((a, b) => b.postedAt.localeCompare(a.postedAt) || b.id.localeCompare(a.id)).map(shown),
+  list: (): Photo[] => newestFirst().map(shown),
+
+  get(id: string): Photo | null {
+    const photo = list.get().find((other) => other.id === id);
+    return photo ? shown(photo) : null;
+  },
+
+  /** The photos posted on the days asked for whose words hold every word looked for, the newest first. */
+  find({ text, from, to }: PhotoSearch): Photo[] {
+    const words = (text ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    return newestFirst()
+      .filter((photo) => {
+        const day = dayOf(photo);
+        if ((from && day < from) || (to && day > to)) return false;
+        const written = photo.caption.toLowerCase();
+        return words.every((word) => written.includes(word));
+      })
+      .map(shown);
+  },
+
+  /** The gallery in a few lines, for the model: how many photos there are and the newest of them. */
+  describe(): string {
+    const all = newestFirst();
+    if (all.length === 0) return 'Gallery: no photos yet.';
+    const newest = all.slice(0, 3).map((photo) => `- ${photoLine(shown(photo), 100)}`);
+    return `Gallery: ${all.length === 1 ? '1 photo' : `${all.length} photos`}, each dated when it was posted. ${all.length > 3 ? 'The newest three' : 'All of them'}, newest first:\n${newest.join('\n')}${all.length > 3 ? '\nfind_photos reaches the others.' : ''}`;
+  },
 
   /**
    * Keep a photo: the small copy and its thumbnail as the browser made them,
@@ -177,7 +222,7 @@ export const photos = {
     if (next.caption === current.caption) return shown(current);
     next.editedAt = new Date().toISOString();
     save(list.get().map((photo) => (photo.id === id ? next : photo)));
-    activity.note({ area: 'photo', text: `Rewrote what is said about ${named(next)}`, where: { screen: 'gallery' } });
+    activity.note({ area: 'photo', text: `Rewrote what is said about ${named(next)}`, where: { screen: 'gallery', id: next.id } });
     return shown(next);
   },
 

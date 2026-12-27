@@ -163,7 +163,7 @@ check('something that is not a picture is refused by the gallery itself', count(
 had = sent().length;
 message({ document: { file_id: 'doc1', file_name: 'IMG_2041.HEIC', mime_type: 'image/heic', file_size: 3_400_000 }, caption: 'As a file' });
 await until(() => sent().length > had);
-check('a picture sent as a file is not fetched; he asks for it as a photo', count() === 1 && /^Send that as a photo rather than as a file/.test(said().at(-1)) && !fetched().includes('doc1'), said().at(-1));
+check('a picture sent as a file in a kind he cannot look at is not fetched; he asks for it as a photo', count() === 1 && /^That is a kind of picture I cannot look at as a file\. Send it as a photo instead/.test(said().at(-1)) && !fetched().includes('doc1'), said().at(-1));
 had = sent().length;
 message({ photo: [sizeOf('m4', 320, 240, 20_000, 11), sizeOf('y4', 1280, 960, 200_000, 12)], caption: 'From a stranger' }, 77);
 await until(() => sent().length > had);
@@ -179,7 +179,7 @@ message({ text: '/start' });
 await until(() => sent().length > had);
 check('a plain message is still answered as before', /^I'm here\./.test(said().at(-1)), said().at(-1));
 const show = TOOLS.find((tool) => tool.name === 'show_screen');
-check('he is told that a photo sent on Telegram goes in without him, and that he cannot see or add one', /by sending one to you on Telegram, which puts it in without you; you cannot see the photos or add one/.test(JSON.stringify(show)));
+check('he is told that a photo sent on Telegram goes in without him, and that he cannot add or remove one', /by sending one to you on Telegram, which puts it in without you; you cannot add or remove one, but find_photos, caption_photo and show_photos/.test(JSON.stringify(show)));
 check('nothing but Telegram was ever asked', strays.length === 0, strays);
 
 stopBot();

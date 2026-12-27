@@ -172,7 +172,8 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false, alo
   else if (open === 'health') session.showHealth(true);
   else if (open === 'habits') session.showHabits(true);
   else if (open === 'guitar') session.showGuitar(true);
-  else if (open === 'gallery') session.showGallery(true);
+  /* A photo that is pointed at is opened large. */
+  else if (open === 'gallery') session.showGallery(true, id ?? null);
   else if (open === 'balances') session.showBalances(true);
   else if (open === 'usage') session.showUsage(true);
   else if (open === 'settings') session.showSettings(true);
@@ -181,8 +182,9 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false, alo
   if (rows?.length) {
     clearSpot();
     void tour.start(rows, pace, during);
-  } else if (id) void spotlight(id, alone);
+  } else if (id && open !== 'gallery') void spotlight(id, alone);
   else {
+    /* A photo opened large fills the screen by itself: there is nothing beside it to pick it out from. */
     clearSpot();
     /* A screen opened with nothing pointed at shows all of itself. */
     focus.off();

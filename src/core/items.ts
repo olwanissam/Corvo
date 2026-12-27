@@ -467,6 +467,8 @@ export type ReplyEvent =
   | { type: 'application'; id: string; company: string; role: string; resume: boolean; note: boolean }
   /** A document was written or rewritten, for a channel with no screen to hand over. */
   | { type: 'document'; id: string }
+  /** Photos from the gallery are to be sent, by a channel with no screen to open them on. */
+  | { type: 'photos'; ids: string[] }
   /** The assistant changes what is on the screen, or its own sound: see `ScreenControl`. */
   | ({ type: 'control' } & ScreenControl);
 

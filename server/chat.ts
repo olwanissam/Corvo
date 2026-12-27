@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { PageState, ReplyEvent } from '../src/core/items.ts';
-import { FileError, isPdf, lastFile, readWords, type ReadFile } from './files.ts';
+import { FileError, MAX_SEEN_BYTES, isPdf, lastFile, pictureType, readWords, scanned, type ReadFile, type Seen } from './files.ts';
 import { BodyTooLarge, fail, readBytes, readJson } from './http.ts';
 import { isStatement } from './ledger.ts';
 import { explain, think } from './mind.ts';
@@ -42,7 +42,7 @@ function pageState(value: unknown): PageState | undefined {
 }
 
 /** Think about what was said and stream the answer. Failures before the first byte come back as a JSON `{ error }`. */
-async function answer(res: ServerResponse, text: string, discuss: boolean, page: PageState | undefined, file?: ReadFile, spokenOver?: string, again?: boolean) {
+async function answer(res: ServerResponse, text: string, discuss: boolean, page: PageState | undefined, file?: ReadFile, spokenOver?: string, again?: boolean, picture?: Seen) {
   /* The page stops reading a reply the user speaks over, and from then on cannot be asked to press anything for it. */
   const gone = new AbortController();
   res.on('close', () => gone.abort());
@@ -51,6 +51,7 @@ async function answer(res: ServerResponse, text: string, discuss: boolean, page:
     await think(text, 'assistant', (delta) => write({ type: 'text', delta }), {
       mode: discuss ? 'discuss' : 'assist',
       file,
+      picture,
       spokenOver,
       again,
       onEvent: write,
@@ -101,9 +102,10 @@ export async function handleChat(req: IncomingMessage, res: ServerResponse) {
 /**
  * POST /api/file  (a form with `file`, and optionally `text`, `mode` and `page`)
  * A file attached to a message on the page, handled as one sent on
- * Telegram is: a bank statement goes into the expense tracker, anything
- * else is read and answered like a message. The reply is the same stream
- * as /api/chat gives.
+ * Telegram is: a bank statement goes into the expense tracker, a picture
+ * (a receipt, say) or a scan of a few pages is looked at as it is, and
+ * anything else is read and answered like a message. The reply is the same
+ * stream as /api/chat gives.
  */
 export async function handleFile(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'POST') return fail(res, 405, 'That is not how to send me a file.');
@@ -146,11 +148,21 @@ export async function handleFile(req: IncomingMessage, res: ServerResponse) {
     return say(reply, problem);
   }
 
+  /* A picture is looked at, not read: the page made it small before sending it. */
+  const kind = pictureType(bytes);
+  if (kind) {
+    if (bytes.length > MAX_SEEN_BYTES) return say('That picture is too large for me to look at. Send a smaller copy of it.', 'picture too large');
+    return answer(res, `[picture: ${name}] ${caption || '(sent with no message)'}`, discuss, page, undefined, undefined, undefined, { name, type: kind, bytes });
+  }
+
   let read: ReadFile;
   try {
     read = await readWords(name, bytes);
     if (read.text.length < 20) {
-      throw new FileError("I couldn't find any words in that file. If it is a scan or a photo of a page, I can only read files whose text can be selected.");
+      /* No words to take out of it: a scan of a few pages is looked at instead. */
+      const scan = await scanned(name, bytes);
+      if (scan) return answer(res, `[scanned file: ${name}] ${caption || '(sent with no message)'}`, discuss, page, undefined, undefined, undefined, scan);
+      throw new FileError("I couldn't find any words in that file. If it is a scan, I can look at one of up to four pages; this one is longer or too large for that.");
     }
   } catch (error) {
     if (!(error instanceof FileError)) console.error('[chat] reading a file', error);

@@ -37,6 +37,8 @@ export interface SessionState {
   documents: boolean;
   /** The document picked there to read, or none: the latest is then the one on the page. */
   document: string | null;
+  /** The photo the Gallery is to open at, until it has. */
+  photo: string | null;
   /** The To consider board, the user's own ideas, is open. */
   consider: boolean;
   /** Whether that board lists the ideas or draws them as a map. */
@@ -94,6 +96,7 @@ let state: SessionState = {
   gallery: false,
   documents: false,
   document: null,
+  photo: null,
   news: false,
   unseen: unseenReleases(),
   usage: false,
@@ -226,8 +229,14 @@ export const session = {
     set({ document: id });
   },
 
-  showGallery(open: boolean) {
-    set({ gallery: open });
+  /** Open or close the Gallery; opened with an id, at that photo. */
+  showGallery(open: boolean, id: string | null = null) {
+    set(open ? { gallery: true, photo: id } : { gallery: false, photo: null });
+  },
+
+  /** The Gallery has opened the photo it was asked for. */
+  photoShown() {
+    set({ photo: null });
   },
 
   showNews(open: boolean) {

@@ -8,7 +8,8 @@ import { agenda } from './agenda.ts';
 import { briefing } from './briefing.ts';
 import { ideasCompared, ideasToCompare } from './built.ts';
 import { describeCalendar } from './calendar.ts';
-import { stretch, type ReadFile } from './files.ts';
+import { stretch, type ReadFile, type Seen } from './files.ts';
+import { photos } from './photos.ts';
 import { fallback, modelFor, searchModel } from './models.ts';
 import { spent } from './usage.ts';
 import { describeWeather } from './weather.ts';
@@ -134,6 +135,8 @@ export interface ThinkOptions {
   mode?: Mode;
   /** A file that came with the message, already turned into words. */
   file?: ReadFile;
+  /** A picture that came with the message, or a scan with no words in it, to be looked at as it is. */
+  picture?: Seen;
   /** The user cut the last spoken reply short by speaking over it; this is the last of it they heard, or empty when they heard none. */
   spokenOver?: string;
   /** The same message once more: its reply was cut off, unheard, by a sound that turned out to be nothing. */
@@ -155,7 +158,7 @@ let toStart: string | null = null;
 const unstarted = (what: string) => ` What was to start once you had stopped speaking (${what}) was not started, because the reply was cut off before its end: press it again if it is still wanted.`;
 
 /** Tools that only look something up. Cut off, they have changed nothing, and may simply be called again. */
-const READS = new Set(['get_bin', 'web_search', 'search_web', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications', 'get_idea', 'get_document']);
+const READS = new Set(['get_bin', 'web_search', 'search_web', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications', 'get_idea', 'get_document', 'find_photos']);
 
 const short = (value: unknown, most: number) => {
   const words = (typeof value === 'string' ? value : JSON.stringify(value ?? '')).replace(/\s+/g, ' ').trim();
@@ -196,6 +199,14 @@ function interruption(cut: Exchange | null, options: ThinkOptions): string | nul
   );
 }
 
+/** A picture or a scan as the model is given it. */
+function seen(picture: Seen): Anthropic.Beta.BetaContentBlockParam {
+  const data = Buffer.from(picture.bytes).toString('base64');
+  return picture.type === 'application/pdf'
+    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } }
+    : { type: 'image', source: { type: 'base64', media_type: picture.type, data } };
+}
+
 const stamp = () =>
   new Date().toLocaleString('en-GB', {
     weekday: 'long',
@@ -217,7 +228,7 @@ export async function think(
   onText: (delta: string) => void,
   options: ThinkOptions = {},
 ) {
-  await Promise.all([store.ready, topics.ready, memory.ready, applications.ready, documents.ready, health.ready, habits.ready, thoughts.ready]);
+  await Promise.all([store.ready, topics.ready, memory.ready, applications.ready, documents.ready, health.ready, habits.ready, thoughts.ready, photos.ready]);
   while (options.wait && running) await running.finished;
   /* A turn still being written is stopped and taken back out; this message is told what it was. */
   let cut: Exchange | null = null;
@@ -322,6 +333,7 @@ export async function think(
     health: health.describe(),
     habits: habits.describe(),
     guitar: guitar.describe(),
+    gallery: photos.describe(),
     ...considering(),
   };
   if (raise) thoughts.raised(raise.id);
@@ -353,6 +365,8 @@ export async function think(
       : []),
     /* A long file is shown a stretch at a time, so that what stays in the conversation stays small. */
     ...(options.file ? [{ type: 'text' as const, text: `<file name=${JSON.stringify(options.file.name)}>\n${stretch(options.file)}\n</file>` }] : []),
+    /* Looked at as it is. It stays in the conversation, so that a question about it a message later can still be answered. */
+    ...(options.picture ? [seen(options.picture), { type: 'text' as const, text: `[The ${options.picture.type === 'application/pdf' ? 'scanned file' : 'picture'} ${JSON.stringify(options.picture.name)} came with this message, and is what you were just shown.]` }] : []),
     /* Said with the message, not by changing the reply already in the conversation, which stays as it was written. */
     ...(interrupted ? [{ type: 'text' as const, text: interrupted }] : []),
     { type: 'text', text: `[${stamp()}${source}] ${input}` },
@@ -471,6 +485,8 @@ export async function think(
               }),
               wrote: ({ id, company, role }, parts) => options.onEvent?.({ type: 'application', id, company, role, ...parts }),
               handed: ({ id }) => options.onEvent?.({ type: 'document', id }),
+              /* Only a channel that hands things over itself is told; the page opens its own Gallery. */
+              ...(!options.screen && options.onEvent && { sent: (ids: string[]) => options.onEvent?.({ type: 'photos', ids }) }),
               discussion,
               ...(options.screen &&
                 options.onEvent && {
@@ -481,7 +497,15 @@ export async function think(
             }),
           );
           exchange.did.push({ tool: call.name, input: call.input, result: outcome.content, ...(outcome.is_error && { failed: true }) });
-          return { type: 'tool_result' as const, tool_use_id: call.id, ...outcome };
+          const { pictures, ...told } = outcome;
+          if (!pictures?.length) return { type: 'tool_result' as const, tool_use_id: call.id, ...told };
+          /* Pictures the tool found come after its words, in the order the words name them. */
+          return {
+            type: 'tool_result' as const,
+            tool_use_id: call.id,
+            ...told,
+            content: [{ type: 'text' as const, text: told.content }, ...pictures.map((picture) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: picture.type as 'image/jpeg' | 'image/webp', data: picture.data } }))],
+          };
         }),
       );
       /*

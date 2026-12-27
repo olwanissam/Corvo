@@ -24,6 +24,8 @@ function byMonth(list: Photo[]) {
 /** The user's photos, each with what they wrote about it and the day it was posted. */
 export function Gallery() {
   const open = useSyncExternalStore(session.subscribe, () => session.getState().gallery);
+  /* The photo the assistant asked for, to open at. */
+  const asked = useSyncExternalStore(session.subscribe, () => session.getState().photo);
   const { shown, leaving } = usePresence(open);
   const list = useSyncExternalStore(photos.subscribe, photos.getAll);
   /* The photo picked to post, while it is being written about. */
@@ -75,6 +77,12 @@ export function Gallery() {
     setEdit(null);
     setSure(false);
   }, [open]);
+  /* Opened at one photo: it is shown large, once the list has it. */
+  useEffect(() => {
+    if (!open || !asked || !list.some((entry) => entry.id === asked)) return;
+    look(asked);
+    session.photoShown();
+  }, [open, asked, list]);
   /* The photo that was open has been removed, here or elsewhere. */
   useEffect(() => {
     if (viewing && !photo) setViewing(null);

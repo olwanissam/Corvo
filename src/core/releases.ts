@@ -16,6 +16,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-27',
+    title: 'Receipts read from a photo, and Corvo in the gallery',
+    changes: [
+      { kind: 'new', text: 'Send Corvo a receipt and he records it: he reads the total, the shop and the date from the picture, puts it in your finances as one expense, and says back what he read so a misreading is caught. On Telegram, send the photo with the word "receipt" under it (or "فاتورة"), or press the new "It\'s a receipt" button under a photo that went to the gallery by mistake.' },
+      { kind: 'new', text: 'On the screen, the paperclip now takes pictures too: attach a photo of a receipt, or any picture, and ask about it. It is made small on your device before it is sent, as gallery photos are.' },
+      { kind: 'new', text: 'A scan of up to four pages, sent as a PDF with no selectable text, is now looked at instead of being turned away. A picture sent on Telegram as a file is looked at too.' },
+      { kind: 'new', text: 'Corvo can find a photo in your gallery by the day it was posted or by what you wrote about it, and tell photos with nothing written apart by looking at them. Tell him the caption for a photo, in the chat or on Telegram, and he writes it on the right one.' },
+      { kind: 'new', text: 'Ask to see a photo and the Gallery opens at it; ask on Telegram and he sends it to you with its date and its words.' },
+    ],
+  },
+  {
     date: '2026-12-26',
     title: 'Speaking over Corvo on a phone, as an experiment',
     changes: [

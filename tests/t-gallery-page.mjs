@@ -161,6 +161,41 @@ try {
   const log = readFileSync(DATA + '/activity.jsonl', 'utf8').trim().split('\n').map((line) => JSON.parse(line)).filter((e) => e.area === 'photo').map((e) => e.text);
   check('what was done is in the activity log', log.length === 5 && /^Posted the photo "The harbour this morning" to the gallery$/.test(log[0]) && /^Removed the photo "The harbour, early" from the gallery$/.test(log.at(-1)), log);
 
+  /* The assistant opens the gallery at a photo it was asked for. */
+  await b.type('show photo aaaa0002');
+  photo = await until(one, (v) => v?.id === 'aaaa0002', 60);
+  check('asked for a photo, he opens the gallery at it, large', photo?.id === 'aaaa0002' && photo.words === 'Last summer by the sea' && (await b.q("!!$('.gallery') && !$('.gallery .tiles')")) === true, photo);
+  check('with nothing drawn round it: it has the screen to itself', (await b.q("$$('.gallery [data-spot], .gallery [data-only]').length")) === 0);
+  await b.shot('gallery-asked-' + PART);
+  await b.key('Escape');
+  view = await until(grid, (v) => v.photo === null && v.tiles.length === 4);
+  check('and from there the rest of the gallery is a step back', view.open && view.tiles.length === 4, ids(view));
+  await b.key('Escape');
+  await sleep(600);
+
+  /* A picture attached to a message, such as a photo of a receipt: made small here, and looked at by the model. */
+  const picked = await b.evaluate(`(async () => {
+    const c = document.createElement('canvas'); c.width = 3000; c.height = 2000;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < 400; i++) { g.fillStyle = 'hsl(' + ((i * 53) % 360) + ' 60% ' + (30 + (i % 40)) + '%)'; g.fillRect((i * 811) % c.width, (i * 577) % c.height, 40 + (i % 90), 12 + (i % 30)); }
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    const basket = new DataTransfer(); basket.items.add(new File([blob], 'till receipt.PNG', { type: 'image/png' }));
+    const input = document.querySelector('.composer input[type=file]'); input.files = basket.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+    return blob.size;
+  })()`);
+  const attached = await until(() => b.q("$('.composer .attached span')?.textContent ?? null"), (v) => v !== null, 60);
+  check('a picture can be attached to a message, and is named as the smaller copy it now is', /^till receipt\.(webp|jpg)$/.test(attached ?? ''), attached);
+  check('the paperclip says so', /a picture such as a receipt/.test(await b.q("$('.composer .attach').title")) && /image\/\*/.test(await b.q("$('.composer input[type=file]').accept")));
+  await b.type('record this receipt');
+  const seenFile = V + '/seen-' + COPY + '.json';
+  const seen = await until(() => { try { return JSON.parse(readFileSync(seenFile, 'utf8')); } catch { return null; } }, (v) => /^\[picture: /.test(v?.said ?? ''), 80);
+  check('the model is shown the picture, with what was asked of it', /^\[picture: till receipt\.(webp|jpg)\] record this receipt$/.test(seen?.said ?? '') && /^image\/(webp|jpeg)$/.test(seen?.picture?.type ?? ''), seen);
+  check('what was sent is the small copy, a fraction of the file that was picked', seen?.picture?.bytes > 2000 && seen.picture.bytes < picked / 2 && seen.picture.bytes < 1_500_000, [seen?.picture?.bytes, picked]);
+  const answer = await until(() => b.q("$('.bubble')?.textContent ?? $('.exchange .said p')?.innerText ?? null"), (v) => /I see a picture/.test(v ?? ''), 60);
+  check('and he answers about it', /I see a picture/.test(answer ?? ''), answer);
+  check('the attachment is gone from the box once sent', (await b.q("$('.composer .attached')")) === null);
+  check('it was not put in the gallery', (await (await api('/api/photos')).json()).length === 4);
+
   console.log(b.errors.length ? 'page messages:\n' + [...new Set(b.errors)].join('\n') : 'no page errors');
   failed += b.errors.length;
 } finally {

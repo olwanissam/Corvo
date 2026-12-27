@@ -6,7 +6,7 @@ import { dayKey, isDone, moments, type Finding } from '../src/core/items.ts';
 import { applications } from './applications.ts';
 import { documents } from './documents.ts';
 import { resumeAsWord, resumeFileName } from './docx.ts';
-import { FileError, isPdf, lastFile, readWords, type ReadFile } from './files.ts';
+import { FileError, MAX_SEEN_BYTES, isPdf, lastFile, pictureType, readWords, scanned, type ReadFile, type Seen } from './files.ts';
 import { isStatement } from './ledger.ts';
 import { importAndDescribe } from './statements.ts';
 import { explain, think } from './mind.ts';
@@ -59,6 +59,14 @@ interface Saved {
 
 /** How many photos a reply can still reach. */
 const POSTED_KEPT = 40;
+/**
+ * Words under a photo that say it is a receipt to record, not a picture for
+ * the gallery, in English and Arabic. Kept to words that a caption for a
+ * keepsake would not use.
+ */
+const RECEIPT = /\b(receipt|invoice)s?\b|فاتور|[إا]يصال/i;
+/** A photo's caption on Telegram holds this much. */
+const CAPTION_ROOM = 1000;
 /** A size at least this long on its longer side is sharp enough for a tile in the gallery's grid. */
 const THUMB_LEAST = 300;
 
@@ -86,6 +94,11 @@ export function sizesToKeep(sizes: Picture[]): { image: Picture; thumb: Picture 
   const light = small.filter((size) => (size.file_size ?? 0) <= MAX_THUMB_BYTES && size.width * size.height <= (image?.width ?? 0) * (image?.height ?? 0));
   const thumb = light.find((size) => Math.max(size.width, size.height) >= THUMB_LEAST) ?? light.at(-1);
   return image && thumb ? { image, thumb } : null;
+}
+
+/** Of the sizes Telegram made of a photo, the sharpest that is light enough to be looked at: a receipt's small print needs it. */
+export function sizeToRead(sizes: Picture[]): Picture | null {
+  return [...sizes].sort((a, b) => b.width * b.height - a.width * a.height).find((size) => (size.file_size ?? 0) <= MAX_SEEN_BYTES) ?? null;
 }
 
 interface Message {
@@ -203,14 +216,23 @@ export function startTelegram(): () => void {
    * A photo: into the gallery with what was written under it, dated now.
    * Telegram made the small copies when the photo was sent, so nothing is
    * resized here and no model is asked.
+   *
+   * One whose words say it is a receipt is not for the gallery: it is looked
+   * at and recorded. So is one the user says is a receipt afterwards, with
+   * the button under the message that said it was added.
    */
   async function posted(chat: number, message: Message) {
     const caption = (message.caption ?? '').trim();
+    if (RECEIPT.test(caption)) return receipt(chat, message.photo ?? [], caption);
     const heard = `[photo] ${caption || '(sent with nothing written)'}`;
     const say = async (reply: string, photo?: string, problem?: string) => {
       record({ at: new Date().toISOString(), channel: 'telegram', heard, said: reply, did: [], ...(problem && { problem }) });
       if (!photo) return void (await send(chat, reply));
-      const { message_id } = await call<{ message_id: number }>('sendMessage', { chat_id: chat, text: reply, reply_markup: { inline_keyboard: [[{ text: 'Remove it', callback_data: `unpost:${photo}` }]] } });
+      const { message_id } = await call<{ message_id: number }>('sendMessage', {
+        chat_id: chat,
+        text: reply,
+        reply_markup: { inline_keyboard: [[{ text: 'Remove it', callback_data: `unpost:${photo}` }, { text: "It's a receipt", callback_data: `receipt:${photo}` }]] },
+      });
       saved.posted = [...(saved.posted ?? []), { messages: [message.message_id, message_id], photo }].slice(-POSTED_KEPT);
       store(saved);
     };
@@ -238,6 +260,45 @@ export function startTelegram(): () => void {
     );
   }
 
+  /** A photo sent as a receipt: looked at by the model, which records what it shows. It does not go into the gallery. */
+  async function receipt(chat: number, sizes: Picture[], caption: string) {
+    const heard = `[receipt photo] ${caption || '(sent with nothing written)'}`;
+    const size = sizeToRead(sizes);
+    const fail = async (reply: string, problem: string) => {
+      record({ at: new Date().toISOString(), channel: 'telegram', heard, said: reply, did: [], problem });
+      await send(chat, reply);
+    };
+    if (!size) return fail('That photo is too large for me to look at, even in the smaller sizes Telegram made of it. Nothing was recorded.', 'no size small enough');
+    const done = busy(chat);
+    let bytes: Uint8Array;
+    try {
+      bytes = await download(size);
+    } catch (error) {
+      console.error('[telegram] fetching a receipt', error);
+      return fail("I couldn't fetch that photo from Telegram, so nothing was recorded. Try sending it again.", error instanceof Error ? error.message : String(error));
+    } finally {
+      done();
+    }
+    const type = pictureType(bytes);
+    if (!type) return fail("That did not arrive as a picture I can look at, so nothing was recorded. Try sending it again.", 'not a picture');
+    await answer(chat, heard, false, undefined, { name: 'receipt', type, bytes });
+  }
+
+  /** The "It's a receipt" button under a photo's message: out of the gallery it comes, and it is read as a receipt instead. */
+  async function asReceipt(press: Press, chat: number, photo: string) {
+    await photos.ready;
+    const kept = photos.get(photo);
+    const file = kept ? await photos.file(photo, 'image') : null;
+    const type = file ? pictureType(file.bytes) : null;
+    if (!kept || !file || !type) return void (await call('answerCallbackQuery', { callback_query_id: press.id, text: kept ? 'Its picture could not be fetched just now. Try again in a moment.' : 'That photo is no longer in the gallery.' }));
+    activity.during('telegram', () => photos.remove(photo));
+    saved.posted = (saved.posted ?? []).filter((entry) => entry.photo !== photo);
+    store(saved);
+    await call('answerCallbackQuery', { callback_query_id: press.id, text: 'Reading it as a receipt.' });
+    if (press.message?.text) await call('editMessageText', { chat_id: chat, message_id: press.message.message_id, text: 'Taken out of the gallery and read as a receipt.' });
+    await answer(chat, `[receipt photo] ${kept.caption || '(sent with nothing written)'}`, false, undefined, { name: 'receipt', type, bytes: file.bytes });
+  }
+
   /** Words sent in reply to a photo that went into the gallery, or to the message that said so: they become what is written about it. */
   async function captioned(chat: number, photo: string, words: string) {
     await photos.ready;
@@ -263,6 +324,8 @@ export function startTelegram(): () => void {
     if (chat === undefined || chat !== (fixedOwner ?? saved.owner)) return void (await call('answerCallbackQuery', { callback_query_id: press.id }));
     const [, photo] = /^unpost:([0-9a-f]+)$/.exec(press.data ?? '') ?? [];
     if (photo) return unposted(press, chat, photo);
+    const [, paid] = /^receipt:([0-9a-f]+)$/.exec(press.data ?? '') ?? [];
+    if (paid) return asReceipt(press, chat, paid);
     /* A button another part of the app put under its own message. */
     const [, name, rest] = /^([a-z]+):(.*)$/s.exec(press.data ?? '') ?? [];
     const handler = name ? buttonHandlers.get(name) : undefined;
@@ -315,7 +378,24 @@ export function startTelegram(): () => void {
     if (!body.ok) throw new TelegramError(body.error_code ?? response.status, body.description ?? 'Telegram refused');
   }
 
-  async function answer(chat: number, heard: string, voice: boolean, file?: ReadFile) {
+  /** A photo from the gallery, sent as a picture with the day it was posted and what is written about it. */
+  async function sendPhoto(chat: number, id: string) {
+    const photo = photos.get(id);
+    const file = photo ? await photos.file(id, 'image') : null;
+    if (!photo || !file) throw new Error(`photo ${id} could not be had`);
+    const at = new Date(photo.postedAt);
+    const day = `${at.toLocaleDateString('en-GB', { weekday: 'long' })} ${at.getDate()} ${at.toLocaleDateString('en-GB', { month: 'long' })} ${at.getFullYear()}`;
+    const words = photo.caption.length > CAPTION_ROOM - day.length - 2 ? `${photo.caption.slice(0, CAPTION_ROOM - day.length - 3)}…` : photo.caption;
+    const form = new FormData();
+    form.set('chat_id', String(chat));
+    form.set('caption', words ? `${day}\n${words}` : day);
+    form.set('photo', new Blob([new Uint8Array(file.bytes)], { type: file.type }), `${id}.${file.type === 'image/jpeg' ? 'jpg' : 'webp'}`);
+    const response = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: form });
+    const body = (await response.json()) as { ok: boolean; description?: string; error_code?: number };
+    if (!body.ok) throw new TelegramError(body.error_code ?? response.status, body.description ?? 'Telegram refused');
+  }
+
+  async function answer(chat: number, heard: string, voice: boolean, file?: ReadFile, picture?: Seen) {
     const done = busy(chat);
     let reply = '';
     const pages: Finding[] = [];
@@ -323,10 +403,13 @@ export function startTelegram(): () => void {
     const written = new Map<string, { resume: boolean; note: boolean }>();
     /* Documents written or rewritten while answering, to send after the reply. */
     const handed = new Set<string>();
+    /* Photos from the gallery that were asked for, likewise. */
+    const wanted: string[] = [];
     try {
       await think(heard, 'telegram', (delta) => (reply += delta), {
         voice,
         file,
+        picture,
         wait: true,
         mode: saved.discuss ? 'discuss' : 'assist',
         onEvent: (event) => {
@@ -335,6 +418,7 @@ export function startTelegram(): () => void {
             written.set(event.id, { resume: event.resume || before?.resume === true, note: event.note || before?.note === true });
           }
           if (event.type === 'document') handed.add(event.id);
+          if (event.type === 'photos') for (const id of event.ids) if (!wanted.includes(id)) wanted.push(id);
           if (event.type !== 'found') return;
           for (const page of event.results) if (!pages.some((seen) => seen.url === page.url)) pages.push(page);
         },
@@ -348,6 +432,15 @@ export function startTelegram(): () => void {
     await send(chat, reply.trim() || 'Done.');
     if (pages.length > 0) {
       await send(chat, `Found online:\n${pages.slice(0, 6).map((page) => `• ${page.title}\n${page.url}`).join('\n')}`);
+    }
+    for (const id of wanted) {
+      try {
+        await sendPhoto(chat, id);
+      } catch (error) {
+        console.error('[telegram] sending a photo', error);
+        await send(chat, "I couldn't send that photo over just now. It is in the Gallery on the screen.");
+        break;
+      }
     }
     for (const id of handed) {
       const paper = documents.get(id);
@@ -379,8 +472,14 @@ export function startTelegram(): () => void {
   /** A file: a bank statement goes into the expense tracker; anything else is read and answered like a message. */
   async function received(chat: number, file: Media, caption: string) {
     const name = file.file_name ?? 'file';
-    /* A picture sent as a file arrives as the original, which is too large to keep and cannot be made smaller here. */
-    if (file.mime_type?.startsWith('image/')) return void (await send(chat, 'Send that as a photo rather than as a file and I will put it in your gallery. Telegram makes a photo small on the way, which is the copy the gallery keeps; a file comes whole.'));
+    /* A picture sent as a file arrives as the original. It cannot be made smaller here, so it is not for the gallery; one light enough is looked at as it is. */
+    const pictured = file.mime_type?.startsWith('image/') === true;
+    const unreadable = 'That is a kind of picture I cannot look at as a file. Send it as a photo instead: with nothing written it goes into your gallery, and with the word "receipt" under it I read it and record it.';
+    /* A phone's own kind of picture, say, which is not fetched only to be turned away. */
+    if (pictured && !/^image\/(jpeg|png|webp|gif)$/.test(file.mime_type ?? '')) return void (await send(chat, unreadable));
+    if (pictured && (file.file_size ?? 0) > MAX_SEEN_BYTES) {
+      return void (await send(chat, 'That picture is too large for me to look at as a file. Send it as a photo instead: Telegram makes a photo small on the way. With nothing written it goes into your gallery, and with the word "receipt" under it I read it and record it.'));
+    }
     if ((file.file_size ?? 0) > 20_000_000) return void (await send(chat, 'That file is too big for me to fetch from Telegram.'));
     let bytes: Uint8Array;
     let done = busy(chat);
@@ -392,6 +491,11 @@ export function startTelegram(): () => void {
     } finally {
       done();
     }
+    const kind = pictureType(bytes);
+    if (kind || pictured) {
+      if (!kind || bytes.length > MAX_SEEN_BYTES) return void (await send(chat, unreadable));
+      return answer(chat, `[picture: ${name}] ${caption || '(sent with no message)'}`, false, undefined, { name, type: kind, bytes });
+    }
     const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     const sheet = /\.xlsx?$/i.test(name);
     if (sheet || (isPdf(bytes) && (await isStatement(name, buffer)))) return statement(chat, name, buffer);
@@ -401,7 +505,10 @@ export function startTelegram(): () => void {
     try {
       read = await readWords(name, bytes);
       if (read.text.length < 20) {
-        throw new FileError("I couldn't find any words in that file. If it is a scan or a photo of a page, I can only read files whose text can be selected.");
+        /* No words to take out of it: a scan of a few pages is looked at instead. */
+        const scan = await scanned(name, bytes);
+        if (scan) return answer(chat, `[scanned file: ${name}] ${caption || '(sent with no message)'}`, false, undefined, scan);
+        throw new FileError("I couldn't find any words in that file. If it is a scan, I can look at one of up to four pages; this one is longer or too large for that.");
       }
     } catch (error) {
       if (!(error instanceof FileError)) console.error('[telegram] reading a file', error);
@@ -501,7 +608,7 @@ export function startTelegram(): () => void {
           : 'Back to everyday mode.',
       ));
     }
-    if (!text) return void (await send(chat, 'I can read text, listen to voice notes, read PDF, Word and text files, bank statements included, and put a photo you send into your gallery. Nothing else yet.'));
+    if (!text) return void (await send(chat, 'I can read text, listen to voice notes, read PDF, Word and text files, bank statements included, put a photo you send into your gallery, and read a photo of a receipt when the word "receipt" is written under it. Nothing else yet.'));
     await answer(chat, text, false);
   }
 
