@@ -85,6 +85,8 @@ export const visitors = {
   block: (id: string) => ask(`/api/visitors/requests/${id}`, 'POST', { do: 'block' }),
   remove: (id: string) => ask(`/api/visitors/requests/${id}`, 'DELETE'),
   unblock: (key: string) => ask(`/api/visitors/blocked/${key}`, 'DELETE'),
+  /** Take an address off the demo page's waiting list. */
+  unlist: (id: string) => ask(`/api/visitors/waitlist/${id}`, 'DELETE'),
   link: (label: string) => ask('/api/visitors/links', 'POST', { label }),
   unlink: (id: string) => ask(`/api/visitors/links/${id}`, 'DELETE'),
 

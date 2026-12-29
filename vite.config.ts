@@ -7,7 +7,7 @@ import { brotliCompress, constants as zlib, gzip } from 'node:zlib';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 
 /* The dev server reloads this file when server code changes; stop the old Telegram listener first, and call off an announcement of what is new that the old copy had not yet made. */
-const shared = globalThis as { stopCompanionTelegram?: () => void; stopCompanionNews?: () => void; stopCompanionVisitors?: () => void };
+const shared = globalThis as { stopCompanionTelegram?: () => void; stopCompanionNews?: () => void; stopCompanionVisitors?: () => void; stopCompanionWaitlist?: () => void };
 
 /**
  * Serves the API from the dev server, so `npm run dev` is the whole app.
@@ -120,6 +120,9 @@ const api: Plugin = {
     const { startVisitors } = await import('./server/visitors.ts');
     shared.stopCompanionVisitors?.();
     shared.stopCompanionVisitors = startVisitors();
+    const { startWaitlist } = await import('./server/waitlist.ts');
+    shared.stopCompanionWaitlist?.();
+    shared.stopCompanionWaitlist = startWaitlist();
   },
   async configurePreviewServer(server) {
     server.middlewares.use(await middleware());

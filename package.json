@@ -1,7 +1,7 @@
 {
   "name": "companion",
   "private": true,
-  "version": "1.20.1",
+  "version": "1.21.0",
   "type": "module",
   "description": "A personal assistant with a face",
   "scripts": {
@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "hello": "node --env-file-if-exists=.env hello/server.ts",
+    "demo": "node --env-file-if-exists=.env demo/server.ts",
     "usage": "node server/usage.ts",
     "test": "node tests/run.mjs"
   },

@@ -14,7 +14,7 @@
 #   journalctl --user -u corvo-preview-deploy -n 50
 #
 # Settings, optional: PREVIEW_SERVICES, the systemd user services to restart
-# (corvo-preview-app and corvo-preview unless set).
+# (corvo-preview-app, corvo-preview and corvo-preview-demo unless set).
 
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -22,7 +22,7 @@ cd "$(dirname "$(readlink -f "$0")")/.."
 main() {
   STATE=.deploy
   mkdir -p "$STATE"
-  SERVICES=${PREVIEW_SERVICES:-corvo-preview-app corvo-preview}
+  SERVICES=${PREVIEW_SERVICES:-corvo-preview-app corvo-preview corvo-preview-demo}
   log() { echo "[preview] $*"; }
 
   branch=$(git symbolic-ref --quiet --short HEAD) || exit 0

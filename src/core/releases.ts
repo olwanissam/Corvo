@@ -17,6 +17,16 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-29',
+    title: 'A demo page, with a waiting list',
+    changes: [
+      { kind: 'new', text: 'A page for showing Corvo to people who might want one of their own. It plays six moments from the day of a made-up person, Sam: the morning briefing, telling Corvo something once, a receipt sent as a photo, an idea said in passing, a spoken exchange and a visitor at the door. Beside each, the board, the money or the idea page changes as yours would. Nothing of yours is on it.' },
+      { kind: 'new', text: 'Visitors to it can ask a real model a few questions about that made-up day, on the cheaper model and under a cap of its own, a dollar a day unless you set another. When the cap is reached the question box rests until the next day and the rest of the page goes on working.' },
+      { kind: 'new', text: 'It ends in a waiting list. Whoever leaves an email address is promised one message when Corvo opens to others. You are told on Telegram, and the Visitors screen lists the addresses, with what the demo answered and spent today, a button to copy them all, and Remove on each. Corvo himself never reads the list.' },
+      { kind: 'new', text: 'The page is a small program of its own and is not at a public address until one is set up for it on the server.' },
+    ],
+  },
+  {
+    date: '2026-12-29',
     title: 'Telegram asks before it removes a photo',
     changes: [
       { kind: 'improved', text: 'The "Remove it" button under a photo on Telegram no longer removes it at once. It turns into two buttons, "Yes, remove it for good" and "No, keep it", and only the yes removes the photo. The buttons under photos you sent earlier ask in the same way.' },

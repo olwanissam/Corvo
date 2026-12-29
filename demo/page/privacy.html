@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy · Corvo</title>
+    <meta name="description" content="What the Corvo demo page keeps about a visitor: an email address if you join the waiting list, and nothing else that says who you are." />
+    <link rel="canonical" href="{{origin}}/privacy" />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/demo.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/">
+        <img src="/favicon.svg" alt="" width="28" height="28" />
+        <span>Corvo</span>
+      </a>
+      <a class="button small" href="/#join">Join the waiting list</a>
+    </header>
+    <main class="prose">
+      <h1>Privacy</h1>
+      <p>This page demonstrates Corvo, a personal assistant, on a day that is made up. It shows no real person's information. This is what it keeps about you.</p>
+
+      <h2>If you join the waiting list</h2>
+      <ul>
+        <li>Your email address, the line you wrote about what you would use Corvo for if you wrote one, and the time you joined.</li>
+        <li>It is used for one thing: to write to you when Corvo opens to new people. It is not passed or sold to anyone, and you are not written to about anything else.</li>
+        <li>To be taken off the list, reply to that message, or write to the address it comes from, and your entry is deleted.</li>
+      </ul>
+
+      <h2>If you ask a question in the question box</h2>
+      <ul>
+        <li>What you type is sent to Claude, a model made by Anthropic, together with the made-up day, so that it can be answered. Do not type anything private there.</li>
+        <li>This site does not store your questions or the answers. They are held in memory for the length of your visit, half an hour at most, so that a second question can follow from the first.</li>
+        <li>A cookie named "demo" marks that visit. It holds a random number, lasts half an hour, and is used for nothing else.</li>
+      </ul>
+
+      <h2>For everyone</h2>
+      <ul>
+        <li>To stop the page being flooded, it counts how many questions and sign-ups come from one network address in a day. The address is kept only as a scrambled value that changes every day and cannot be turned back into the address.</li>
+        <li>There is no advertising, no analytics and no tracking from other companies on this page. Nothing is loaded from any other site.</li>
+      </ul>
+    </main>
+    <footer class="foot">
+      <span>Corvo</span>
+      <a href="/">Back to the demo</a>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,49 @@
+{
+  "person": { "name": "Sam", "city": "Lisbon", "work": "a freelance product designer" },
+  "today": { "weekday": "Thursday", "date": "12 March" },
+  "weather": { "now": "19°", "note": "light rain after 3 pm" },
+  "calendar": [
+    { "at": "09:30", "what": "Stand-up with the studio", "where": "video call" },
+    { "at": "13:00", "what": "Lunch with Noor", "where": "Café Jardim" },
+    { "at": "16:00", "what": "Dentist", "where": "Clínica Alfama" }
+  ],
+  "medications": [
+    { "name": "Vitamin D", "doses": [{ "at": "08:00", "taken": true }] },
+    { "name": "Allergy tablet", "doses": [{ "at": "08:00", "taken": true }, { "at": "20:00", "taken": false }] }
+  ],
+  "tasks": [
+    { "text": "Send the invoice to Harbour Studio", "due": "today" },
+    { "text": "Renew the gym membership", "due": "Friday" },
+    { "text": "Reply to Lena about the logo", "done": true }
+  ],
+  "reminders": [
+    { "at": "18:00", "text": "Guitar practice, 20 minutes" },
+    { "at": "21:30", "text": "Put the bins out" }
+  ],
+  "habits": [
+    { "name": "Gym", "done": 2, "goal": 3 },
+    { "name": "Reading", "done": 4, "goal": 5 },
+    { "name": "Guitar", "done": 3, "goal": 5 }
+  ],
+  "money": {
+    "currency": "€",
+    "accounts": [{ "name": "Cash", "balance": 85 }, { "name": "Bank", "balance": 2310 }],
+    "month": {
+      "income": 2900,
+      "spent": 1240,
+      "byCategory": [
+        { "name": "Rent", "amount": 780 },
+        { "name": "Groceries", "amount": 212 },
+        { "name": "Eating out", "amount": 96 },
+        { "name": "Transport", "amount": 48 },
+        { "name": "Subscriptions", "amount": 31 },
+        { "name": "Other", "amount": 73 }
+      ]
+    }
+  },
+  "ideas": [
+    { "title": "A weekend ceramics class", "state": "open", "open": ["what it costs", "which evening is free"] },
+    { "title": "A newsletter for clients", "state": "paused" }
+  ],
+  "gallery": [{ "posted": "Tuesday", "caption": "Sunrise from the miradouro" }]
+}

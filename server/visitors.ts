@@ -6,6 +6,7 @@ import { contactKey, isEmail, normalContact } from '../hello/contact.ts';
 import { VISITOR_KEEP_DAYS, clockKey, dayKey, type Origin, type VisitorFeedback, type VisitorLink, type VisitorRequest, type Visitors } from '../src/core/items.ts';
 import { meet } from './meet.ts';
 import { store } from './store.ts';
+import { waitlist } from './waitlist.ts';
 import { onButton, tellOnTelegram } from './telegram.ts';
 
 /**
@@ -448,6 +449,7 @@ export const visitors = {
       calendar: meet.state(),
       calendarAccount: meet.account(),
       feedback: [...kept.feedback].sort((a, b) => b.at.localeCompare(a.at)),
+      waitlist: waitlist.view(),
       tally: { days: TALLY_DAYS, links: [...byLabel.values()].filter((entry) => kept.links.some((link) => link.label === entry.label) || entry.visits + entry.requests + entry.accepted > 0), good, bad },
     };
   },

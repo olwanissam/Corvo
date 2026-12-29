@@ -10,6 +10,7 @@ import { startTelegram, tellOnTelegram } from './telegram.ts';
 import { startLimit } from './limit.ts';
 import { startNews } from './news.ts';
 import { startVisitors } from './visitors.ts';
+import { startWaitlist } from './waitlist.ts';
 
 const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const PORT = Number(process.env.PORT ?? 5180);
@@ -93,4 +94,5 @@ createServer(async (req, res) => {
   startLimit(tellOnTelegram);
   startNews();
   startVisitors();
+  startWaitlist();
 });

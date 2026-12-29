@@ -1,0 +1,11 @@
+# Corvo
+
+Corvo is a personal assistant that keeps one person's tasks, reminders, medication, calendar, money and ideas in one place, and talks with them about it by voice, in writing or on Telegram. It is not on sale yet. This site demonstrates it on a made-up day and has a waiting list.
+
+- What it does: one board for the day (tasks, reminders, medication, calendar); a briefing each morning; conversation by voice, in writing or on Telegram; spending recorded from a sentence or a photo of a receipt; habits by the week; ideas kept to think over; a photo journal; a public page where visitors can leave its owner a message or ask for a meeting.
+- What its owner controls: every feature has a switch; a daily spending limit; how it talks; quiet hours.
+- What it thinks with: Claude, a model made by Anthropic.
+- Price and release date: not settled.
+- The person in the demonstration, Sam, does not exist, and everything shown of Sam's day is made up.
+
+Pages: {{origin}}/ (the demonstration and the waiting list), {{origin}}/privacy (what the page keeps about a visitor).

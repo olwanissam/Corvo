@@ -1,0 +1,26 @@
+# The demo page (demo/server.ts): a small server of its own, apart from the app and from the
+# visitors' door, on port 5182. It shows the assistant at work on a made-up day, answers a few
+# questions about that day on the cheaper model, and takes addresses for the waiting list.
+# It needs the app's folder for its code and data/demo/, and from .env only a key for its model.
+#
+#   cp deploy/corvo-demo.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now corvo-demo
+#
+# Then give it a public address of its own through whatever proxy serves the machine, and put
+# that address in .env as DEMO_URL so the Visitors screen can link to it.
+# Logs: journalctl --user -u corvo-demo -f
+# It is restarted with every update (deploy/deploy.sh) and watched with the app (deploy/watch.sh).
+
+[Unit]
+Description=Corvo's demo page
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/corvo
+ExecStart=/usr/bin/env npm run demo
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

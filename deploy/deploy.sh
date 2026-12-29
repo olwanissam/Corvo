@@ -160,6 +160,7 @@ main() {
     git reset --quiet --hard "$have"
     install && build && systemctl --user restart "$SERVICE" || log "the earlier commit could not be brought back up by itself"
     systemctl --user try-restart "$SERVICE-hello" 2>/dev/null || true
+    systemctl --user try-restart "$SERVICE-demo" 2>/dev/null || true
     reject "$*"
     exit 1
   }
@@ -170,8 +171,9 @@ main() {
   build || back "it did not build"
   systemctl --user restart "$SERVICE"
   healthy "$want" || back "the app did not come back up with it"
-  # The public door for visitors, where it is installed, runs the same code and is restarted with it.
+  # The public door for visitors and the demo page, where they are installed, run the same code and are restarted with it.
   systemctl --user try-restart "$SERVICE-hello" 2>/dev/null || true
+  systemctl --user try-restart "$SERVICE-demo" 2>/dev/null || true
   echo "$want" > "$STATE/deployed"
   rm -f "$STATE/said"
   log "running $(short "$want")"

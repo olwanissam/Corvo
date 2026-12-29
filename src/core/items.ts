@@ -842,4 +842,25 @@ export interface Visitors {
    * meetings were accepted; and how the page was rated.
    */
   tally: { days: number; links: { label: string; visits: number; requests: number; accepted: number }[]; good: number; bad: number };
+  /** The demo page's waiting list and its numbers for today. */
+  waitlist: Waitlist;
+}
+
+/** Somebody who left an address on the demo page, to be written to when the assistant opens to others. */
+export interface WaitlistEntry {
+  id: string;
+  at: string;
+  email: string;
+  /** What they said they would use it for, if they said. */
+  note?: string;
+}
+
+export interface Waitlist {
+  entries: WaitlistEntry[];
+  /** Where the demo page is, when the owner has said. */
+  address: string;
+  /** Today on the demo: dollars spent on its model, questions answered, addresses left. */
+  today: { spent: number; answers: number; joins: number };
+  /** The most it may spend on its model in a day. */
+  cap: number;
 }

@@ -34,6 +34,7 @@ import { priceOf, spentToday, usageSummary } from './usage.ts';
 import { LedgerError, balanceSheet } from './ledger.ts';
 import { activity } from './activity.ts';
 import { visitors } from './visitors.ts';
+import { waitlist } from './waitlist.ts';
 import { meet } from './meet.ts';
 import { handleWake } from './wake.ts';
 import { GuitarError, guitar } from './guitar.ts';
@@ -441,6 +442,9 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       return send(res, 200, {});
     }
   }
+  /* The demo page's waiting list: an address is taken off it, as the page promises it can be. */
+  const [, waiting] = /^\/api\/visitors\/waitlist\/([0-9a-f]{12})$/.exec(pathname) ?? [];
+  if (waiting && req.method === 'DELETE') return waitlist.remove(waiting) ? send(res, 200, {}) : fail(res, 404, 'That address is no longer on the list.');
   if (pathname === '/api/visitors/links' && req.method === 'POST') {
     const body = (await readJson(req)) as { label?: unknown };
     const link = visitors.link(typeof body.label === 'string' ? body.label : '');
@@ -710,6 +714,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stopFeatures = onFeaturesChange(() => res.write('event: features\ndata: {}\n\n'));
   const stopGuitar = guitar.onChange(() => res.write('event: guitar\ndata: {}\n\n'));
   const stopVisitors = visitors.onChange(() => res.write('event: visitors\ndata: {}\n\n'));
+  const stopWaitlist = waitlist.onChange(() => res.write('event: visitors\ndata: {}\n\n'));
   const stopCalendar = onCalendarChange(() => res.write('event: calendar\ndata: {}\n\n'));
   const stopActivity = activity.onChange((news) => res.write(`event: activity\ndata: ${JSON.stringify(news)}\n\n`));
   const heartbeat = setInterval(() => res.write(': still here\n\n'), 25_000);
@@ -727,6 +732,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stopFeatures();
     stopGuitar();
     stopVisitors();
+    stopWaitlist();
     stopCalendar();
     clearInterval(heartbeat);
   });

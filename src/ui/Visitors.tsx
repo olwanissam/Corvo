@@ -252,6 +252,57 @@ export function Visitors() {
                 </div>
               ))}
 
+              <h3>The demo page's waiting list</h3>
+              <p className="lead" data-waitlist-lead>
+                {view.waitlist.entries.length === 0
+                  ? `Nobody yet. People who leave an email address on the demo page show here, and you get a message on Telegram. They were promised one message when ${ASSISTANT_NAME} opens to others and nothing else, and ${ASSISTANT_NAME} never reads the list.`
+                  : `${view.waitlist.entries.length} ${view.waitlist.entries.length === 1 ? 'person is' : 'people are'} waiting to hear when ${ASSISTANT_NAME} opens to others. They were promised that one message and nothing else, and ${ASSISTANT_NAME} never reads the list.`}
+              </p>
+              <p className="lead" data-waitlist-today>
+                {view.waitlist.address ? (
+                  <>
+                    The demo is at{' '}
+                    <a href={view.waitlist.address} target="_blank" rel="noreferrer">
+                      {view.waitlist.address.replace(/^https?:\/\//, '')}
+                    </a>
+                    .{' '}
+                  </>
+                ) : null}
+                Today it answered {view.waitlist.today.answers} {view.waitlist.today.answers === 1 ? 'question' : 'questions'} for ${view.waitlist.today.spent.toFixed(2)} of ${view.waitlist.cap.toFixed(2)}, and {view.waitlist.today.joins}{' '}
+                {view.waitlist.today.joins === 1 ? 'address was' : 'addresses were'} left.
+              </p>
+              {view.waitlist.entries.length > 0 && (
+                <div className="change link">
+                  <div className="actions">
+                  <button
+                    data-control="copy-waitlist"
+                    onClick={() => {
+                      void copyText(view.waitlist.entries.map((entry) => entry.email).join(', ')).then((done) => {
+                        if (!done) return;
+                        setCopied('waitlist');
+                        setTimeout(() => setCopied((now) => (now === 'waitlist' ? null : now)), 2000);
+                      });
+                    }}
+                  >
+                    {copied === 'waitlist' ? 'Copied' : 'Copy the addresses'}
+                  </button>
+                  </div>
+                </div>
+              )}
+              {view.waitlist.entries.map((entry) => (
+                <div className="change link" key={entry.id} data-waiting={entry.id}>
+                  <p>
+                    <b>{entry.email}</b> <small>joined {day(entry.at)}</small>
+                  </p>
+                  {entry.note && <p dir="auto">“{entry.note}”</p>}
+                  <div className="actions">
+                    <button className="plain" data-control={`delete-waiting-${entry.id}`} onClick={() => run(visitors.unlist(entry.id))}>
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ))}
+
               <h3>When you accept a meeting</h3>
               <p className="lead">
                 If they gave an email address, the meeting goes on your Google Calendar with a Google Meet link, and Google sends them the invitation. If they gave a phone number, a reminder to call them is set for that time, and the meeting goes on your calendar too, with a Google Meet link for you to send them.

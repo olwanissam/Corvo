@@ -198,6 +198,14 @@
   {
    "name": "receipts",
    "file": "t-receipts-unit.mjs"
+  },
+  {
+   "name": "demo",
+   "file": "t-demo-unit.mjs"
+  },
+  {
+   "name": "waitlist",
+   "file": "t-waitlist-unit.mjs"
   }
  ],
  "page": [
@@ -592,6 +600,16 @@
    "file": "t-phoneover-page.mjs",
    "part": "-",
    "before": "start-carry.sh"
+  },
+  {
+   "name": "demo-desk",
+   "file": "t-demo-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "demo-phone",
+   "file": "t-demo-page.mjs",
+   "part": "phone"
   }
  ]
 }

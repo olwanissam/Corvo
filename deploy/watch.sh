@@ -15,11 +15,13 @@
 #
 # Where the public door for visitors is installed (the service named after
 # the app's, with -hello), it is looked at too, and at its own public address
-# when HELLO_WATCH_URL is set.
+# when HELLO_WATCH_URL is set. The demo page (-demo) is looked at in the same
+# way, at its own public address when DEMO_WATCH_URL is set.
 #
 # Settings, all optional: DEPLOY_SERVICE (corvo), DEPLOY_PORT (5180),
 # WATCH_URL (the public address, such as https://assistant.example.com),
-# HELLO_PORT (5181), HELLO_WATCH_URL (the door's public address).
+# HELLO_PORT (5181), HELLO_WATCH_URL (the door's public address),
+# DEMO_PORT (5182), DEMO_WATCH_URL (the demo page's public address).
 
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -53,6 +55,11 @@ elif systemctl --user is-enabled --quiet "$SERVICE-hello" 2>/dev/null && ! answe
   unit=$SERVICE-hello
 elif systemctl --user is-enabled --quiet "$SERVICE-hello" 2>/dev/null && [ -n "${HELLO_WATCH_URL:-}" ] && ! answers "${HELLO_WATCH_URL%/}/healthz"; then
   wrong="the public door for visitors is running, but its public address is not answering"
+elif systemctl --user is-enabled --quiet "$SERVICE-demo" 2>/dev/null && ! answers "http://127.0.0.1:${DEMO_PORT:-5182}/healthz"; then
+  wrong="the demo page is not answering"
+  unit=$SERVICE-demo
+elif systemctl --user is-enabled --quiet "$SERVICE-demo" 2>/dev/null && [ -n "${DEMO_WATCH_URL:-}" ] && ! answers "${DEMO_WATCH_URL%/}/healthz"; then
+  wrong="the demo page is running, but its public address is not answering"
 fi
 
 if [ -z "$wrong" ]; then

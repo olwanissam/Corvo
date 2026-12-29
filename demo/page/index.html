@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Corvo · The assistant that keeps your whole day</title>
+    <meta name="description" content="Corvo is a personal assistant that keeps your tasks, reminders, medication, calendar, money and ideas in one place, and talks with you by voice, in writing or on Telegram. See it work on a made-up day, and join the waiting list." />
+    <link rel="canonical" href="{{origin}}/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Corvo" />
+    <meta property="og:title" content="Corvo · The assistant that keeps your whole day" />
+    <meta property="og:description" content="Tasks, reminders, medication, calendar, money and ideas in one place, with an assistant you talk to. See it work on a made-up day." />
+    <meta property="og:url" content="{{origin}}/" />
+    <meta property="og:image" content="{{origin}}/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Corvo, a personal assistant, beside the board of a day it keeps" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/demo.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Corvo",
+        "url": "{{origin}}/",
+        "applicationCategory": "ProductivityApplication",
+        "operatingSystem": "Web",
+        "description": "Corvo is a personal assistant that keeps a person's tasks, reminders, medication, calendar, money and ideas in one place and talks with them by voice, in writing or on Telegram. It is not on sale yet; this page demonstrates it on a made-up day and has a waiting list.",
+        "featureList": [
+          "Tasks, reminders and medication on one board for the day",
+          "A briefing of the day each morning",
+          "Conversation by voice, in writing or on Telegram",
+          "Spending recorded from a sentence or a photo of a receipt",
+          "Habits tracked by the week",
+          "Ideas kept to think over",
+          "A public page where visitors can leave a message or ask for a meeting",
+          "Every feature can be switched off by its owner"
+        ]
+      }
+    </script>
+    <script src="/demo.js" defer></script>
+  </head>
+  <body>
+    <svg class="sprites" aria-hidden="true">
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></symbol>
+      <symbol id="i-pill" viewBox="0 0 24 24"><rect x="2.8" y="8.5" width="18.4" height="7" rx="3.5" transform="rotate(-35 12 12)" /><path d="M9.6 7.6l4.8 8.8" /></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="18" r="1" /></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15zM10 20.5a2 2 0 004 0" /></symbol>
+      <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M14.8 9.2c-.5-1-1.5-1.5-2.8-1.5-1.6 0-2.8.8-2.8 2.1 0 3 5.8 1.3 5.8 4.4 0 1.3-1.3 2.1-3 2.1-1.4 0-2.5-.6-3-1.6M12 6v1.7M12 16.3V18" /></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" /></symbol>
+      <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2v1.1h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0012 3.5z" /></symbol>
+      <symbol id="i-door" viewBox="0 0 24 24"><path d="M6 20.5V5a1.5 1.5 0 011.5-1.5h9A1.5 1.5 0 0118 5v15.5M3.5 20.5h17" /><circle cx="14.5" cy="12.5" r=".8" /></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" /></symbol>
+      <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 101.9-5.2M4 4.5v3.8h3.8" /></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M4.5 12L20 4.5 16 20l-4-6.5zM12 13.5L20 4.5" /></symbol>
+      <symbol id="i-switch" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="5" /><circle cx="16.5" cy="12" r="2.8" /></symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8.5 8.5 0 1116 0M12 17l4-6" /></symbol>
+      <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 6.5v11M20 10v4" /></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5L4 9.5 8.5 14M4.5 9.5H14a5.5 5.5 0 010 11h-3" /></symbol>
+      <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" /><circle cx="8.5" cy="10" r="1.7" /><path d="M4 17.5l5-4.5 3.5 3 3-2.5 4.5 4" /></symbol>
+      <symbol id="i-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 017.8 6.2" /></symbol>
+    </svg>
+
+    <a class="skip" href="#main">Skip to the page</a>
+
+    <header class="top">
+      <a class="brand" href="#top" aria-label="Corvo, to the top of the page">
+        <img src="/favicon.svg" alt="" width="28" height="28" />
+        <span>Corvo</span>
+      </a>
+      <nav aria-label="On this page">
+        <a href="#scenes">See it work</a>
+        <a href="#ask">Ask it</a>
+        <a href="#features">What it does</a>
+        <a href="#faq">Questions</a>
+      </nav>
+      <a class="button small" href="#join">Join the waiting list</a>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="pitch">
+          <p class="eyebrow">A personal assistant · Waiting list open</p>
+          <h1>The assistant that keeps your whole day.</h1>
+          <p class="lead">Corvo holds your tasks, reminders, medication, calendar, money and ideas in one place, and talks with you about them by voice, in writing or on Telegram. Tell it once. It keeps track, and speaks up at the right time.</p>
+          <div class="actions">
+            <a class="button" href="#join">Join the waiting list</a>
+            <a class="button quiet" href="#scenes">See it work</a>
+          </div>
+          <p class="fine">Nothing to sign up for to try it. Everything below runs on a made-up day.</p>
+        </div>
+        <div class="showcase" aria-hidden="true">
+          <img class="figure" src="/corvo.svg" alt="" width="420" height="420" />
+          <div class="bubble said" data-hero-line>Morning, Sam. Dentist at four, and rain after three: take a jacket.</div>
+          <div class="board mini" data-hero-board></div>
+        </div>
+      </section>
+
+      <section class="band" id="scenes" aria-labelledby="scenes-title">
+        <header class="heading">
+          <p class="eyebrow">See it work</p>
+          <h2 id="scenes-title">One day with Corvo</h2>
+          <p>Six moments from the day of Sam, who does not exist. Pick one and watch what Corvo does with it.</p>
+        </header>
+        <div class="tabs" role="tablist" aria-label="Moments of the day" data-tabs></div>
+        <div class="stage" data-stage>
+          <div class="talk" data-talk>
+            <header>
+              <span class="where" data-where></span>
+              <button class="replay" type="button" data-replay><svg class="icon"><use href="#i-replay" /></svg>Play again</button>
+            </header>
+            <div class="thread" data-thread aria-live="polite"></div>
+          </div>
+          <div class="result">
+            <div class="panel" data-panel></div>
+            <p class="caption" data-caption></p>
+          </div>
+        </div>
+        <noscript><p class="note">The scenes need JavaScript to play. What they show is described under "What it does", below.</p></noscript>
+      </section>
+
+      <section class="band narrow" id="ask" aria-labelledby="ask-title">
+        <header class="heading">
+          <p class="eyebrow">Ask it yourself</p>
+          <h2 id="ask-title">Ask Corvo about Sam's day</h2>
+          <p>A real model answers here, with Sam's made-up day in front of it. You have a few questions; it can read the day but not change it.</p>
+        </header>
+        <div class="asker" data-asker>
+          <div class="thread" data-answers aria-live="polite">
+            <div class="bubble said">I have Sam's Thursday in front of me. What would you like to know?</div>
+          </div>
+          <div class="chips" data-chips>
+            <button type="button">What's left today?</button>
+            <button type="button">How much went on groceries this month?</button>
+            <button type="button">What should I do first?</button>
+            <button type="button">What can you do?</button>
+          </div>
+          <form data-ask-form>
+            <label class="hidden" for="question">Your question about Sam's day</label>
+            <input id="question" name="question" type="text" maxlength="300" autocomplete="off" placeholder="Ask about Sam's day" />
+            <button class="button" type="submit"><svg class="icon"><use href="#i-send" /></svg><span>Ask</span></button>
+          </form>
+          <p class="fine" data-ask-note>What you type is sent to the model to be answered and is not kept. <a href="/privacy">Privacy</a></p>
+        </div>
+      </section>
+
+      <section class="band" id="features" aria-labelledby="features-title">
+        <header class="heading">
+          <p class="eyebrow">What it does</p>
+          <h2 id="features-title">Everything you keep in your head, kept for you</h2>
+        </header>
+        <ul class="grid">
+          <li>
+            <svg class="icon"><use href="#i-list" /></svg>
+            <h3>One board for the day</h3>
+            <p>Tasks, reminders, medication and the calendar side by side. Say something in passing and it is on the board.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-sun" /></svg>
+            <h3>A briefing every morning</h3>
+            <p>The weather, what is on, what is due and how your habits stand, sent to your phone before the day starts.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-mic" /></svg>
+            <h3>Talk, type or text</h3>
+            <p>Speak to it out loud and cut in when you like, type when you cannot talk, or message it on Telegram from anywhere.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-pill" /></svg>
+            <h3>Medication it does not let slip</h3>
+            <p>Each dose at its own time, a nudge when one is due, and one press to say it is taken.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-coin" /></svg>
+            <h3>Money without the spreadsheet</h3>
+            <p>Tell it what you spent, or send a photo of the receipt. It reads the total, files it, and knows where the month went.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-ring" /></svg>
+            <h3>Habits by the week</h3>
+            <p>Rings that fill through the week, counted from what you tell it. A glance says how the week is going.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-bulb" /></svg>
+            <h3>Ideas it helps you think through</h3>
+            <p>Talk an idea over and it keeps the thread: what is decided, what is still open, and when to bring it up again.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-photo" /></svg>
+            <h3>A journal in photos</h3>
+            <p>Send a photo with a line about it and it is dated and kept. Ask for "the one from the bridge" and it finds it.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-door" /></svg>
+            <h3>A front door for other people</h3>
+            <p>A public page where someone with your link can leave a message or ask for a meeting. You say yes or no; it sends the invitation.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="band" id="yours" aria-labelledby="yours-title">
+        <header class="heading">
+          <p class="eyebrow">Yours to run</p>
+          <h2 id="yours-title">Built so that you stay in charge of it</h2>
+        </header>
+        <ul class="grid four">
+          <li>
+            <svg class="icon"><use href="#i-switch" /></svg>
+            <h3>Switch off what you do not use</h3>
+            <p>Every feature has a switch. Off means gone from the screen and from what it talks about, and nothing is deleted.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-gauge" /></svg>
+            <h3>See what it costs</h3>
+            <p>A running count of what the assistant has spent thinking, and a daily limit you set.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-voice" /></svg>
+            <h3>Pick how it talks</h3>
+            <p>Plain and to the point, or with more of a character. Quiet hours when it holds its reminders.</p>
+          </li>
+          <li>
+            <svg class="icon"><use href="#i-undo" /></svg>
+            <h3>Nothing lost by a slip</h3>
+            <p>What you remove waits in a recycle bin for a week, and it asks before anything that cannot be taken back.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="band narrow" id="faq" aria-labelledby="faq-title">
+        <header class="heading">
+          <p class="eyebrow">Questions</p>
+          <h2 id="faq-title">Before you ask</h2>
+        </header>
+        <div class="faq">
+          <details>
+            <summary>Can I use Corvo today?</summary>
+            <p>Not yet. Today it is used every day by the person who built it, which is where everything on this page comes from. The waiting list is how to hear when it opens to others.</p>
+          </details>
+          <details>
+            <summary>What will it cost?</summary>
+            <p>That is not settled, so there is no price to show. People on the waiting list will hear it first.</p>
+          </details>
+          <details>
+            <summary>Is the day on this page real?</summary>
+            <p>No. Sam, the calendar, the money and the rest are made up for the demonstration. The scenes are scripted to show what the real assistant does; the question box is answered live by a model that has been given the same made-up day.</p>
+          </details>
+          <details>
+            <summary>What does it think with?</summary>
+            <p>Claude, a model made by Anthropic. What you say to Corvo is sent to the model to be answered. Which other services it uses, such as a voice, is up to its owner.</p>
+          </details>
+          <details>
+            <summary>Does it only do what is shown here?</summary>
+            <p>It does more: documents, a job search that runs by itself, a health log, a guitar practice coach. The page shows the parts most people would use first.</p>
+          </details>
+          <details>
+            <summary>What happens to my email address?</summary>
+            <p>It is kept for one purpose, to write to you when Corvo opens, and is not passed to anyone. Ask and it is deleted. The <a href="/privacy">privacy page</a> has the rest.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="band join" id="join" aria-labelledby="join-title">
+        <div class="card">
+          <h2 id="join-title">Be among the first to have one</h2>
+          <p>Leave an email address and you will get one message when Corvo opens to new people. Nothing in between.</p>
+          <form data-join-form novalidate>
+            <div class="field">
+              <label for="email">Email address</label>
+              <input id="email" name="email" type="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com" required />
+            </div>
+            <div class="field">
+              <label for="note">What would you use it for? <span>Optional</span></label>
+              <input id="note" name="note" type="text" maxlength="300" autocomplete="off" />
+            </div>
+            <div class="trap" aria-hidden="true">
+              <label for="website">Leave this empty</label>
+              <input id="website" name="website" type="text" tabindex="-1" autocomplete="off" />
+            </div>
+            <button class="button" type="submit">Join the waiting list</button>
+            <p class="problem" role="alert" data-join-problem hidden></p>
+          </form>
+          <p class="thanks" data-join-thanks role="status" hidden>You are on the list. You will get one message when Corvo opens, and nothing before that.</p>
+          <p class="fine">Kept only to write to you about Corvo. <a href="/privacy">Privacy</a></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Corvo</span>
+      <span>The day on this page is made up. No real person's information is shown.</span>
+      <a href="/privacy">Privacy</a>
+    </footer>
+  </body>
+</html>
