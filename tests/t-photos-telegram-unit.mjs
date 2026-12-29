@@ -121,15 +121,34 @@ check('which message goes with which photo is kept in a file, so a restart does 
 check('still no model asked: a reply about a photo is not a question for him', strays.length === 0, strays);
 
 section('taking one out again');
+const marks = () => calls.filter((c) => c.method === 'editMessageReplyMarkup');
+const toasts = () => calls.filter((c) => c.method === 'answerCallbackQuery');
 press(`unpost:${two.id}`, sent()[1]);
+await until(() => marks().length === 1);
+let asking = marks().at(-1).params;
+check('the button removes nothing by itself: it asks, with a yes and a no under the same message', photos.list().length === 2 && files().some((f) => f.startsWith(two.id)) && asking.message_id === sent()[1].id && asking.reply_markup.inline_keyboard[0].map((b) => b.text).join('|') === 'Yes, remove it for good|No, keep it' && asking.reply_markup.inline_keyboard[0].map((b) => b.callback_data).join() === `unpostyes:${two.id},unpostno:${two.id}` && toasts().at(-1).params.text === 'Remove it for good?' && !calls.some((c) => c.method === 'editMessageText'), asking);
+press(`unpostno:${two.id}`, sent()[1]);
+await until(() => marks().length === 2);
+check('no keeps the photo and puts the first button back', photos.list().length === 2 && files().some((f) => f.startsWith(two.id)) && marks().at(-1).params.reply_markup.inline_keyboard[0][0].text === 'Remove it' && marks().at(-1).params.reply_markup.inline_keyboard[0][0].callback_data === `unpost:${two.id}` && toasts().at(-1).params.text === 'Kept in the gallery.' && !calls.some((c) => c.method === 'editMessageText') && JSON.parse(readFileSync(`${APP}/data/telegram.json`, 'utf8')).posted.some((entry) => entry.photo === two.id), marks().at(-1).params);
+press(`unpost:${two.id}`, sent()[1]);
+await until(() => marks().length === 3);
+check('asked again, it asks again', photos.list().length === 2 && marks().at(-1).params.reply_markup.inline_keyboard[0][0].callback_data === `unpostyes:${two.id}`);
+calls.splice(0, calls.length, ...calls.filter((c) => c.method !== 'answerCallbackQuery'));
+press(`unpostyes:${two.id}`, sent()[1]);
 await until(() => calls.some((c) => c.method === 'editMessageText'));
-check('the button removes the photo and its files', photos.list().length === 1 && photos.list()[0].id === one.id && !files().some((f) => f.startsWith(two.id)), files());
+check('yes removes the photo and its files', photos.list().length === 1 && photos.list()[0].id === one.id && !files().some((f) => f.startsWith(two.id)), files());
 const edit = calls.find((c) => c.method === 'editMessageText');
 check('the message says so, without the button and without the offer to reply', edit.params.message_id === sent()[1].id && edit.params.text === 'Added to your gallery, dated today, with nothing written about it.\nRemoved from the gallery.' && !edit.params.reply_markup && calls.some((c) => c.method === 'answerCallbackQuery' && c.params.text === 'Removed from the gallery.'), edit.params);
 check('and it is logged', activityLog().at(-1).by === 'telegram' && /^Removed the photo "Cairo from the roof" from the gallery$/.test(activityLog().at(-1).text), activityLog().at(-1));
-press(`unpost:${two.id}`, sent()[1]);
+press(`unpostyes:${two.id}`, sent()[1]);
 await until(() => calls.filter((c) => c.method === 'answerCallbackQuery').length === 2);
-check('pressing it twice says it was already gone, and removes nothing else', calls.filter((c) => c.method === 'answerCallbackQuery').at(-1).params.text === 'It was already gone from the gallery.' && photos.list().length === 1);
+check('pressing yes twice says it was already gone, and removes nothing else', calls.filter((c) => c.method === 'answerCallbackQuery').at(-1).params.text === 'It was already gone from the gallery.' && photos.list().length === 1);
+press(`unpost:${two.id}`, sent()[1]);
+await until(() => calls.filter((c) => c.method === 'answerCallbackQuery').length === 3);
+check('and the first button of a photo already gone says so, without asking', calls.filter((c) => c.method === 'answerCallbackQuery').at(-1).params.text === 'It was already gone from the gallery.' && marks().length === 3 && photos.list().length === 1);
+press(`unpostno:${two.id}`, sent()[1]);
+await until(() => calls.filter((c) => c.method === 'answerCallbackQuery').length === 4);
+check('as does its no', calls.filter((c) => c.method === 'answerCallbackQuery').at(-1).params.text === 'It was already gone from the gallery.' && marks().length === 3);
 check('and the removed photo is forgotten, so a later reply to its message is an ordinary message again', !JSON.parse(readFileSync(`${APP}/data/telegram.json`, 'utf8')).posted.some((entry) => entry.photo === two.id));
 /* A photo removed in the app, whose message is then replied to. */
 let had = sent().length;
@@ -169,8 +188,9 @@ message({ photo: [sizeOf('m4', 320, 240, 20_000, 11), sizeOf('y4', 1280, 960, 20
 await until(() => sent().length > had);
 check('a photo from anyone else is turned away', count() === 1 && said().at(-1) === 'This is a private assistant.' && sent().at(-1).params.chat_id === 77 && !fetched().includes('y4'), said().at(-1));
 press(`unpost:${one.id}`, sent()[0], 77);
+press(`unpostyes:${one.id}`, sent()[0], 77);
 await wait(500);
-check('and so is their press of a button', count() === 1);
+check('and so is their press of a button, the yes included', count() === 1);
 check('no file was left behind by any of these', files().join() === `${one.id}.jpg,${one.id}.thumb.jpg`, files());
 
 section('the rest of the chat is as it was');

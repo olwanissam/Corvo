@@ -17,6 +17,13 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-29',
+    title: 'Telegram asks before it removes a photo',
+    changes: [
+      { kind: 'improved', text: 'The "Remove it" button under a photo on Telegram no longer removes it at once. It turns into two buttons, "Yes, remove it for good" and "No, keep it", and only the yes removes the photo. The buttons under photos you sent earlier ask in the same way.' },
+    ],
+  },
+  {
+    date: '2026-12-29',
     title: 'Corvo can remove a photo from the gallery',
     changes: [
       { kind: 'new', text: 'Ask Corvo to remove a photo, in the chat or on Telegram, such as one posted by mistake. He tells you which photo he takes you to mean, by its day and what is written about it, and removes it once you say yes.' },

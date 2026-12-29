@@ -234,7 +234,7 @@ export function startTelegram(): () => void {
       const { message_id } = await call<{ message_id: number }>('sendMessage', {
         chat_id: chat,
         text: reply,
-        reply_markup: { inline_keyboard: [[{ text: 'Remove it', callback_data: `unpost:${photo}` }, ...(switchedOn('finances') ? [{ text: "It's a receipt", callback_data: `receipt:${photo}` }] : [])]] },
+        reply_markup: photoButtons(photo),
       });
       saved.posted = [...(saved.posted ?? []), { messages: [message.message_id, message_id], photo }].slice(-POSTED_KEPT);
       store(saved);
@@ -311,7 +311,34 @@ export function startTelegram(): () => void {
     await send(chat, reply);
   }
 
-  /** The "Remove it" button under a photo's message: take the photo out of the gallery again. */
+  /** The buttons under the message that says a photo went into the gallery. */
+  const photoButtons = (photo: string) => ({ inline_keyboard: [[{ text: 'Remove it', callback_data: `unpost:${photo}` }, ...(switchedOn('finances') ? [{ text: "It's a receipt", callback_data: `receipt:${photo}` }] : [])]] });
+
+  /**
+   * The "Remove it" button under a photo's message. A removed photo is gone
+   * for good and a button is easily pressed by a thumb in passing, so the
+   * press only asks: the two buttons are changed for a yes and a no.
+   */
+  async function unposting(press: Press, chat: number, photo: string) {
+    await photos.ready;
+    if (!photos.get(photo) || !press.message) return unposted(press, chat, photo);
+    await call('answerCallbackQuery', { callback_query_id: press.id, text: 'Remove it for good?' });
+    await call('editMessageReplyMarkup', {
+      chat_id: chat,
+      message_id: press.message.message_id,
+      reply_markup: { inline_keyboard: [[{ text: 'Yes, remove it for good', callback_data: `unpostyes:${photo}` }, { text: 'No, keep it', callback_data: `unpostno:${photo}` }]] },
+    });
+  }
+
+  /** The no to that question: the photo stays, and the message has its first buttons back. */
+  async function keptPosted(press: Press, chat: number, photo: string) {
+    await photos.ready;
+    if (!photos.get(photo)) return unposted(press, chat, photo);
+    await call('answerCallbackQuery', { callback_query_id: press.id, text: 'Kept in the gallery.' });
+    if (press.message) await call('editMessageReplyMarkup', { chat_id: chat, message_id: press.message.message_id, reply_markup: photoButtons(photo) });
+  }
+
+  /** The yes to it: take the photo out of the gallery again. */
   async function unposted(press: Press, chat: number, photo: string) {
     await photos.ready;
     const note = activity.during('telegram', () => photos.remove(photo)) ? 'Removed from the gallery.' : 'It was already gone from the gallery.';
@@ -326,7 +353,9 @@ export function startTelegram(): () => void {
     const chat = press.message?.chat.id;
     if (chat === undefined || chat !== (fixedOwner ?? saved.owner)) return void (await call('answerCallbackQuery', { callback_query_id: press.id }));
     const [, photo] = /^unpost:([0-9a-f]+)$/.exec(press.data ?? '') ?? [];
-    if (photo) return unposted(press, chat, photo);
+    if (photo) return unposting(press, chat, photo);
+    const [, sure, asked] = /^unpost(yes|no):([0-9a-f]+)$/.exec(press.data ?? '') ?? [];
+    if (asked) return sure === 'yes' ? unposted(press, chat, asked) : keptPosted(press, chat, asked);
     const [, paid] = /^receipt:([0-9a-f]+)$/.exec(press.data ?? '') ?? [];
     if (paid) return asReceipt(press, chat, paid);
     /* A button another part of the app put under its own message. */
