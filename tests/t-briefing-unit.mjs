@@ -12,7 +12,7 @@ const { runTool, TOOLS } = await import(`${APP}/server/tools.ts`);
 const { think } = await import(`${APP}/server/mind.ts`);
 const { RELEASES, describeReleases } = await import(`${APP}/src/core/releases.ts`);
 const { dayKey } = await import(`${APP}/src/core/items.ts`);
-const { SYSTEM_PROMPT } = await import(`${APP}/server/persona.ts`);
+const SYSTEM_PROMPT = (await import(`${APP}/server/persona.ts`)).instructions();
 await Promise.all([store.ready, habits.ready, memory.ready]);
 
 let failed = 0;

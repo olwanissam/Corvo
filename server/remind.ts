@@ -76,7 +76,7 @@ export async function remindCheck(tell: typeof tellOnTelegram = tellOnTelegram, 
   const minute = now.getHours() * 60 + now.getMinutes();
   /* Written as each one goes, from the file as it then stands, so that a slow send does not undo a later one's mark. Earlier days are dropped. */
   const mark = (id: string, stamp: string) => save(Object.fromEntries(Object.entries({ ...load(), [id]: stamp }).filter(([, kept]) => kept.startsWith(today))));
-  for (const item of store.list().flatMap(moments)) {
+  for (const item of store.shown().flatMap(moments)) {
     const late = minutesLate(item, now);
     const stamp = `${today} ${item.time}`;
     const key = item.dose ? `${item.id}@${item.dose}` : item.id;

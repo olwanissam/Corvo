@@ -203,3 +203,6 @@ export const knowledge = {
     );
   },
 };
+
+/* A feature switched on or off puts reminders and tasks away or brings them back. */
+serverEvents.addEventListener('features', () => void refresh());

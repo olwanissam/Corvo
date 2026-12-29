@@ -16,7 +16,7 @@ const { activity } = await import(APP + '/server/activity.ts');
 const { memory } = await import(APP + '/server/memory.ts');
 const { dayKey, SCREENS, TOURED } = await import(APP + '/src/core/items.ts');
 const { dueToRaise, describeThoughts, relatedTo, pairs, phasesOf, currentPhase, isFinished, daysQuiet, STALE_DAYS, LIMITS } = await import(APP + '/src/core/consider.ts');
-const { SYSTEM_PROMPT } = await import(APP + '/server/persona.ts');
+const SYSTEM_PROMPT = (await import(APP + '/server/persona.ts')).instructions();
 await thoughts.ready;
 
 let failed = 0;

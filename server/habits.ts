@@ -181,10 +181,19 @@ activity.undoable('habit-day', ({ id, day, was }) => {
 
 const stands = (habit: Habit, today = dayKey()): HabitNow => habitNow(habit, state, health.get(), today);
 
+/** Says which habits are put away just now (see ties.ts). */
+let away: ((habit: Habit) => boolean) | null = null;
+const visible = () => state.habits.filter((habit) => !away?.(habit));
+
 export const habits = {
   /** Resolves once the reminders, the tasks and the health log are known. */
   ready: Promise.all([store.ready, health.ready]).then(() => undefined),
   get: (): Habits => state,
+  /** The habits to show: all of them but those put away with a feature that is switched off. */
+  shown: (): Habits => ({ ...state, habits: visible() }),
+  hides(test: (habit: Habit) => boolean) {
+    away = test;
+  },
   /** How one habit stands today. */
   now: (id: string) => stands(need(id)),
 
@@ -273,8 +282,8 @@ export const habits = {
 
   /** How things stand in a line, for the assistant to keep in mind. */
   describe(): string {
-    if (state.habits.length === 0) return 'Habits: none tracked (set_habit starts tracking one).';
-    return `Habits, with ids (log_habit marks one done when the user says they did it):\n${state.habits
+    if (visible().length === 0) return 'Habits: none tracked (set_habit starts tracking one).';
+    return `Habits, with ids (log_habit marks one done when the user says they did it):\n${visible()
       .map((habit) => {
         const now = stands(habit);
         return `- [${habit.id}] ${habit.name}: ${habitWords(now)}${habit.source === 'own' ? '' : ` (counted from ${fromLog(habit)} in the health log)`}`;
@@ -284,7 +293,7 @@ export const habits = {
 
   /** What the Habits screen shows of each habit, in words, for a tour or for pointing at one. */
   rows(): { id: string; name: string; about: string }[] {
-    return state.habits.map((habit) => {
+    return visible().map((habit) => {
       const now = stands(habit);
       const before = weeksBefore(now, 4);
       const tied = habit.item && store.list().find((item) => item.id === habit.item);

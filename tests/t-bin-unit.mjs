@@ -39,7 +39,7 @@ const { activity } = await import(`${APP}/server/activity.ts`);
 const { runTool, TOOLS } = await import(`${APP}/server/tools.ts`);
 const { handleApi } = await import(`${APP}/server/api.ts`);
 const { BIN_DAYS, SCREENS, dayKey } = await import(`${APP}/src/core/items.ts`);
-const { SYSTEM_PROMPT } = await import(`${APP}/server/persona.ts`);
+const SYSTEM_PROMPT = (await import(`${APP}/server/persona.ts`)).instructions();
 await Promise.all([store.ready, thoughts.ready, memory.ready, topics.ready, documents.ready, habits.ready, health.ready]);
 /* As in a reply: what a tool changes is the assistant's doing. */
 const run = (name, input) => activity.during('assistant', () => runTool(name, input, { origin: 'assistant', heard: '', pages: [] }));

@@ -188,6 +188,10 @@
    "file": "t-personality-unit.mjs"
   },
   {
+   "name": "features",
+   "file": "t-features-unit.mjs"
+  },
+  {
    "name": "phototools",
    "file": "t-phototools-unit.mjs"
   },
@@ -500,6 +504,16 @@
   {
    "name": "keypoints-phone",
    "file": "t-keypoints-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "features-desk",
+   "file": "t-features-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "features-phone",
+   "file": "t-features-page.mjs",
    "part": "phone"
   },
   {

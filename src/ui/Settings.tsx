@@ -3,6 +3,8 @@ import { ASSISTANT_NAME } from '../config';
 import { SIZES, THEMES, look, type Theme } from '../core/look';
 import { FEATURES, type Feature, type ModelSettings, type PickableModel } from '../core/models';
 import { session } from '../core/session';
+import { SWITCHABLE } from '../core/abilities';
+import { features } from '../core/features';
 import { BACKGROUND, LIMIT_LEAST, LIMIT_MOST, OVER_LIMIT, PERSONALITIES, type Settings as Kept, type SettingsShown } from '../core/settings';
 import { usePresence } from './motion';
 import { VoicePanel } from './VoiceSettings';
@@ -75,12 +77,13 @@ export function Settings() {
   /** What the server answered: shown as it is, with the fields that are typed into set from it. */
   const took = (answer: SettingsShown) => {
     setKept(answer);
+    features.take(answer.features);
     setLimit(answer.spendLimit === null ? '' : String(answer.spendLimit));
     if (answer.quiet) setQuiet(answer.quiet);
   };
 
   /** Change some of the settings the server keeps. What it answers is what is shown, so a refusal leaves the screen as it was. */
-  const change = (next: Partial<Omit<Kept, 'background'>> & { background?: Partial<Kept['background']> }) => {
+  const change = (next: Partial<Omit<Kept, 'background' | 'features'>> & { background?: Partial<Kept['background']>; features?: Partial<Kept['features']> }) => {
     setProblem(null);
     fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) })
       .then(async (response) => {
@@ -306,6 +309,33 @@ export function Settings() {
                     ))}
                   </span>
                 </div>
+              </section>
+
+              <section className="background features" aria-labelledby="settings-features-title" data-id="settings-features" data-region="">
+                <h3 id="settings-features-title">Features</h3>
+                <p className="hint">
+                  What {ASSISTANT_NAME} is made of. A feature switched off is put away whole: its screen, its card, what he can do with it, and the reminders, tasks and habits that belong to it. Nothing is deleted, and switching it on brings
+                  everything back as it was.
+                </p>
+                {SWITCHABLE.map((feature) => {
+                  const on = kept.features[feature.id];
+                  const tied = kept.tied[feature.id] ?? [];
+                  const things = tied.map((thing) => `the ${thing.kind} “${thing.text}”`).join(', ');
+                  return (
+                    <div className="row" key={feature.id} data-setting={`feature-${feature.id}`}>
+                      <span className="what">
+                        <strong>{feature.name}</strong>
+                        <small>
+                          {feature.hint}
+                          {tied.length > 0 && <em className="tied"> {on ? `Belongs to it, and would be put away with it: ${things}.` : `Put away with it: ${things}.`}</em>}
+                        </small>
+                      </span>
+                      <button role="switch" aria-checked={on} aria-label={feature.name} onClick={() => change({ features: { [feature.id]: !on } })}>
+                        <i aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                })}
               </section>
 
               <section className="background" aria-labelledby="settings-background-title" data-id="settings-background" data-region="">

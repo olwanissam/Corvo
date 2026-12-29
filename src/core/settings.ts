@@ -1,3 +1,4 @@
+import type { Switches, Switchable, Tied } from './abilities';
 import type { Theme } from './look';
 
 /**
@@ -52,6 +53,8 @@ export interface Settings {
   /** No reminders on Telegram and no speaking first between these two times; null when there are none. */
   quiet: Quiet | null;
   background: Record<Background, boolean>;
+  /** Which features are joined. One switched off is no part of the assistant until it is switched on again (see abilities.ts). */
+  features: Switches;
 }
 
 /** What the Settings screen is given: the settings, and what it needs to show beside them. */
@@ -64,6 +67,8 @@ export interface SettingsShown extends Settings {
   jobSearchSetUp: boolean;
   /** Whether the key points are switched off for the whole server (KEY_POINTS=off in .env). */
   keyPointsOff: boolean;
+  /** The reminders, tasks and habits that belong to each feature: what is put away with it when it is off. */
+  tied: Partial<Record<Switchable, Tied[]>>;
 }
 
 export const LIMIT_LEAST = 0.05;

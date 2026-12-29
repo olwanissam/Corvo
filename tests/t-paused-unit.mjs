@@ -18,7 +18,7 @@ const { runTool, TOOLS } = await import(`${APP}/server/tools.ts`);
 const { handleApi } = await import(`${APP}/server/api.ts`);
 const { dayKey } = await import(`${APP}/src/core/items.ts`);
 const { isPaused, dueToRaise, describeThoughts, standing, PAUSED_NAME } = await import(`${APP}/src/core/consider.ts`);
-const { SYSTEM_PROMPT } = await import(`${APP}/server/persona.ts`);
+const SYSTEM_PROMPT = (await import(`${APP}/server/persona.ts`)).instructions();
 await thoughts.ready;
 const today = dayKey();
 const log = () => (existsSync(`${APP}/data/activity.jsonl`) ? readFileSync(`${APP}/data/activity.jsonl`, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);

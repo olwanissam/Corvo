@@ -15,6 +15,7 @@ import { MAX_IMAGE_BYTES, MAX_THUMB_BYTES, photos } from './photos.ts';
 import { store as items } from './store.ts';
 import { record } from './transcript.ts';
 import { transcribe } from './transcribe.ts';
+import { switchedOn } from './settings.ts';
 
 /**
  * The Telegram channel: a private chat with a bot, where text messages and
@@ -223,7 +224,9 @@ export function startTelegram(): () => void {
    */
   async function posted(chat: number, message: Message) {
     const caption = (message.caption ?? '').trim();
-    if (RECEIPT.test(caption)) return receipt(chat, message.photo ?? [], caption);
+    if (RECEIPT.test(caption) && switchedOn('finances')) return receipt(chat, message.photo ?? [], caption);
+    /* With the gallery switched off there is nowhere to put it: it is looked at, like a picture sent with a message on the screen. */
+    if (!switchedOn('gallery')) return receipt(chat, message.photo ?? [], caption, 'picture');
     const heard = `[photo] ${caption || '(sent with nothing written)'}`;
     const say = async (reply: string, photo?: string, problem?: string) => {
       record({ at: new Date().toISOString(), channel: 'telegram', heard, said: reply, did: [], ...(problem && { problem }) });
@@ -231,7 +234,7 @@ export function startTelegram(): () => void {
       const { message_id } = await call<{ message_id: number }>('sendMessage', {
         chat_id: chat,
         text: reply,
-        reply_markup: { inline_keyboard: [[{ text: 'Remove it', callback_data: `unpost:${photo}` }, { text: "It's a receipt", callback_data: `receipt:${photo}` }]] },
+        reply_markup: { inline_keyboard: [[{ text: 'Remove it', callback_data: `unpost:${photo}` }, ...(switchedOn('finances') ? [{ text: "It's a receipt", callback_data: `receipt:${photo}` }] : [])]] },
       });
       saved.posted = [...(saved.posted ?? []), { messages: [message.message_id, message_id], photo }].slice(-POSTED_KEPT);
       store(saved);
@@ -261,8 +264,8 @@ export function startTelegram(): () => void {
   }
 
   /** A photo sent as a receipt: looked at by the model, which records what it shows. It does not go into the gallery. */
-  async function receipt(chat: number, sizes: Picture[], caption: string) {
-    const heard = `[receipt photo] ${caption || '(sent with nothing written)'}`;
+  async function receipt(chat: number, sizes: Picture[], caption: string, as: 'receipt' | 'picture' = 'receipt') {
+    const heard = as === 'receipt' ? `[receipt photo] ${caption || '(sent with nothing written)'}` : `[picture: photo] ${caption || '(sent with no message)'}`;
     const size = sizeToRead(sizes);
     const fail = async (reply: string, problem: string) => {
       record({ at: new Date().toISOString(), channel: 'telegram', heard, said: reply, did: [], problem });
@@ -281,7 +284,7 @@ export function startTelegram(): () => void {
     }
     const type = pictureType(bytes);
     if (!type) return fail("That did not arrive as a picture I can look at, so nothing was recorded. Try sending it again.", 'not a picture');
-    await answer(chat, heard, false, undefined, { name: 'receipt', type, bytes });
+    await answer(chat, heard, false, undefined, { name: as === 'receipt' ? 'receipt' : 'photo', type, bytes });
   }
 
   /** The "It's a receipt" button under a photo's message: out of the gallery it comes, and it is read as a receipt instead. */

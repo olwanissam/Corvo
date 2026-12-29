@@ -7,6 +7,7 @@ import { eventsBetween, startsAt } from './calendar.ts';
 import { habits } from './habits.ts';
 import { store } from './store.ts';
 import { tellOnTelegram } from './telegram.ts';
+import { switchedOn } from './settings.ts';
 import { weatherFor } from './weather.ts';
 
 /**
@@ -74,6 +75,7 @@ export async function briefingText(now = new Date(), sources: Sources = SOURCES)
   const parts: string[] = [`Good morning. It's ${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}.`];
 
   try {
+    if (!switchedOn('weather')) throw new Error('switched off');
     const { place, days } = await sources.weather();
     const day = days.find((entry) => entry.date === today) ?? days[0];
     if (day) parts.push(`Weather in ${place}: ${day.sky}, ${day.low} to ${day.high}°C, ${day.rainChance}% chance of rain.`);
@@ -86,7 +88,7 @@ export async function briefingText(now = new Date(), sources: Sources = SOURCES)
     start.setHours(0, 0, 0, 0);
     const end = new Date(start);
     end.setDate(end.getDate() + 1);
-    const events = await sources.events(start, end);
+    const events = switchedOn('calendar') ? await sources.events(start, end) : [];
     if (events.length > 0) {
       const lines = events.map((event) => `• ${event.allDay || startsAt(event) < start.getTime() ? 'All day' : `${clock(event.start)} to ${clock(event.end)}`}: ${event.title}${event.location ? ` (${event.location})` : ''}`);
       parts.push(['Calendar', ...listed(lines)].join('\n'));
@@ -95,7 +97,7 @@ export async function briefingText(now = new Date(), sources: Sources = SOURCES)
     console.error('[briefing] calendar:', error instanceof Error ? error.message : error);
   }
 
-  const items = store.list();
+  const items = store.shown();
   /* Medications and reminders that are for today and not yet ticked, by the clock, those with no time last. */
   const timed = (kind: 'medication' | 'reminder') =>
     sortItems(kind, items, now)
@@ -120,7 +122,7 @@ export async function briefingText(now = new Date(), sources: Sources = SOURCES)
     parts.push([due.length > 0 ? 'Tasks for today' : open.length > 0 ? 'Open tasks, none of them dated' : 'Tasks', ...listed([...lines, ...open]), ...(rest ? [due.length + open.length > 0 ? `Also: ${rest}.` : `Nothing for today. ${rest[0].toUpperCase()}${rest.slice(1)}.`] : [])].join('\n'));
   }
 
-  const kept = habits.get().habits;
+  const kept = switchedOn('habits') ? habits.shown().habits : [];
   if (kept.length > 0) {
     const lines = kept.map((habit) => {
       const stands = habits.now(habit.id);
@@ -145,7 +147,7 @@ let sending = false;
 export async function briefingCheck(tell: typeof tellOnTelegram = tellOnTelegram, now = new Date(), sources: Sources = SOURCES): Promise<boolean> {
   const kept = load();
   const today = dayKey(now);
-  if (!kept.on || kept.sentOn === today || sending) return false;
+  if (!kept.on || !switchedOn('briefing') || kept.sentOn === today || sending) return false;
   const late = now.getHours() * 60 + now.getMinutes() - (Number(kept.time.slice(0, 2)) * 60 + Number(kept.time.slice(3)));
   if (late < 0 || late > LATE_LIMIT_MIN) return false;
   sending = true;

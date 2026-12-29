@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SWITCHABLE, allOn, isSwitchable } from '../src/core/abilities.ts';
 import { THEMES, isTheme } from '../src/core/look.ts';
 import { BACKGROUND, LIMIT_LEAST, LIMIT_MOST, OVER_LIMIT, PERSONALITIES, isPersonality, isQuiet, isTime, type Background, type Settings } from '../src/core/settings.ts';
 
@@ -22,6 +23,7 @@ const defaults = (): Settings => ({
   overLimit: 'warn',
   quiet: null,
   background: { opener: true, keyPoints: true, jobSearch: true, review: true },
+  features: allOn(),
 });
 
 const isOverLimit = (value: unknown): value is Settings['overLimit'] => OVER_LIMIT.some((entry) => entry.id === value);
@@ -47,6 +49,8 @@ function load(): Settings {
     if (isQuietHours(file.quiet)) kept.quiet = { from: file.quiet.from, to: file.quiet.to };
     const background = (file.background ?? {}) as Record<string, unknown>;
     for (const { id } of BACKGROUND) if (typeof background[id] === 'boolean') kept.background[id] = background[id];
+    const features = (file.features ?? {}) as Record<string, unknown>;
+    for (const { id } of SWITCHABLE) if (typeof features[id] === 'boolean') kept.features[id] = features[id];
   } catch {
     /* Nothing picked yet. */
   }
@@ -55,8 +59,23 @@ function load(): Settings {
 
 export const settings = (): Settings => {
   const now = load();
-  return { ...now, quiet: now.quiet && { ...now.quiet }, background: { ...now.background } };
+  return { ...now, quiet: now.quiet && { ...now.quiet }, background: { ...now.background }, features: { ...now.features } };
 };
+
+/**
+ * Whether an ability is joined just now. One that has no switch always is;
+ * one that has is unless the user switched it off on the Settings screen.
+ */
+export const switchedOn = (id: string) => !isSwitchable(id) || load().features[id];
+
+const listeners = new Set<() => void>();
+/** Told when a feature is switched, so that what is shown and sent follows at once. */
+export function onFeaturesChange(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 /** Whether a piece of background work is switched on. */
 export const doing = (work: Background) => load().background[work];
@@ -102,13 +121,21 @@ export function changeSettings(change: unknown): { ok: true; settings: Settings 
       return { ok: false, problem: `Background work is switched by name, on or off: ${names.join(', ')}.` };
     background = { ...load().background, ...(switches as Partial<Settings['background']>) };
   }
-  if (Object.keys(next).length === 0 && !background) return { ok: false, problem: NOTHING };
-  Object.assign(load(), next, background && { background });
+  let features: Settings['features'] | undefined;
+  if ('features' in asked) {
+    const switches = asked.features as Record<string, unknown> | null;
+    if (!switches || typeof switches !== 'object' || Array.isArray(switches) || Object.keys(switches).length === 0 || !Object.entries(switches).every(([name, on]) => isSwitchable(name) && typeof on === 'boolean'))
+      return { ok: false, problem: `A feature is switched by name, on or off: ${SWITCHABLE.map((entry) => entry.id).join(', ')}.` };
+    features = { ...load().features, ...(switches as Partial<Settings['features']>) };
+  }
+  if (Object.keys(next).length === 0 && !background && !features) return { ok: false, problem: NOTHING };
+  Object.assign(load(), next, background && { background }, features && { features });
   try {
     mkdirSync(dirname(FILE), { recursive: true });
     writeFileSync(FILE, `${JSON.stringify(load())}\n`);
   } catch (error) {
     console.error('[settings]', error);
   }
+  if (features) listeners.forEach((listener) => listener());
   return { ok: true, settings: settings() };
 }

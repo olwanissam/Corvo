@@ -40,6 +40,8 @@ async function send(path: string, method: string, body?: unknown): Promise<strin
 
 void refresh();
 serverEvents.addEventListener('habits', () => void refresh());
+/* A habit is put away with the feature it belongs to. */
+serverEvents.addEventListener('features', () => void refresh());
 serverEvents.addEventListener('open', () => void refresh());
 
 export type HabitPatch = Partial<Pick<Habit, 'name' | 'icon' | 'target'>> & { item?: string | null; practice?: boolean };

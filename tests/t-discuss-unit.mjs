@@ -9,7 +9,7 @@ const { thoughts } = await import(APP + '/server/thoughts.ts');
 const { topics } = await import(APP + '/server/topics.ts');
 const { activity } = await import(APP + '/server/activity.ts');
 const { readingOf, describeThought, LIMITS } = await import(APP + '/src/core/consider.ts');
-const { SYSTEM_PROMPT } = await import(APP + '/server/persona.ts');
+const SYSTEM_PROMPT = (await import(APP + '/server/persona.ts')).instructions();
 await Promise.all([thoughts.ready, topics.ready]);
 
 let failed = 0;

@@ -6,7 +6,7 @@ import { FRESH_DAYS, dayKey, daysSince, isDay, isFind, postedWords, type JobSear
 import { applications, resume } from './applications.ts';
 import { activity } from './activity.ts';
 import { fallback, modelFor } from './models.ts';
-import { doing } from './settings.ts';
+import { doing, switchedOn } from './settings.ts';
 import { spent } from './usage.ts';
 import { tellOnTelegram } from './telegram.ts';
 import { record } from './transcript.ts';
@@ -422,7 +422,7 @@ export function startJobSearch() {
     const state = load();
     const today = dayKey();
     const hour = new Date().getHours();
-    if (!doing('jobSearch') || !state.on || !state.brief || hour < state.hour || hour > LATEST_HOUR || state.ranOn === today) return;
+    if (!doing('jobSearch') || !switchedOn('jobs') || !state.on || !state.brief || hour < state.hour || hour > LATEST_HOUR || state.ranOn === today) return;
     if (state.weekdays && [0, 6].includes(new Date().getDay())) return;
     if (state.triedOn === today && (state.tries ?? 0) >= TRIES_A_DAY) return;
     searchJobs().catch((error) => {

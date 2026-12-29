@@ -6,7 +6,7 @@ const { think } = await import(`${APP}/server/mind.ts`);
 const models = await import(`${APP}/server/models.ts`);
 const { usageReport, usageSummary } = await import(`${APP}/server/usage.ts`);
 const { runTool, TOOLS } = await import(`${APP}/server/tools.ts`);
-const { SYSTEM_PROMPT } = await import(`${APP}/server/persona.ts`);
+const SYSTEM_PROMPT = (await import(`${APP}/server/persona.ts`)).instructions();
 const { dayKey } = await import(`${APP}/src/core/items.ts`);
 
 let failed = 0;

@@ -75,7 +75,7 @@ const transcript = () => (existsSync(`${APP}/data/transcript.jsonl`) ? readFileS
 const { photos } = await import(`${APP}/server/photos.ts`);
 const { pictureType, scanned, MAX_SEEN_BYTES, MAX_SEEN_PAGES } = await import(`${APP}/server/files.ts`);
 const telegram = await import(`${APP}/server/telegram.ts`);
-const { SYSTEM_PROMPT } = await import(`${APP}/server/persona.ts`);
+const SYSTEM_PROMPT = (await import(`${APP}/server/persona.ts`)).instructions();
 await photos.ready;
 const galleryFiles = () => (existsSync(`${APP}/data/photos`) ? readdirSync(`${APP}/data/photos`).filter((f) => f !== 'unsent.json') : []);
 

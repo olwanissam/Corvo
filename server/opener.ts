@@ -13,7 +13,8 @@ import { thoughts } from './thoughts.ts';
 import { topics } from './topics.ts';
 import { history, record } from './transcript.ts';
 import { manner } from './persona.ts';
-import { doing, quietNow, settings } from './settings.ts';
+import { doing, quietNow, settings, switchedOn } from './settings.ts';
+import { featuresInWords } from './abilities/index.ts';
 import { spent } from './usage.ts';
 
 /**
@@ -115,7 +116,7 @@ async function ask(now: Date): Promise<string | null> {
   const shown = [
     `[${stamp(now)}]`,
     `<memory>\n${memory.describe()}\n</memory>`,
-    `<current_state>\n${[describeItems(store.list()), await describeCalendar(), habits.describe(), describeTopics(topics.list()), thoughts.describe(thoughts.due())].join('\n\n')}\n</current_state>`,
+    `<current_state>\n${[describeItems(store.shown()), switchedOn('calendar') && (await describeCalendar()), switchedOn('habits') && habits.describe(), describeTopics(topics.list()), switchedOn('consider') && thoughts.describe(thoughts.due()), featuresInWords()].filter(Boolean).join('\n\n')}\n</current_state>`,
     `<earlier_conversation>\nThe last things you and the user said to each other:\n\n${recent.map((exchange) => `[${exchange.at.slice(0, 16).replace('T', ' ')} UTC] User: ${clip(exchange.heard)}\nYou: ${clip(exchange.said)}`).join('\n\n')}\n</earlier_conversation>`,
     ...(state.lines?.length ? [`What you said the last times you spoke first:\n${state.lines.map((line) => `- ${line}`).join('\n')}`] : []),
     'The user has just come back to the screen. Say your one thing, or NOTHING.',

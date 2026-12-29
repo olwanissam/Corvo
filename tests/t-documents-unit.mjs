@@ -39,7 +39,7 @@ const { resume, applications } = await import(APP + '/server/applications.ts');
 const { runTool, TOOLS } = await import(APP + '/server/tools.ts');
 const { activity } = await import(APP + '/server/activity.ts');
 const { think } = await import(APP + '/server/mind.ts');
-const { SYSTEM_PROMPT } = await import(APP + '/server/persona.ts');
+const SYSTEM_PROMPT = (await import(APP + '/server/persona.ts')).instructions();
 const { SCREENS, TOURED } = await import(APP + '/src/core/items.ts');
 const telegram = await import(APP + '/server/telegram.ts');
 await Promise.all([documents.ready, applications.ready]);

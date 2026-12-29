@@ -5,7 +5,7 @@ const APP = process.env.APP;
 const { think } = await import(APP + '/server/mind.ts');
 const { runTool, TOOLS } = await import(APP + '/server/tools.ts');
 const { hands } = await import(APP + '/server/hands.ts');
-const { SYSTEM_PROMPT } = await import(APP + '/server/persona.ts');
+const SYSTEM_PROMPT = (await import(APP + '/server/persona.ts')).instructions();
 
 let failed = 0;
 const check = (label, ok, detail = '') => {

@@ -16,6 +16,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-28',
+    title: 'Features you can switch on and off',
+    changes: [
+      { kind: 'new', text: 'Settings has a new part, Features, with a switch for each of twelve things Corvo does: Calendar, Weather, Web search, Finances, Jobs, Documents, To consider, Health, Habits, Guitar, Gallery and the Morning briefing. Switch one off and it is put away whole: its screen leaves the Menu, its card leaves the board, and Corvo no longer does anything with it. Nothing is deleted, and switching it on brings everything back as it was.' },
+      { kind: 'new', text: 'What belongs to a feature goes with it. With Guitar off, a reminder to practise the guitar is off its card and is not sent to Telegram, and a guitar habit is off the Habits screen; with Jobs off, the follow-up reminders of your applications are put away. Each switch says underneath what belongs to it. Medications are never put away, and something you add while its feature is off stays in view.' },
+      { kind: 'new', text: 'Corvo knows his own settings: which features are on, which are off and what was put away with each. Ask him for something a switched-off feature would do and he says it is off and offers to switch it on, which he can do for you.' },
+      { kind: 'improved', text: 'Underneath, what Corvo can do is now built from separate pieces, one for each ability, in place of one long list. You will not see a difference, but a new ability is now added, or one taken out, without touching the others.' },
+    ],
+  },
+  {
     date: '2026-12-27',
     title: 'Receipts read from a photo, and Corvo in the gallery',
     changes: [

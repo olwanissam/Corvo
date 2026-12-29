@@ -30,7 +30,7 @@ for (const photo of old) {
 const { photos, photoLine } = await import(`${APP}/server/photos.ts`);
 const { TOOLS, runTool } = await import(`${APP}/server/tools.ts`);
 const { think } = await import(`${APP}/server/mind.ts`);
-const { SYSTEM_PROMPT } = await import(`${APP}/server/persona.ts`);
+const SYSTEM_PROMPT = (await import(`${APP}/server/persona.ts`)).instructions();
 await photos.ready;
 const ids = (list) => list.map((photo) => photo.id).join();
 const activityLog = () => (existsSync(`${APP}/data/activity.jsonl`) ? readFileSync(`${APP}/data/activity.jsonl`, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);

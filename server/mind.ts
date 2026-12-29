@@ -1,27 +1,23 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { describeItems, describeTopics, type Finding, type Mode, type Origin, type PageState, type ReplyEvent } from '../src/core/items.ts';
+import { type Finding, type Mode, type Origin, type PageState, type ReplyEvent } from '../src/core/items.ts';
 import { describeReleases } from '../src/core/releases.ts';
 import { applications } from './applications.ts';
 import { documents } from './documents.ts';
-import { jobSearch } from './jobsearch.ts';
-import { agenda } from './agenda.ts';
-import { briefing } from './briefing.ts';
 import { ideasCompared, ideasToCompare } from './built.ts';
-import { describeCalendar } from './calendar.ts';
 import { stretch, type ReadFile, type Seen } from './files.ts';
 import { photos } from './photos.ts';
 import { fallback, modelFor, searchModel } from './models.ts';
 import { spent } from './usage.ts';
-import { describeWeather } from './weather.ts';
 import { memory } from './memory.ts';
 import { history } from './transcript.ts';
-import { SYSTEM_PROMPT, manner } from './persona.ts';
-import { settings } from './settings.ts';
+import { instructions, manner } from './persona.ts';
+import { SWITCHABLE } from '../src/core/abilities.ts';
+import { settings, switchedOn } from './settings.ts';
 import { store } from './store.ts';
-import { HANDED_TOOLS, TOOLS, runTool, workingOn } from './tools.ts';
+import { handedTools, reads, runTool, state, tools, workingOn } from './abilities/index.ts';
+import { considering } from './abilities/consider.ts';
 import { activity } from './activity.ts';
 import { topics } from './topics.ts';
-import { guitar } from './guitar.ts';
 import { hands } from './hands.ts';
 import { habits } from './habits.ts';
 import { health } from './health.ts';
@@ -65,6 +61,8 @@ let conversationModel = '';
 let conversationSearcher: string | null = null;
 /** The personality the conversation is held in. Another one starts a new conversation, as another model does. */
 let conversationManner: string | null = null;
+/** The features that were switched off when it began. The tools and the instructions follow the switches, so flipping one starts a new conversation. */
+let conversationFeatures = '';
 /** The idea from the To consider board that this conversation is about, if it is about one: loaded by the user, or taken up as the talk turned to it. */
 let conversationAbout: string | null = null;
 /** When this conversation last sent the model a request. */
@@ -157,9 +155,6 @@ const WAITS = /will start listening the moment you stop speaking/;
 let toStart: string | null = null;
 const unstarted = (what: string) => ` What was to start once you had stopped speaking (${what}) was not started, because the reply was cut off before its end: press it again if it is still wanted.`;
 
-/** Tools that only look something up. Cut off, they have changed nothing, and may simply be called again. */
-const READS = new Set(['get_bin', 'web_search', 'search_web', 'search_past_conversations', 'get_weather', 'get_calendar', 'get_finances', 'find_transactions', 'get_resume', 'read_file', 'get_applications', 'get_idea', 'get_document', 'find_photos']);
-
 const short = (value: unknown, most: number) => {
   const words = (typeof value === 'string' ? value : JSON.stringify(value ?? '')).replace(/\s+/g, ' ').trim();
   return words.length > most ? `${words.slice(0, most - 1)}…` : words;
@@ -187,7 +182,7 @@ function interruption(cut: Exchange | null, options: ThinkOptions): string | nul
       : `[The user spoke over your last reply and stopped it. The last of it they heard was: ${JSON.stringify(options.spokenOver)}${dropped && `.${dropped}`}]`;
   }
   const waited = cut.did.filter((step) => !step.failed && WAITS.test(step.result));
-  const done = cut.did.filter((step) => !step.failed && !READS.has(step.tool) && !WAITS.test(step.result)).slice(0, 6).map((step) => `${step.tool} ${short(step.input, 120)}, which returned ${JSON.stringify(short(step.result, 140))}`);
+  const done = cut.did.filter((step) => !step.failed && !reads().has(step.tool) && !WAITS.test(step.result)).slice(0, 6).map((step) => `${step.tool} ${short(step.input, 120)}, which returned ${JSON.stringify(short(step.result, 140))}`);
   return (
     '[' +
     (options.again ? 'This is the same message again.' : `Just before this the user said: ${JSON.stringify(short(cut.heard, 500))}.`) +
@@ -251,13 +246,15 @@ export async function think(
   const model = modelFor(options.mode === 'discuss' ? 'discussion' : 'chat');
   const searcher = searchModel(model);
   const personality = settings().personality;
-  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode || model !== conversationModel || searcher !== conversationSearcher || personality !== conversationManner || (about && about.id !== conversationAbout)) conversation.length = 0;
+  const features = SWITCHABLE.filter((entry) => !switchedOn(entry.id)).map((entry) => entry.id).join(',');
+  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode || model !== conversationModel || searcher !== conversationSearcher || personality !== conversationManner || features !== conversationFeatures || (about && about.id !== conversationAbout)) conversation.length = 0;
   if (conversation.length === 0) {
     shown = {};
     conversationMode = mode;
     conversationModel = model;
     conversationSearcher = searcher;
     conversationManner = personality;
+    conversationFeatures = features;
     conversationAbout = about?.id ?? null;
   }
   /* Talked about today, so not left alone. */
@@ -311,31 +308,11 @@ export async function think(
   const starting = conversation.length === 0;
   const interrupted = interruption(cut, options);
   toStart = null;
-  const [calendarNow, weatherNow, earlier] = await Promise.all([describeCalendar(), describeWeather(), starting ? recap() : '']);
   /* An idea left alone for weeks is named once, and not while something else is being thought through. */
   const busy = discussing || Boolean(about);
   const raise = busy ? null : thoughts.due();
-  /* The board of the user's own ideas, and the whole page of the one loaded for discussion while it is still there. */
-  const considering = (naming = raise): Record<string, string> => ({
-    consider: thoughts.describe(naming),
-    ...(about && thoughts.get(about.id) && { discussing: `In discussion, loaded from the To consider board. This is its whole page as it stands; keep it as you talk.\n${thoughts.page(about.id)}` }),
-  });
-  /* Each part of the state, and which of them this conversation has not seen as they are now. */
-  const parts: Record<string, string> = {
-    items: describeItems(store.list()),
-    calendar: `${calendarNow}\n${agenda.ready() ? 'Google Calendar is connected for writing: you can add, change and remove events.' : 'Google Calendar is not connected for writing, so events cannot be added or changed until the user connects it on the Visitors screen.'}`,
-    weather: weatherNow,
-    topics: describeTopics(topics.list()),
-    applications: applications.describe(),
-    documents: documents.describe(),
-    jobSearch: jobSearch.describe(),
-    briefing: briefing.describe(),
-    health: health.describe(),
-    habits: habits.describe(),
-    guitar: guitar.describe(),
-    gallery: photos.describe(),
-    ...considering(),
-  };
+  /* Each part of the state, as the ability whose part it is describes it, and which of them this conversation has not seen as they are now. */
+  const [parts, earlier] = await Promise.all([state({ about: about ?? null, raise }), starting ? recap() : '']);
   if (raise) thoughts.raised(raise.id);
   const changed = Object.entries(parts).filter(([name, text]) => shown[name] !== text);
   const whole = changed.length === Object.keys(parts).length;
@@ -409,8 +386,8 @@ export async function think(
           /* Two places to read the cache from: the end of the conversation so far, and the end of the instructions, which every new conversation shares. */
           cache_control: CACHED,
           /* The manner the user picked follows the main piece, which is the same bytes for each of them and so still read from the cache. */
-          system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: CACHED }, ...(manner(personality) ? [{ type: 'text' as const, text: manner(personality) }] : [])],
-          tools: searcher ? HANDED_TOOLS : TOOLS,
+          system: [{ type: 'text', text: instructions(), cache_control: CACHED }, ...(manner(personality) ? [{ type: 'text' as const, text: manner(personality) }] : [])],
+          tools: searcher ? handedTools() : tools(),
           messages: conversation,
         },
         { signal },
@@ -530,7 +507,7 @@ export async function think(
     /* Nor does what it wrote to the board or to the page of the idea in discussion. */
     /* Nor the line for a document it has just written. */
     if (running === turn && ownDocuments) shown.documents = documents.describe();
-    if (running === turn && ownIdeas) shown = { ...shown, ...considering(busy ? null : thoughts.due()) };
+    if (running === turn && ownIdeas) shown = { ...shown, ...considering(about ?? null, busy ? null : thoughts.due()) };
     if (running === turn) toStart = exchange.did.filter((step) => !step.failed && WAITS.test(step.result)).map((step) => short(step.input, 80)).join('; ') || null;
   } catch (error) {
     /* Forget the failed turn so the next one starts from a consistent conversation, and shows again what this one was shown. */

@@ -24,7 +24,9 @@ import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
 import { canPick, cheaperModel, chooseFor, chooseModel, mainModel, modelChoice, modelSettings } from './models.ts';
 import { isFeature } from '../src/core/models.ts';
-import { changeSettings, settings } from './settings.ts';
+import { changeSettings, onFeaturesChange, settings } from './settings.ts';
+import { ties } from './ties.ts';
+import { SWITCHABLE } from '../src/core/abilities.ts';
 import { overLimit } from './limit.ts';
 import { ExportError, exportData } from './export.ts';
 import type { SettingsShown } from '../src/core/settings.ts';
@@ -184,7 +186,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   if (pathname === '/api/items') {
     if (req.method === 'GET') {
       await store.ready;
-      return send(res, 200, store.list());
+      return send(res, 200, store.shown());
     }
     if (req.method === 'POST') {
       const body = (await readJson(req)) as Record<string, unknown>;
@@ -201,6 +203,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
         },
         'screen',
       );
+      ties.keptInView(item);
       return send(res, 201, item);
     }
   }
@@ -509,7 +512,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   if (pathname.startsWith('/api/habits')) {
     await habits.ready;
     try {
-      if (pathname === '/api/habits' && req.method === 'GET') return send(res, 200, habits.get());
+      if (pathname === '/api/habits' && req.method === 'GET') return send(res, 200, habits.shown());
       if (pathname === '/api/habits' && req.method === 'POST') return send(res, 201, habits.add((await readJson(req)) as Record<string, unknown>));
       const [, id, day] = /^\/api\/habits\/([\w-]+)(?:\/days\/(\d{4}-\d{2}-\d{2}))?$/.exec(pathname) ?? [];
       if (id && day && req.method === 'PUT') {
@@ -582,7 +585,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
   }
   /* The Settings screen: the look, kept here so that every device wears the same one. */
   if (pathname === '/api/settings') {
-    const shown = (): SettingsShown => ({ ...settings(), today: spentToday(), over: overLimit(), jobSearchSetUp: jobSearchSetUp(), keyPointsOff: !keyPointsOn() });
+    const shown = (): SettingsShown => ({ ...settings(), today: spentToday(), over: overLimit(), jobSearchSetUp: jobSearchSetUp(), keyPointsOff: !keyPointsOn(), tied: Object.fromEntries(SWITCHABLE.map((entry) => [entry.id, ties.with(entry.id)] as const).filter(([, things]) => things.length > 0)) });
     if (req.method === 'GET') return send(res, 200, shown());
     if (req.method === 'PUT') {
       const changed = changeSettings(await readJson(req));
@@ -704,6 +707,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stopJobs = [applications.onChange(jobsChanged), jobSearch.onChange(jobsChanged)];
   const stopHealth = health.onChange(() => res.write('event: health\ndata: {}\n\n'));
   const stopHabits = habits.onChange(() => res.write('event: habits\ndata: {}\n\n'));
+  const stopFeatures = onFeaturesChange(() => res.write('event: features\ndata: {}\n\n'));
   const stopGuitar = guitar.onChange(() => res.write('event: guitar\ndata: {}\n\n'));
   const stopVisitors = visitors.onChange(() => res.write('event: visitors\ndata: {}\n\n'));
   const stopCalendar = onCalendarChange(() => res.write('event: calendar\ndata: {}\n\n'));
@@ -720,6 +724,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stopActivity();
     stopHealth();
     stopHabits();
+    stopFeatures();
     stopGuitar();
     stopVisitors();
     stopCalendar();

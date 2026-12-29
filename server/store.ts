@@ -137,6 +137,8 @@ interface Keeper {
   back(item: Item, kept: unknown): void;
 }
 let keeper: Keeper | null = null;
+/** Says which items are put away just now (see ties.ts). They stay in the list; they are only not shown and not sent. */
+let away: ((item: Item) => boolean) | null = null;
 
 export const store = {
   /** Resolves once the items have been loaded from wherever they live. */
@@ -146,6 +148,16 @@ export const store = {
   list(): Item[] {
     const today = dayKey();
     return items.get().filter((item) => item.kind === 'medication' || item.repeat || !item.doneOn || item.doneOn === today);
+  },
+
+  /** The items to show and to send reminders for: all of them but those put away with a feature that is switched off. */
+  shown(): Item[] {
+    return store.list().filter((item) => !away?.(item));
+  },
+
+  /** Whoever knows what is put away says so here. */
+  hides(test: (item: Item) => boolean) {
+    away = test;
   },
 
   /** `times`, for a medication taken more than once a day: a dose at each. One time alone is the item's time. */

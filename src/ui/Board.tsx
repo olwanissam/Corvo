@@ -4,6 +4,8 @@ import { ALL_CARDS, SIDES, board, type CardId, type Side } from '../core/board';
 import { calendar, clockOf, eventsOn } from '../core/calendar';
 import { focus } from '../core/focus';
 import { weather } from '../core/weather';
+import { features } from '../core/features';
+import type { Switchable } from '../core/abilities';
 import { TASK_GROUPS, isDone, isLater, knowledge, listOf, repeatLabel, taskGroup, tasksByName, type Item, type Kind } from '../core/knowledge';
 import { BIN_DAYS, WEEKDAYS, dosesOf, moments } from '../core/items';
 import { ideas } from '../core/ideas';
@@ -30,7 +32,10 @@ const CARD_NAMES: Record<CardId, string> = { date: 'Date', calendar: 'Calendar',
 /** The cards showing what the assistant knows, and the button that brings them up. */
 export function Board() {
   const { open, revealed, active, hidden, layout, folded } = useSyncExternalStore(board.subscribe, board.getState);
-  const shows = (id: CardId) => revealed.includes(id) && !hidden.includes(id);
+  /* A card whose feature is switched off in Settings is not there at all, whatever the board was told. */
+  const joined = useSyncExternalStore(features.subscribe, features.getState);
+  const cardOn = (id: CardId) => id !== 'calendar' || joined.calendar;
+  const shows = (id: CardId) => revealed.includes(id) && !hidden.includes(id) && cardOn(id);
   const { mode, fresh, unseen } = useSyncExternalStore(session.subscribe, session.getState);
   /* A card the assistant pointed at is shown by itself until the others are asked back. */
   const alone = useSyncExternalStore(focus.subscribe, focus.getState);
@@ -89,23 +94,23 @@ export function Board() {
   const waitingVisitors = useSyncExternalStore(visitors.subscribe, () => visitors.getState().waiting);
   const jobsBadge = fresh ? 'new' : foundJobs > 0 ? String(foundJobs) : '';
   /* In groups by what they are for, so that a screen is found by its heading and not by reading the whole list. */
-  const groups: { title: string; screens: { name: string; hint: string; badge: string; open: () => void }[] }[] = [
+  const everyGroup: { title: string; screens: { name: string; hint: string; badge: string; open: () => void; feature?: Switchable }[] }[] = [
     {
       title: 'Work and ideas',
       screens: [
-        { name: 'Jobs', hint: 'Applications, your résumé and the morning search', badge: jobsBadge, open: () => session.showJobs(true) },
-        { name: 'Documents', hint: `Letters and other things ${ASSISTANT_NAME} has written out for you`, badge: '', open: () => session.showDocuments(true) },
-        { name: 'To consider', hint: 'Your own ideas, from a passing thought to a project', badge: '', open: () => session.showConsider(true) },
+        { name: 'Jobs', hint: 'Applications, your résumé and the morning search', badge: jobsBadge, open: () => session.showJobs(true), feature: 'jobs' },
+        { name: 'Documents', hint: `Letters and other things ${ASSISTANT_NAME} has written out for you`, badge: '', open: () => session.showDocuments(true), feature: 'documents' },
+        { name: 'To consider', hint: 'Your own ideas, from a passing thought to a project', badge: '', open: () => session.showConsider(true), feature: 'consider' },
       ],
     },
     {
       title: 'Life and practice',
       screens: [
-        { name: 'Health', hint: 'Vitality, training, cardio, weight and medications', badge: '', open: () => session.showHealth(true) },
-        { name: 'Habits', hint: 'How strong each habit is, and the days it was done', badge: '', open: () => session.showHabits(true) },
-        { name: 'Guitar', hint: 'A tuner, a chord check and practice drills that listen as you play', badge: '', open: () => session.showGuitar(true) },
-        { name: 'Gallery', hint: 'Your photos, each with a caption or a few lines, by the day you posted it', badge: '', open: () => session.showGallery(true) },
-        { name: 'Balances', hint: 'What each account holds, and the month\'s income and spending', badge: '', open: () => session.showBalances(true) },
+        { name: 'Health', hint: 'Vitality, training, cardio, weight and medications', badge: '', open: () => session.showHealth(true), feature: 'health' },
+        { name: 'Habits', hint: 'How strong each habit is, and the days it was done', badge: '', open: () => session.showHabits(true), feature: 'habits' },
+        { name: 'Guitar', hint: 'A tuner, a chord check and practice drills that listen as you play', badge: '', open: () => session.showGuitar(true), feature: 'guitar' },
+        { name: 'Gallery', hint: 'Your photos, each with a caption or a few lines, by the day you posted it', badge: '', open: () => session.showGallery(true), feature: 'gallery' },
+        { name: 'Balances', hint: 'What each account holds, and the month\'s income and spending', badge: '', open: () => session.showBalances(true), feature: 'finances' },
       ],
     },
     {
@@ -128,8 +133,10 @@ export function Board() {
       ],
     },
   ];
+  /* A screen whose feature is switched off is not in the Menu, and a heading with nothing left under it goes too. */
+  const groups = everyGroup.map((group) => ({ ...group, screens: group.screens.filter((screen) => !screen.feature || joined[screen.feature]) })).filter((group) => group.screens.length > 0);
   /* On the button itself, only what is new since the user last looked. */
-  const attention = (fresh ? 1 : foundJobs) + unseen;
+  const attention = (joined.jobs ? (fresh ? 1 : foundJobs) : 0) + unseen;
 
   /* Discussing is about the conversation, so the day's cards step aside. */
   const toggleDiscuss = () => {
@@ -195,7 +202,7 @@ export function Board() {
         </div>
         {open && (
           <div className="switches" role="group" aria-label="Cards to show">
-            {ALL_CARDS.map((id) => (
+            {ALL_CARDS.filter(cardOn).map((id) => (
               <button key={id} aria-pressed={!hidden.includes(id)} title={hidden.includes(id) ? 'Show this card' : 'Hide this card'} onClick={() => board.toggleCard(id)}>
                 {CARD_NAMES[id]}
               </button>
@@ -314,7 +321,8 @@ function Head({ handle, title, children }: { handle: Handle; title: string; chil
 
 function DateCard({ handle, ...props }: { handle: Handle }) {
   const [now, setNow] = useState(() => new Date());
-  const sky = useSyncExternalStore(weather.subscribe, weather.getState);
+  const forecast = useSyncExternalStore(weather.subscribe, weather.getState);
+  const sky = useSyncExternalStore(features.subscribe, features.getState).weather ? forecast : null;
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 15_000);
     return () => clearInterval(timer);

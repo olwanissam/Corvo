@@ -12,6 +12,7 @@ A personal assistant that lives on a full screen as an animated character. You t
 
 - **Conversation** with Claude, spoken aloud with subtitles timed to the voice. What you said and the whole reply stay on screen afterwards, and slow work such as writing a résumé says what it is doing meanwhile.
 - **Talking by voice**, hands free or by holding a button. Your words show as you say them, a pause of about two seconds ends your message, and speaking while it answers stops it mid-sentence.
+- **Features you switch on and off**: the calendar, the weather, web search, finances, jobs, documents, your ideas, health, habits, the guitar coach, the gallery and the morning briefing each have a switch in Settings. One switched off is put away whole (its screen, its card, what the assistant can do with it, and the reminders, tasks and habits that belong to it) with nothing deleted, and he knows what is on and what is not.
 - **Working the screen for you**: ask it to open or close any screen, or to show you a particular task, memory, idea, saved topic or application, and it goes there and lights the thing up. Ask to be walked through a list (ideas, memories, applications, the activity log, saved topics) and it scrolls to each item in turn, lights it and says a sentence about it, in step with its voice; "slower", "faster", "pause", "go back", "next" and "stop" work while it does, spoken or from a small bar. "Scroll down" and "to the top" move the open list. It can mute itself, stop or start listening, and switch the wake word, when asked. A part of a screen that he points at (the cardio charts, the Medication card) is shown by itself, with the rest of that screen put away until you press Show everything, and scrolling moves the screen in front and never what lies behind it.
 - **Pressing things for you**: beyond opening screens it can work any control on one, by voice: start and stop the guitar drills, pick their chords and tempo, change a setting, fill in a field. Every button, switch, picker and field on every screen has a name it can use, taken from the page itself, and it can be asked what is on the screen and how it is set. A control that removes, sends or undoes something waits for your yes.
 - **A wake word**: with the page open, saying "Hey Jarvis" unmutes it, clears the screen in front of it and starts it listening, without a click. The listening for the phrase runs in the browser. On a phone it can be switched on as an experiment: there it takes turns with the speech recogniser for the microphone.
@@ -58,7 +59,7 @@ flowchart LR
   subgraph Server["Node server (server/)"]
     Api["Sign-in and /api routes"]
     Mind["mind.ts: conversation and tool loop"]
-    Tools["tools.ts: 55 tools"]
+    Tools["abilities/: 19 pieces, 56 tools"]
     Lists["Items, topics, memory, transcript"]
     Log["activity.ts: record of changes"]
     Review["reflect.ts: nightly review"]
@@ -112,7 +113,8 @@ In development the server code is mounted inside Vite's dev server as a plugin, 
 | Part | Files | What it does |
 | --- | --- | --- |
 | Entry | `index.ts`, `api.ts`, `http.ts`, `auth.ts`, `google.ts` | The HTTP server, every `/api` route, and the sign-in that sits in front of all of it: with Google, for one allowed account, or with a password. `google.ts` checks what Google says about who signed in. |
-| Thinking | `mind.ts`, `persona.ts`, `tools.ts`, `chat.ts`, `hands.ts` | The conversation with Claude, the fixed instructions, the tools it can call, and the endpoints that stream its reply to a message or to a message with a file. `hands.ts` waits for the page to say what came of a control it was asked to work. |
+| Abilities | `abilities/` (one file each, plus `kit.ts` and `index.ts`), `ties.ts` | What the assistant can do, as pieces that are joined or disconnected: see [The pieces](#the-pieces). `ties.ts` says which feature a reminder, a task or a habit belongs to. |
+| Thinking | `mind.ts`, `persona.ts`, `tools.ts`, `chat.ts`, `hands.ts` | The conversation with Claude, the frame of the instructions, the tools as the tests ask for them, and the endpoints that stream its reply to a message or to a message with a file. `hands.ts` waits for the page to say what came of a control it was asked to work. |
 | Speaking first | `opener.ts` | The line he may open with when the user comes back after hours away, and the rules that keep it rare. |
 | Memory | `memory.ts`, `reflect.ts`, `transcript.ts` | Long-term facts, the nightly review that tends them, and the permanent record of everything said. |
 | Storage | `synced.ts`, `cloud.ts`, `store.ts`, `topics.ts` | Lists kept locally and in Supabase, and the two lists built on that: tracked items and saved topics. |
@@ -136,9 +138,60 @@ In development the server code is mounted inside Vite's dev server as a plugin, 
 
 Every channel calls one function, `think` in `mind.ts`. It keeps a single running conversation with Claude and runs the tool loop by hand: the model replies, the server runs whatever tools it asked for, the results go back, and this repeats for up to eight rounds while the text streams out as it is written. A conversation keeps one model and one level of thought for its whole life: everyday talk runs at low effort so replies come quickly, and discussion mode at medium. Switching between the two starts a new conversation, and so do picking the other model on the Usage screen and 55 minutes without a message, just inside the hour the cache lasts.
 
-The instructions in `persona.ts` never change. Everything that does change (tracked items, the calendar, the weather, saved topics, job applications, the long-term memory) is attached to the user's turn, each part only when it has changed since the conversation last saw it, and the latest release notes are attached to the first turn of each conversation. That keeps the instructions cached, and it is also required: see [Choices worth knowing](#choices-worth-knowing).
+The instructions are put together from a frame in `persona.ts` and from what each joined ability adds to it, and they stay the same from request to request for as long as the feature switches stand. Everything that does change (tracked items, the calendar, the weather, saved topics, job applications, the long-term memory) is attached to the user's turn, each part only when it has changed since the conversation last saw it, and the latest release notes are attached to the first turn of each conversation. That keeps the instructions cached, and it is also required: see [Choices worth knowing](#choices-worth-knowing).
 
 The tools cover tracked items and the recycle bin, memory, past conversations, weather, reading the calendar and writing events to it, saved topics, money, files, documents, the résumé, job applications and the morning job search, health, habits, guitar practice, the user's own ideas, the morning briefing, what he has cost, and the screen itself (opening a screen, scrolling it, pressing a control, the sound), plus Anthropic's web search, which runs on their side.
+
+### The pieces
+
+What the assistant can do is not one list of tools and one long text of instructions. It is nineteen pieces, called abilities, each in a file of its own under `server/abilities/`, and the assistant is whatever is joined at the moment.
+
+One ability declares everything that is its own, and nothing outside its file knows these things:
+
+| It declares | Which is |
+| --- | --- |
+| `tools` | The tools the model is offered for it. |
+| `run` | What happens when one of them is called. |
+| `instructions` | Its paragraphs of the instructions. |
+| `state` | Its part of the current state, sent with a message when it has changed. |
+| `rows` | What can be toured or pointed at on its screens. |
+| `reads`, `working` | Which of its tools only look something up, and the line the screen shows while a slow one runs. |
+
+`kit.ts` holds what they are all built from (the shape of an ability, of a tool's result, of the message being answered). `index.ts` is the list: it joins the abilities in order and is the only place the rest of the server asks, for the tools, for the state, for running a call. `persona.ts` keeps the paragraphs that are nobody's in particular (who he is, how he speaks, what he must never claim) as a frame with a marked place for each ability's own.
+
+| Ability | Switch in Settings | Tools | What goes with it |
+| --- | --- | --- | --- |
+| `items` | always on | `add_item`, `update_item`, `tie_to_feature`, `remove_item` | Tasks, reminders and medications; the Today board |
+| `bin` | always on | `get_bin`, `restore_removed` | The recycle bin |
+| `memory` | always on | `remember`, `update_memory`, `forget`, `search_past_conversations` | Memory, his own Ideas board, the recap |
+| `discuss` | always on | `save_to_dig_into`, `finish_saved_topic` | Discussion mode and saved topics |
+| `files` | always on | `read_file` | Files and pictures sent with a message |
+| `usage` | always on | `get_usage` | What he has cost, and which model is thinking |
+| `screen` | always on | `show_screen`, `press_control`, `see_controls`, `scroll_screen`, `set_sound` | Opening, touring and working the screens |
+| `search` | Web search | `web_search` | Looking things up while talking |
+| `calendar` | Calendar | `get_calendar`, `add_event`, `change_event`, `remove_event` | The Calendar card |
+| `weather` | Weather | `get_weather`, `set_weather_location` | The forecast on the date card |
+| `finances` | Finances | six, from `get_finances` to `remove_money_record` | The Balances screen; receipts from photos |
+| `jobs` | Jobs | seven, from `save_resume` to `get_applications` | The Jobs screen; the morning job search |
+| `documents` | Documents | `write_document`, `get_document`, `remove_document` | The Documents screen |
+| `consider` | To consider | `set_idea`, `get_idea` | The To consider board |
+| `health` | Health | four, from `log_health` to `remove_health_entry` | The Health screen |
+| `habits` | Habits | `log_habit`, `set_habit`, `get_habits` | The Habits screen |
+| `guitar` | Guitar | `get_guitar` | The Guitar screen |
+| `gallery` | Gallery | `find_photos`, `caption_photo`, `show_photos` | The Gallery; photos sent on Telegram |
+| `briefing` | Morning briefing | `set_briefing` | The morning message on Telegram |
+
+**Switching one off.** The twelve with a switch are listed once more in `src/core/abilities.ts`, which the page and the server share: a name, a line about it, its screens and its card. The switches are kept in `data/settings.json`. A feature switched off is left out of everything `index.ts` hands over, so in one move the model stops being offered its tools, stops being sent its paragraphs and its state, and is refused if it calls one of its tools anyway. The page reads the same switches: its screen leaves the Menu, its card leaves the board, and he cannot open the screen either. The work done in the background follows (no morning job search with Jobs off, no briefing with the briefing off, no weather or calendar in the briefing with those off; a Telegram photo is looked at rather than filed with the Gallery off). Nothing is deleted, and switching it on brings everything back.
+
+Because the tools and the instructions follow the switches, flipping one starts a new conversation, as picking another model does: a conversation is never held half with a tool and half without.
+
+**What belongs to a feature goes with it.** A reminder to practise the guitar is still a reminder, kept with the others, but it is about the guitar. `ties.ts` says which feature a reminder, a task or a habit belongs to: what was said by hand (the `tie_to_feature` tool, kept in `data/ties.json`), then what it plainly is (the follow-up of a job application, a task from the plan of an idea, a habit counted from the health log or from guitar practice), then what its words say, by a short and deliberately narrow list of words for the guitar, the gym and job hunting. While its feature is off it is put away: not on its card, not in what the model is shown, not sent as a Telegram reminder, not in the briefing. It stays where it is kept, untouched, so the plan of an idea or the count of a habit does not lose it, and it is back when the feature is. The Settings screen names what belongs to each feature under its switch, before and after. Two rules keep this from surprising anyone: a medication is never put away, whatever it is called, and something added while its feature is off stays in view, because it was just asked for.
+
+**He knows his own settings.** A line of the current state says which features are off and what was put away with each, and the instructions say what a switched-off feature means: that it is not lost, that he should say it is off and offer to switch it on, and that he can press the switch himself on the Settings screen.
+
+**Adding one.** A new ability is a new file beside the others that exports an `Ability`, and a line in the list in `index.ts`; if it should have a switch, a line in `src/core/abilities.ts` as well, which puts it on the Settings screen. Taking its line out of `index.ts` disconnects it for good. `tests/t-features-unit.mjs` then checks it like the rest: that its tools are its own, and that switched off it leaves nothing behind.
+
+What this does not reach yet: the screens themselves are still built into the one page, where a switch hides them rather than leaving them out of the download; pointing at a single saved topic, memory, document or application is still decided in `screen.ts`; and Telegram and the visitors' door are joined by what is in `.env`, not by a switch. The paragraphs of the frame mention a few features in passing (the recycle bin lists what it holds), which is why the state says plainly what is off.
 
 ### How a message travels
 
@@ -230,7 +283,7 @@ The settings (what to look for, the hour, on or off) and the list of jobs alread
 
 ### The tests
 
-`tests/` holds the suites that every change is put through: 47 that load the app's own code (no browser), and 75 that open the built page in headless Chrome and use it as a person would, by mouse, keyboard and a pretend microphone. `node tests/run.mjs unit`, `page` or `all` runs them, and the top of that file has the rest (`--only`, `--shard`, `--list`).
+`tests/` holds the suites that every change is put through: 48 that load the app's own code (no browser), and 77 that open the built page in headless Chrome and use it as a person would, by mouse, keyboard and a pretend microphone. `node tests/run.mjs unit`, `page` or `all` runs them, and the top of that file has the rest (`--only`, `--shard`, `--list`).
 
 Each suite gets a brand-new copy of the app with an empty `data/` folder, in a work folder outside the repository, so nothing of yours is read or written. Nothing reaches a model or any outside service either: a suite that needs the assistant to answer starts the server with one of the `preload-*.mjs` files, which stands in for the model's API and answers set words with set replies and tool calls, and the data is made up. The browser suites share one port, so one run at a time on a machine.
 
@@ -416,6 +469,8 @@ Corvo was built in conversation with [Claude Code](https://claude.com/claude-cod
 89. **Speaking over him on a phone, as an experiment.** On a computer the voice detector keeps a microphone open beside the speech recogniser for the whole conversation. A phone gives its microphone to one listener at a time, so there he could only be stopped with a tap. The experiment, off until ticked in the Voice settings (`overPhone`, kept by the device), splits the microphone in time: while he answers only the detector has it (`ears.ts`, with a stricter threshold and a longer confirmation than on a computer, since the loudspeaker sits beside the microphone), and before the recogniser starts the detector lets go (`beforeListening` in `conversation.ts`). A voice does not drop the reply as it does on a computer. It pauses it, the way a tour is paused for a word, because on a phone the voice may well be his own: the recogniser is given four and a half seconds for a first word (`within` in `listener.ts`), and with none the reply carries on from where it stopped and the detector takes the microphone back. A word that comes is the next message, and the model is told what of the reply was heard. On an iPhone the page asks for sound that both plays and records while the detector listens, and does not ask for the music kind then, since a page that only plays is not given the microphone. Checked by `phoneover`: a pretend iPhone with the real detector and a recorded voice for a microphone, the recogniser stood in for. What that cannot show is everything the experiment turns on: whether an iPhone's echo cancellation keeps his own voice out, how much quieter the phone plays him with the microphone open, and how many first words are lost while it changes hands. The server's log has a line for each pause and each carrying-on, with the detector's numbers, so that his reports can be read against it.
 
 90. **Receipts from a photo, and the assistant in the gallery.** Two entries from the Ideas board, built together because both needed the same new thing: the model being shown a picture. Until now everything that reached it was words. A picture or a short scan now travels with the message as it is (`Seen` in `files.ts`, `picture` in `mind.ts`), and stays in the conversation so that a question a message later can still be answered; it is not swapped for a note afterwards, because editing what a conversation already holds invalidates the cache from that point and the replayed thinking with it. The server has no image library, so nothing is resized there: Telegram's own sizes are chosen from (`sizeToRead`), the page shrinks an attached picture with the gallery's `shrink`, and a file is taken only up to 3.5 MB. On Telegram a photo still goes to the gallery without the model being asked, which is free and is what a photo usually is; it is read as a receipt when the words under it say so (`RECEIPT`, two words in English and two in Arabic, chosen so that a keepsake's caption does not trip them), or when the "It's a receipt" button under the gallery's message is pressed, which takes it out of the gallery again. Recording is the existing `record_money`, so the rules about statement accounts and categories hold; the instructions say what to read, to say it back, and to ask instead of guessing a total. In the gallery the assistant has three tools: `find_photos` (by day and by the words written, and with `look` it is shown up to six thumbnails with the result, about 230 tokens each, to tell uncaptioned photos apart), `caption_photo` and `show_photos`, which opens the Gallery at the photo on the page and sends the picture on Telegram. The newest three photos are in his state, so "the caption for the photo I just sent" needs no search. He cannot post or delete a photo. Checked by `phototools`, `receipts` and the two `gallery` suites, all with the pretend model: that the right bytes reach the model and the right tool is run. What they cannot show is how well a real receipt is read, in Arabic or on thermal paper in poor light, and whether the instructions hold a real model to asking when the total is unclear.
+
+91. **The assistant in pieces, each with a switch.** By now he could do some twenty different things, and all of them lived in three places at once: one file of 55 tools and the 2,100 lines that ran them, one text of instructions thirty thousand characters long, and one function that described the state. Adding a feature meant editing all three, and there was no way to be without one: the user asked for the features to be pieces that can be joined or disconnected, each with a switch in Settings, and for whatever belongs to a feature to go with it. The first half was moved by a script, not by hand, so that it could be checked: each tool's definition, the branch that ran it, its paragraphs and its part of the state were cut out by line number into a file per ability, and what the model is sent was compared before and after. With every piece joined the instructions came out byte for byte the same and every tool was defined exactly as before, and the existing 1,869 checks passed untouched, which is what made the second half safe to build. That half is the switch: `index.ts` leaves a switched-off ability out of everything it hands over, the page hides its screen and card from the same list, and the background work asks before it runs. The part that took thought was "what belongs to it". Filtering the list of items everywhere would have been the obvious way and a wrong one: the plan of an idea and the count of a habit both read that list to notice when a task has been removed, and would have taken a hidden task for a deleted one. So the list stays whole, and only the places that show or send things (the cards, what the model sees, the Telegram reminders, the briefing) ask for the list without what is put away. See [The pieces](#the-pieces).
 
 Still on the list from the first message: email and a diet tracker. Word-by-word highlighting as he speaks was asked for and set aside for now.
 

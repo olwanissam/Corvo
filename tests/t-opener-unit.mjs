@@ -9,7 +9,7 @@ const { think, thinking } = await import(APP + '/server/mind.ts');
 const { store } = await import(APP + '/server/store.ts');
 const { memory } = await import(APP + '/server/memory.ts');
 const { cheaperModel } = await import(APP + '/server/models.ts');
-const { SYSTEM_PROMPT } = await import(APP + '/server/persona.ts');
+const SYSTEM_PROMPT = (await import(APP + '/server/persona.ts')).instructions();
 const { usageReport } = await import(APP + '/server/usage.ts');
 await Promise.all([store.ready, memory.ready]);
 

@@ -108,7 +108,7 @@ const { think } = await import(`${APP}/server/mind.ts`);
 const { activity } = await import(`${APP}/server/activity.ts`);
 const { store } = await import(`${APP}/server/store.ts`);
 const { dayKey } = await import(`${APP}/src/core/items.ts`);
-const { SYSTEM_PROMPT } = await import(`${APP}/server/persona.ts`);
+const SYSTEM_PROMPT = (await import(`${APP}/server/persona.ts`)).instructions();
 await store.ready;
 
 const turn = { origin: 'assistant', heard: '', pages: [], control: () => {}, page: { voice: true, hears: true, wake: 'off' } };

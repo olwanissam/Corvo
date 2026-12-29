@@ -8001,6 +8001,14 @@ body[data-arranging] .board-col {
   line-height: 1.35;
 }
 
+/* What belongs to a feature, under its hint: plain words on a line of their own. */
+.settings .row small .tied {
+  display: block;
+  margin-top: 0.2rem;
+  font-style: normal;
+  color: var(--text);
+}
+
 .settings .row select {
   width: auto;
   max-width: 16rem;

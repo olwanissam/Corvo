@@ -55,6 +55,7 @@ export const PARTS = {
     { id: 'settings-models', name: 'Models' },
     { id: 'settings-spending', name: 'Spending' },
     { id: 'settings-quiet', name: 'Quiet hours' },
+    { id: 'settings-features', name: 'Features' },
     { id: 'settings-background', name: 'Background work' },
     { id: 'settings-data', name: 'Your data' },
   ],
