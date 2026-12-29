@@ -51,8 +51,9 @@ check('or that nothing is written about it', /^\[aaaa0002\] posted Thursday 24 D
 section('what he is told of the gallery');
 let told = photos.describe();
 check('how many there are and the newest three, with where the rest are', /^Gallery: 5 photos, each dated when it was posted\. The newest three, newest first:\n- \[aaaa0005\][^\n]*\n- \[aaaa0004\][^\n]*\n- \[aaaa0003\][^\n]*\nfind_photos reaches the others\.$/.test(told), told);
-for (const name of ['find_photos', 'caption_photo', 'show_photos']) check(`he has the tool ${name}`, TOOLS.some((entry) => entry.name === name && entry.input_schema.additionalProperties === false));
-check('his instructions say what the gallery is, how a photo is found and captioned, and what he cannot do there', /gallery of photos/.test(SYSTEM_PROMPT) && /caption_photo/.test(SYSTEM_PROMPT) && /show_photos/.test(SYSTEM_PROMPT) && /You cannot post a new photo for them or remove one/.test(SYSTEM_PROMPT));
+for (const name of ['find_photos', 'caption_photo', 'show_photos', 'remove_photo']) check(`he has the tool ${name}`, TOOLS.some((entry) => entry.name === name && entry.input_schema.additionalProperties === false));
+check('his instructions say what the gallery is, how a photo is found and captioned, and what he cannot do there', /gallery of photos/.test(SYSTEM_PROMPT) && /caption_photo/.test(SYSTEM_PROMPT) && /show_photos/.test(SYSTEM_PROMPT) && /You cannot post a new photo for them: /.test(SYSTEM_PROMPT) && !/or remove one/.test(SYSTEM_PROMPT));
+check('and that removing one is for good, asked for, and takes their yes to the photo named', /remove_photo, which removes it for good with no way back/.test(SYSTEM_PROMPT) && /wait for their yes/.test(SYSTEM_PROMPT) && /Never remove one they did not ask about/.test(SYSTEM_PROMPT) && /gone for good/.test(TOOLS.find((entry) => entry.name === 'remove_photo').description) && /not kept in the recycle bin/.test(TOOLS.find((entry) => entry.name === 'remove_photo').description));
 
 section('find_photos');
 const plain = { origin: 'telegram', heard: '', pages: [] };
@@ -143,6 +144,30 @@ events.length = 0;
 script.push(tool('show_photos', { ids: ['aaaa0005'] }), text('Here it is.'));
 await think('show me the orange sunset', 'assistant', () => {}, { screen: true, onEvent: (event) => events.push(event), page: { voice: true, hears: true, wake: 'off' } });
 check('asked on the screen, the page is told to open the Gallery at it, and nothing is sent anywhere', events.some((e) => e.type === 'control' && e.open === 'gallery' && e.id === 'aaaa0005') && !events.some((e) => e.type === 'photos'), events);
+
+section('remove_photo');
+const had = photos.list().length;
+const kept = (id) => existsSync(`${APP}/data/photos/${id}.jpg`);
+out = await runTool('remove_photo', { id: 'nope', posted: '2026-12-24' }, plain);
+check('an id there is no photo for removes nothing', out.is_error && /No photo has the id "nope"/.test(out.content) && /Nothing was removed/.test(out.content) && photos.list().length === had, out.content);
+out = await runTool('remove_photo', { id: 'aaaa0002' }, plain);
+check('without the day it was posted, nothing is removed', out.is_error && /Give the day the photo was posted/.test(out.content) && photos.get('aaaa0002') !== null, out.content);
+out = await runTool('remove_photo', { id: 'aaaa0002', posted: 'Thursday' }, plain);
+check('nor with a day that is not one', out.is_error && /YYYY-MM-DD/.test(out.content) && photos.get('aaaa0002') !== null, out.content);
+out = await runTool('remove_photo', { id: 'aaaa0002', posted: '2026-12-27' }, plain);
+check('an id and a day that do not belong together remove nothing, and he is told which photo that id is', out.is_error && /do not belong together: it is \[aaaa0002\] posted Thursday 24 December 2026/.test(out.content) && /Nothing was removed/.test(out.content) && photos.get('aaaa0002') !== null && kept('aaaa0002') && photos.list().length === had, out.content);
+const notedSoFar = activityLog().length;
+out = await runTool('remove_photo', { id: 'aaaa0002', posted: '2026-12-24' }, plain);
+check('with both right, that photo is removed for good: its entry and its files', !out.is_error && /^Removed for good: \[aaaa0002\] posted Thursday 24 December 2026/.test(out.content) && /cannot be put back/.test(out.content) && photos.get('aaaa0002') === null && !kept('aaaa0002') && !existsSync(`${APP}/data/photos/aaaa0002.thumb.jpg`), out.content);
+check('and he is told how many are left, with every other photo untouched', new RegExp(`The gallery has ${had - 1} photos left`).test(out.content) && photos.list().length === had - 1 && ['aaaa0001', 'aaaa0003', 'aaaa0004', 'aaaa0005'].every((id) => photos.get(id) !== null && kept(id)), out.content);
+check('it is written in the activity log as his doing on Telegram', activityLog().slice(notedSoFar).some((entry) => entry.area === 'photo' && /^Removed .* from the gallery$/.test(entry.text)), activityLog().slice(notedSoFar));
+out = await runTool('remove_photo', { id: 'aaaa0002', posted: '2026-12-24' }, plain);
+check('asked again, there is no such photo any more', out.is_error && /No photo has the id "aaaa0002"/.test(out.content) && photos.list().length === had - 1, out.content);
+check('nothing of it is in the recycle bin', !existsSync(`${APP}/data/bin.json`) || !readFileSync(`${APP}/data/bin.json`, 'utf8').includes('aaaa0002'));
+script.push(tool('remove_photo', { id: 'aaaa0004', posted: '2026-12-26' }), text('Gone.'));
+await think('yes, remove that one', 'telegram', () => {});
+const removal = chats().at(-1).body.messages.at(-1).content.find((block) => block.type === 'tool_result');
+check('in a conversation the photo he names is removed and he is told so', photos.get('aaaa0004') === null && /Removed for good: \[aaaa0004\]/.test(JSON.stringify(removal)), removal);
 
 console.log(failed ? `\n${failed} FAILED` : '\nALL PASS');
 process.exit(failed ? 1 : 0);

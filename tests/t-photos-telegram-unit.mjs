@@ -179,7 +179,7 @@ message({ text: '/start' });
 await until(() => sent().length > had);
 check('a plain message is still answered as before', /^I'm here\./.test(said().at(-1)), said().at(-1));
 const show = TOOLS.find((tool) => tool.name === 'show_screen');
-check('he is told that a photo sent on Telegram goes in without him, and that he cannot add or remove one', /by sending one to you on Telegram, which puts it in without you; you cannot add or remove one, but find_photos, caption_photo and show_photos/.test(JSON.stringify(show)));
+check('he is told that a photo sent on Telegram goes in without him, and that he cannot add one', /by sending one to you on Telegram, which puts it in without you; you cannot add one, but find_photos, caption_photo, show_photos and remove_photo/.test(JSON.stringify(show)));
 check('nothing but Telegram was ever asked', strays.length === 0, strays);
 
 stopBot();

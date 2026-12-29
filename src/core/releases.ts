@@ -17,6 +17,14 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-29',
+    title: 'Corvo can remove a photo from the gallery',
+    changes: [
+      { kind: 'new', text: 'Ask Corvo to remove a photo, in the chat or on Telegram, such as one posted by mistake. He tells you which photo he takes you to mean, by its day and what is written about it, and removes it once you say yes.' },
+      { kind: 'new', text: 'A removed photo is gone for good, as it is when you delete one on the Gallery screen: it does not go to the recycle bin. So he removes one photo at a time, only when you ask, and nothing at all if the photo and its day do not match.' },
+    ],
+  },
+  {
+    date: '2026-12-29',
     title: 'A manner for the visitors\' page, and Corvo working the feature switches',
     changes: [
       { kind: 'new', text: 'On the Visitors screen you can now pick how the assistant on your public page talks to people: Classic, Gen Z or Millennial. A slider from 1 to 5 beside it sets how much of that shows, from a hint to fully; for Classic it runs from formal to warm and a little playful. A line underneath shows what the choice sounds like.' },

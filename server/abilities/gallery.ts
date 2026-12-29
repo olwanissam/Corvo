@@ -50,6 +50,20 @@ const tools: Tool[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'remove_photo',
+    description:
+      "Remove one photo from the gallery, when the user asks for it to be removed, such as one posted by mistake. It is gone for good: its picture and its words, here and in the cloud. It is not kept in the recycle bin and cannot be put back. So be certain which photo is meant first: find it, tell the user which one it is by the day it was posted and what is written about it (or show it), and call this only once they have said yes to that photo. Their asking is already the yes only when it names one photo beyond doubt, such as 'the photo I just sent' when that is the newest. One photo to a call. Give the day it was posted along with its id; the two are compared, and nothing is removed if they do not belong together.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The id of the photo, from the current state or from find_photos.' },
+        posted: { type: 'string', description: "YYYY-MM-DD: the day that photo was posted, on the user's clock, as its line says." },
+      },
+      required: ['id', 'posted'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 async function run(name: string, args: Record<string, unknown>, turn: Turn): Promise<Outcome | undefined> {
@@ -113,10 +127,25 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     return problem('There is nowhere to show a photo from here. They are on the Gallery screen of the app.');
   }
 
+  if (name === 'remove_photo') {
+    await photos.ready;
+    const id = text(args.id) ?? '';
+    const photo = photos.get(id);
+    if (!photo) return problem(`No photo has the id ${JSON.stringify(id)}. Find the one that is meant with find_photos. Nothing was removed.`);
+    const posted = text(args.posted) ?? '';
+    if (!isDay(posted)) return problem('Give the day the photo was posted as YYYY-MM-DD, as its line says. Nothing was removed.');
+    /* A second thing that has to be right about it: an id misread or made up does not take somebody's photo with it. */
+    if (!photos.find({ from: posted, to: posted }).some((other) => other.id === id)) return problem(`That id and that day do not belong together: it is ${photoLine(photo)}. Make sure this is the photo the user means before trying again. Nothing was removed.`);
+    const line = photoLine(photo, 200);
+    if (!photos.remove(id)) return problem('That photo is no longer in the gallery. Nothing was removed.');
+    const left = photos.list().length;
+    return { content: `Removed for good: ${line}. It cannot be put back. The gallery has ${left === 0 ? 'no photos' : left === 1 ? '1 photo' : `${left} photos`} left.` };
+  }
+
   return undefined;
 }
 
-/** The user's photos: finding one, writing its words, showing it. */
+/** The user's photos: finding one, writing its words, showing it, removing one they ask to be rid of. */
 export const galleryAbility: Ability = {
   id: 'gallery',
   tools,
@@ -124,7 +153,7 @@ export const galleryAbility: Ability = {
   reads: ['find_photos'],
   working: (name, args) => (name === 'find_photos' && args.look === true ? 'Looking through your photos…' : null),
   instructions: [
-    `The user keeps a gallery of photos, each dated the moment it was posted and carrying whatever they wrote about it. Your state lists the newest; find_photos reaches the rest by day and by the words written about them, and can show you their small pictures when a photo with nothing written has to be told from its neighbours by what is in it. When the user gives words for a photo, in the chat or on Telegram, work out which photo they mean, most often the one they just posted, and write the words with caption_photo; ask only when two or more fit and looking does not settle it. When they ask to see a photo or to be sent one, use show_photos. You cannot post a new photo for them or remove one: they post on the Gallery screen or by sending a photo on Telegram, and delete there too.`,
+    `The user keeps a gallery of photos, each dated the moment it was posted and carrying whatever they wrote about it. Your state lists the newest; find_photos reaches the rest by day and by the words written about them, and can show you their small pictures when a photo with nothing written has to be told from its neighbours by what is in it. When the user gives words for a photo, in the chat or on Telegram, work out which photo they mean, most often the one they just posted, and write the words with caption_photo; ask only when two or more fit and looking does not settle it. When they ask to see a photo or to be sent one, use show_photos. When they ask for a photo to be removed, such as one posted by mistake, use remove_photo, which removes it for good with no way back: say which photo you take them to mean, by its day and its words, and wait for their yes, unless their own words already single out one photo beyond doubt. Never remove one they did not ask about, and never to tidy up. You cannot post a new photo for them: they post on the Gallery screen or by sending a photo on Telegram.`,
   ],
   state: () => ({ gallery: photos.describe() }),
 };
