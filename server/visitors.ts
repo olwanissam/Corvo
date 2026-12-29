@@ -1,3 +1,4 @@
+import { isManner, strengthOf, type Manner } from '../hello/manner.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -65,6 +66,9 @@ interface Kept {
   brief: string;
   /** A line of the owner's own for the door's front page, which anyone can read. Empty says nothing. */
   front: string;
+  /** How the door's assistant talks to visitors, and how much of that shows, 1 to 5 (hello/manner.ts). */
+  manner: Manner;
+  strength: number;
   /** Contacts turned away for good: the hash that is compared, and enough of the contact to know it by. */
   blocked: { key: string; label: string; at: string }[];
   /** What visitors said of the page itself. */
@@ -73,7 +77,7 @@ interface Kept {
   days: Record<string, DayCount>;
 }
 
-let kept: Kept = { requests: [], links: [], paused: false, owner: '', brief: '', front: '', blocked: [], feedback: [], days: {} };
+let kept: Kept = { requests: [], links: [], paused: false, owner: '', brief: '', front: '', manner: 'classic', strength: 3, blocked: [], feedback: [], days: {} };
 try {
   kept = { ...kept, ...(JSON.parse(readFileSync(FILE, 'utf8')) as Partial<Kept>) };
 } catch {
@@ -105,6 +109,8 @@ function tellDoor() {
       owner: kept.owner,
       brief: kept.brief,
       front: kept.front,
+      manner: kept.manner,
+      strength: kept.strength,
       links: kept.links.map((link) => ({ id: link.id, hash: createHash('sha256').update(link.secret).digest('hex') })),
       blocked,
     });
@@ -432,6 +438,8 @@ export const visitors = {
       owner: kept.owner,
       brief: kept.brief,
       front: kept.front,
+      manner: isManner(kept.manner) ? kept.manner : 'classic',
+      strength: strengthOf(kept.strength),
       blocked: kept.blocked.map(({ key, label, at }) => ({ key, label, at })),
       today,
       cap: Number(process.env.HELLO_DAILY_DOLLARS ?? 3) || 3,
@@ -453,7 +461,9 @@ export const visitors = {
   /** How many requests wait for an answer or a look. */
   waiting: () => kept.requests.filter((request) => request.status === 'new').length,
 
-  set(change: { paused?: unknown; owner?: unknown; brief?: unknown; front?: unknown }) {
+  set(change: { paused?: unknown; owner?: unknown; brief?: unknown; front?: unknown; manner?: unknown; strength?: unknown }) {
+    if (isManner(change.manner)) kept.manner = change.manner;
+    if (change.strength !== undefined && strengthOf(change.strength) === change.strength) kept.strength = change.strength;
     if (typeof change.paused === 'boolean') kept.paused = change.paused;
     if (typeof change.owner === 'string') kept.owner = tidy(change.owner, 60);
     if (typeof change.brief === 'string') kept.brief = tidy(change.brief, 600);

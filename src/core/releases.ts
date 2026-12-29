@@ -16,6 +16,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-29',
+    title: 'A manner for the visitors\' page, and Corvo working the feature switches',
+    changes: [
+      { kind: 'new', text: 'On the Visitors screen you can now pick how the assistant on your public page talks to people: Classic, Gen Z or Millennial. A slider from 1 to 5 beside it sets how much of that shows, from a hint to fully; for Classic it runs from formal to warm and a little playful. A line underneath shows what the choice sounds like.' },
+      { kind: 'new', text: 'Whatever you pick, the visitors\' assistant does and promises exactly what it did before, what it passes on to you stays in plain words, and it drops the manner for someone who is upset or writing about something serious. Classic in the middle is the page as it has been. A visitor already in a conversation keeps the manner it began with.' },
+      { kind: 'fixed', text: 'Corvo can now switch a feature on or off for you when you ask. He was told he could, but the switches had no names he could press; each has one now.' },
+    ],
+  },
+  {
     date: '2026-12-28',
     title: 'Features you can switch on and off',
     changes: [

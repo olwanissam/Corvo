@@ -153,6 +153,7 @@ try {
   check('it is told the brief, the owner\'s name and the visitor\'s zone, and nothing else of the owner\'s', system.includes('Sam is a software engineer.') && system.includes('Sam Example') && !system.includes('It is now') && !/telegram|supabase|not-for-the-door|main-key/i.test(JSON.stringify(sent.body)));
   check('the time and the visitor\'s zone head the message itself, in a line of the door\'s own', /^\[It is now [^\]]+ in Europe\/Berlin[^\]]+\]\nHello there$/.test(sent.body.messages.at(-1).content), sent.body.messages.at(-1).content);
   check('it has two tools and no others', sent.body.tools.map((tool) => tool.name).join() === 'leave_message,request_meeting');
+  check('with no manner picked, its instructions end where they always did', !/The owner has (picked|asked)/.test(system) && sent.body.system.length === 1 && system.trimEnd().endsWith('but can still leave a message.'), system.slice(-120));
   const hasty = await a.post('/api/say', { text: 'again' }, { cookie });
   check('a second message straight after is asked to wait', hasty.status === 429 && hasty.body.wait >= 1 && hasty.body.wait <= 3, hasty.body);
   /* The instructions stay as they were for the whole visit, whatever changes meanwhile: the model refuses its own earlier turns under others. */
@@ -186,6 +187,31 @@ try {
   await sleep(3100);
   const bad = await a.post('/api/say', { text: 'msg Dana|not a contact|Dana wants to talk about something.' }, { cookie });
   check('a contact that is neither an address nor a number is sent back to be asked for', /^Refused: The contact has to be/.test(bad.body.reply) && a.inbox().length === 1, bad.body);
+
+  console.log('\n== the manner picked for visitors');
+  {
+    const { visitorManner, strengthOf, isManner, MANNERS } = await import(`${APP}/hello/manner.ts`);
+    check('three manners, and a strength from 1 to 5 with the middle for anything else', MANNERS.join() === 'classic,genz,millennial' && isManner('genz') && !isManner('boomer') && strengthOf(1) === 1 && strengthOf(5) === 5 && strengthOf(0) === 3 && strengthOf(6) === 3 && strengthOf(2.5) === 3 && strengthOf('4') === 3 && strengthOf(undefined) === 3);
+    check('Classic in the middle adds nothing', visitorManner('classic', 3, 'Sam') === '');
+    const all = MANNERS.flatMap((manner) => [1, 2, 3, 4, 5].map((strength) => visitorManner(manner, strength, 'Sam')));
+    check('every other choice of the fifteen says something of its own', new Set(all).size === 15 && all.filter(Boolean).length === 14);
+    check('and each of those leaves the rules, what is passed on and serious matters alone', all.filter(Boolean).every((words) => /Every rule above stands exactly as it was/.test(words) && /stays in plain words/.test(words) && /Still no emoji/.test(words) && /upset, in a hurry or writing about something serious/.test(words) && /In Arabic/.test(words) && words.includes('Sam')));
+    check('Classic runs from formal to warm and playful', /formal with visitors/.test(visitorManner('classic', 1, 'Sam')) && /warm and a little playful/.test(visitorManner('classic', 5, 'Sam')));
+    check('Gen Z and Millennial say how much is to show: barely at 1, lightly at 3, fully at 5', ['genz', 'millennial'].every((manner) => /barely at all/.test(visitorManner(manner, 1, 'Sam')) && /Let it show lightly/.test(visitorManner(manner, 3, 'Sam')) && /as fully as it can/.test(visitorManner(manner, 5, 'Sam'))) && /Gen Z/.test(visitorManner('genz', 3, 'Sam')) && /Millennial/.test(visitorManner('millennial', 3, 'Sam')));
+    a.state({ ...STATE, manner: 'genz', strength: 5 });
+    await sleep(1100);
+    const styled = await a.visit(SECRET, '203.0.113.77');
+    await a.post('/api/say', { text: 'Hi' }, { cookie: styled.cookie });
+    const asked = a.requests().at(-1).body.system.map((block) => block.text).join('\n');
+    check('a visitor who comes after it is picked is answered in it, with the rules themselves unchanged', asked.startsWith(system) && asked.endsWith(visitorManner('genz', 5, 'Sam Example')) && /Gen Z/.test(asked) && /as fully as it can/.test(asked), asked.slice(system.length, system.length + 160));
+    a.state({ ...STATE, manner: 'nonsense', strength: 40 });
+    await sleep(1100);
+    const plain = await a.visit(SECRET, '203.0.113.78');
+    await a.post('/api/say', { text: 'Hi' }, { cookie: plain.cookie });
+    check('a manner the door does not know is read as Classic in the middle', a.requests().at(-1).body.system.map((block) => block.text).join('\n') === system);
+    a.state(STATE);
+    await sleep(1100);
+  }
 
   console.log('\n== asking for a meeting');
   const b = await a.visit(SECRET, '203.0.113.2');

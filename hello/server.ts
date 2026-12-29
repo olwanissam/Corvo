@@ -22,6 +22,7 @@ import { Unavailable, mind } from './mind.ts';
 import type { Brief, Visit } from './mind.ts';
 import { RequestError, door, isZone } from './requests.ts';
 import type { DoorState } from './requests.ts';
+import { isManner, strengthOf } from './manner.ts';
 
 const PORT = Number(process.env.HELLO_PORT ?? 5181);
 const DATA = process.env.HELLO_DATA?.replace(/\/?$/, '/') || fileURLToPath(new URL('../data/hello/', import.meta.url));
@@ -36,6 +37,9 @@ for (const name of Object.keys(process.env)) if (/KEY|TOKEN|SECRET|PASSWORD|SUPA
 interface State extends DoorState {
   owner?: string;
   brief?: string;
+  /** How the assistant talks to visitors, and how much of it shows: picked on the Visitors screen. */
+  manner?: unknown;
+  strength?: unknown;
   /** A line of the owner's own for the front page, which anyone can read. */
   front?: string;
   /** The links that open the door: the hash of each one's secret part, and a short id for it. */
@@ -56,7 +60,10 @@ function current(): State {
   }
   return state;
 }
-const brief = (): Brief => ({ owner: (current().owner ?? '').trim().slice(0, 60) || 'the owner', brief: (current().brief ?? '').trim().slice(0, 600) });
+const brief = (): Brief => {
+  const now = current();
+  return { owner: (now.owner ?? '').trim().slice(0, 60) || 'the owner', brief: (now.brief ?? '').trim().slice(0, 600), manner: isManner(now.manner) ? now.manner : 'classic', strength: strengthOf(now.strength) };
+};
 /** The owner's line for the front page, if they have written one. It is theirs, and still a stranger's text to a browser. */
 const frontLine = () => (current().front ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
 const escaped = (words: string) => words.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

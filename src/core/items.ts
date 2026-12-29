@@ -1,3 +1,5 @@
+import type { Personality } from './settings';
+
 /**
  * The things the assistant keeps track of. This file is shared by the
  * browser and the server, so it must stay free of anything specific to
@@ -816,6 +818,9 @@ export interface Visitors {
   brief: string;
   /** A line of the owner's own on the door's front page, which anyone can read. */
   front: string;
+  /** How the door's assistant talks to visitors, and how much of that shows, 1 to 5. */
+  manner: Personality;
+  strength: number;
   blocked: { key: string; label: string; at: string }[];
   /** Today at the door: dollars spent on its model, conversations begun, requests left. */
   today: { spent: number; visits: number; requests: number };

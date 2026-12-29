@@ -132,6 +132,17 @@ try {
   await sleep(400);
   day = await board();
   check('with Calendar off, its card is not on the board, nor among the cards to show', !day.cards.includes('calendar') && !day.switches.includes('Calendar') && day.switches.includes('Reminders') && day.cards.includes('reminder'), day);
+  /* He can work the switches himself: asked to, he opens Settings and presses one, as he presses any control. */
+  const waitFor = async (id, to) => { let now; for (let i = 0; i < 60; i++) { now = (await server(b)).features; if (now[id] === to) break; await sleep(200); } return now; };
+  await b.type('press feature-guitar=off on settings');
+  let after = await waitFor('guitar', false);
+  check('asked to, he switches a feature off himself on the Settings screen', after.guitar === false && after.health === true, readFileSync(V + '/seen-' + COPY + '.json', 'utf8'));
+  await sleep(3000);
+  await b.key('Escape');
+  await sleep(1200);
+  await b.type('press feature-guitar=on on settings');
+  after = await waitFor('guitar', true);
+  check('and on again', after.guitar === true, readFileSync(V + '/seen-' + COPY + '.json', 'utf8'));
   console.log(b.errors.length ? '\npage messages:\n' + [...new Set(b.errors)].join('\n') : '\nno page errors');
 } catch (error) {
   failed++;

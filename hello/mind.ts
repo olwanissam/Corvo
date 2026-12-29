@@ -3,6 +3,7 @@ import { LIMITS, costOf } from './limits.ts';
 import type { counters } from './limits.ts';
 import { MEETING_MINUTES, MOST_TIMES, RequestError, clockIn } from './requests.ts';
 import type { Request, door } from './requests.ts';
+import { visitorManner, type Manner } from './manner.ts';
 
 /**
  * The assistant at the public door. It can do two things and no others:
@@ -50,6 +51,9 @@ export interface Brief {
   owner: string;
   /** The few lines visitors may be told about them. */
   brief: string;
+  /** How the assistant talks to visitors, and how much of that shows, 1 to 5 (see manner.ts). */
+  manner: Manner;
+  strength: number;
 }
 
 /** Thrown when the model cannot be asked at all, so the page falls back to its plain form. */
@@ -181,7 +185,8 @@ export function mind(options: { key: string | undefined; model: string; door: Re
       const before = visit.messages.length;
       visit.messages.push({ role: 'user', content: `${moment(visit)}\n${words}` });
       const brief = options.brief();
-      visit.rules ??= RULES(brief);
+      /* The manner follows the rules, so that with none picked they are the bytes they always were. */
+      visit.rules ??= [RULES(brief), visitorManner(brief.manner, brief.strength, brief.owner)].filter(Boolean).join('\n\n');
       let passed: Request['kind'] | undefined;
       try {
         for (let step = 0; step < 3; step++) {

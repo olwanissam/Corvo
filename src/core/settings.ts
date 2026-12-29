@@ -30,6 +30,44 @@ export const PERSONALITIES = [
 export type Personality = (typeof PERSONALITIES)[number]['id'];
 export const isPersonality = (value: unknown): value is Personality => PERSONALITIES.some((entry) => entry.id === value);
 
+/**
+ * The same three, for the assistant at the public door, where the owner
+ * also picks how much of the manner shows, from 1 to 5 (hello/manner.ts
+ * holds what the door's assistant is told). Classic has no turns of phrase
+ * to count, so its scale runs from formal to warm.
+ */
+export const VISITOR_STRENGTHS = [
+  { level: 1, name: 'A hint', classic: 'Formal' },
+  { level: 2, name: 'A little', classic: 'Plain' },
+  { level: 3, name: 'Lightly', classic: 'As he is' },
+  { level: 4, name: 'Clearly', classic: 'Warm' },
+  { level: 5, name: 'Fully', classic: 'Warm and playful' },
+] as const;
+
+/** A line as the door's assistant might write it, to show what a choice sounds like. `owner` is the name visitors see. */
+export function visitorSample(manner: Personality, strength: number, owner: string): string {
+  const who = owner.trim() || 'them';
+  const band = strength <= 2 ? 0 : strength === 3 ? 1 : 2;
+  const lines: Record<Personality, [string, string, string]> = {
+    classic: [
+      `Good day. May I have your name, and how ${who} can reach you?`,
+      `Happy to help. Who should I say is asking, and how can ${who} reach you?`,
+      `Lovely to have you here. Who should I say stopped by, and how can ${who} get back to you?`,
+    ],
+    genz: [
+      `Sure thing. Who should I say is asking, and how can ${who} reach you?`,
+      `Bet. Who should I say is asking, and how can ${who} reach you?`,
+      `Say less, I got you. Who's asking, and what's the move for reaching you, email or phone? No cap, either works.`,
+    ],
+    millennial: [
+      `Happy to help. Who should I say is asking, and how can ${who} reach you?`,
+      `Happy to help, that's the whole job. Who's asking, and how can ${who} reach you?`,
+      `Okay, love that you stopped by. Who should I say is asking, and how can ${who} reach you? Email or phone, it's a whole thing either way.`,
+    ],
+  };
+  return lines[manner][band];
+}
+
 /** What happens once the day's spending passes the limit. */
 export const OVER_LIMIT = [
   { id: 'warn', name: 'Tell me on Telegram' },

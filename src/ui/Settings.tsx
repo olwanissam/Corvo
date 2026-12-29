@@ -330,7 +330,7 @@ export function Settings() {
                           {tied.length > 0 && <em className="tied"> {on ? `Belongs to it, and would be put away with it: ${things}.` : `Put away with it: ${things}.`}</em>}
                         </small>
                       </span>
-                      <button role="switch" aria-checked={on} aria-label={feature.name} onClick={() => change({ features: { [feature.id]: !on } })}>
+                      <button role="switch" data-control={`feature-${feature.id}`} aria-checked={on} aria-label={feature.name} onClick={() => change({ features: { [feature.id]: !on } })}>
                         <i aria-hidden="true" />
                       </button>
                     </div>

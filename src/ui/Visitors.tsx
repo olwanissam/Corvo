@@ -3,6 +3,7 @@ import { ASSISTANT_NAME } from '../config';
 import { copyText } from '../core/clipboard';
 import { VISITOR_KEEP_DAYS, VISITOR_STAGES, visitorStage, type VisitorFeedback, type VisitorRequest, type VisitorStage } from '../core/items';
 import { session } from '../core/session';
+import { PERSONALITIES, VISITOR_STRENGTHS, visitorSample } from '../core/settings';
 import { visitors } from '../core/visitors';
 import { usePresence } from './motion';
 
@@ -347,6 +348,33 @@ export function Visitors() {
                   Save
                 </button>
               </form>
+
+              <h3>How the assistant talks to visitors</h3>
+              <p className="lead">
+                Its manner on the public page, and how much of it shows. It changes how things are said and nothing else: what it can do and what it promises stay the same, and what it passes on to you stays in plain words. A visitor
+                already in a conversation keeps the manner it began with.
+              </p>
+              <div className="manners" role="group" aria-label="Manner with visitors">
+                {PERSONALITIES.map((entry) => (
+                  <button key={entry.id} data-control={`visitor-manner-${entry.id}`} aria-pressed={view.manner === entry.id} onClick={() => view.manner !== entry.id && run(visitors.set({ manner: entry.id }))}>
+                    <strong>{entry.name}</strong>
+                    <small>{entry.id === 'classic' ? 'Friendly and to the point. The assistant as visitors have met it so far.' : entry.hint}</small>
+                  </button>
+                ))}
+              </div>
+              <label className="strength">
+                <span>
+                  {view.manner === 'classic' ? 'From formal to warm' : 'How much of it shows'}: <b>{view.strength} of 5</b>, {VISITOR_STRENGTHS[view.strength - 1][view.manner === 'classic' ? 'classic' : 'name'].toLowerCase()}
+                </span>
+                <input type="range" min={1} max={5} step={1} data-control="visitor-strength" aria-label="How much of the manner shows, from 1 to 5" value={view.strength} onChange={(event) => run(visitors.set({ strength: Number(event.target.value) }))} />
+                <span className="ends" aria-hidden="true">
+                  <i>{VISITOR_STRENGTHS[0][view.manner === 'classic' ? 'classic' : 'name']}</i>
+                  <i>{VISITOR_STRENGTHS[4][view.manner === 'classic' ? 'classic' : 'name']}</i>
+                </span>
+              </label>
+              <p className="sample" data-sample>
+                For example: <q>{visitorSample(view.manner, view.strength, view.owner)}</q>
+              </p>
 
               {view.blocked.length > 0 && (
                 <>

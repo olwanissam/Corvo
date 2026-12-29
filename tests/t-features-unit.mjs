@@ -38,7 +38,7 @@ check('and the ones without a switch are the ones nothing works without', ['item
 check('with nothing switched off, all of them are joined', live().length === ABILITIES.length && names(tools()).join() === names(TOOLS).join());
 const whole = instructions();
 check('and the instructions hold what each of them adds', ABILITIES.every((entry) => (entry.instructions ?? []).every((part) => whole.includes(part))));
-check('the instructions say what a feature is, where it is switched, and that nothing switched off is deleted', /switches each of them on or off on the Settings screen, under Features/.test(whole) && /Nothing of it is deleted/.test(whole) && /tie_to_feature/.test(whole) && /Medications are never put away/.test(whole));
+check('the instructions say what a feature is, where it is switched, and that nothing switched off is deleted', /switches each of them on or off on the Settings screen, under Features/.test(whole) && /Nothing of it is deleted/.test(whole) && /tie_to_feature/.test(whole) && /Medications are never put away/.test(whole) && /press_control on the settings screen/.test(whole) && SWITCHABLE.every((entry) => whole.includes(`feature-${entry.id}`)));
 check('and name every feature with a switch', SWITCHABLE.every((entry) => whole.includes(entry.name)));
 check('he is told every one is on', featuresInWords() === 'Features: every one is switched on.' && (await state(talk)).features === featuresInWords());
 check('before anything is switched, nothing is kept', !existsSync(FILE) && SWITCHABLE.every((entry) => settings().features[entry.id] === true));

@@ -76,6 +76,28 @@ try {
   await click('.visitors [data-control="save-brief"]');
   await sleep(500);
   check('written and saved, it is passed to the door with the rest left as it was', state().front === 'My name is Sam, an engineer.' && state().owner === 'Sam Example' && state().brief === 'Sam is a software engineer.' && (await b.q("$('.visitors [data-front]')?.value")) === 'My name is Sam, an engineer.', state().front);
+  /* How the assistant talks to visitors: one of three manners, and how much of it shows, from 1 to 5. */
+  const manner = () => b.q(`({ picked: $$('.visitors .manners button').filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.dataset.control), names: $$('.visitors .manners button').map((e) => e.querySelector('strong').textContent), level: $('.visitors [data-control=visitor-strength]')?.value, range: [$('.visitors [data-control=visitor-strength]')?.min, $('.visitors [data-control=visitor-strength]')?.max], says: $('.visitors .strength span')?.textContent.replace(/\\s+/g, ' ').trim(), ends: $$('.visitors .strength .ends i').map((e) => e.textContent), sample: $('.visitors [data-sample] q')?.textContent, wide: $('.visitors .manners').getBoundingClientRect().right <= innerWidth + 1 })`);
+  const slide = async (to) => { await b.evaluate(`(() => { const el = document.querySelector('.visitors [data-control=visitor-strength]'); el.scrollIntoView({ block: 'center' }); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '${to}'); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(600); };
+  let how = await manner();
+  check('the Visitors screen says how the assistant talks to visitors: Classic, in the middle of a scale of 1 to 5', how.picked.join() === 'visitor-manner-classic' && how.names.join() === 'Classic,Gen Z,Millennial' && how.level === '3' && how.range.join() === '1,5' && /From formal to warm: 3 of 5, as he is/.test(how.says) && how.ends.join() === 'Formal,Warm and playful' && how.wide, how);
+  check('with a line of what that sounds like, in the owner\'s name', /Sam Example/.test(how.sample), how.sample);
+  await click('.visitors [data-control=visitor-manner-genz]');
+  await sleep(600);
+  how = await manner();
+  check('Gen Z picked: kept, passed to the door, and the scale now says how much of it shows', how.picked.join() === 'visitor-manner-genz' && state().manner === 'genz' && state().strength === 3 && /How much of it shows: 3 of 5, lightly/.test(how.says) && how.ends.join() === 'A hint,Fully' && /^Bet\./.test(how.sample), [how, state().manner]);
+  await slide(5);
+  how = await manner();
+  check('the scale moved to 5: kept, passed to the door, and the example is fuller', how.level === '5' && state().strength === 5 && state().manner === 'genz' && /5 of 5, fully/.test(how.says) && /Say less/.test(how.sample), [how, state().strength]);
+  await slide(1);
+  how = await manner();
+  check('and to 1, where it is a hint', how.level === '1' && state().strength === 1 && /1 of 5, a hint/.test(how.says) && !/Bet|Say less/.test(how.sample), how);
+  check('the name and the lines for visitors were left as they were', state().owner === 'Sam Example' && state().front === 'My name is Sam, an engineer.');
+  await b.shot(`visitors-${PART}-0-manner`);
+  await click('.visitors [data-control=visitor-manner-classic]');
+  await sleep(500);
+  await slide(3);
+  check('back to Classic in the middle, which is the door as it was', state().manner === 'classic' && state().strength === 3);
   await b.evaluate(`(() => { const el = document.querySelector('.visitors .row input'); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, 'People from the conference'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(200);
   await click('.visitors [data-control="make-link"]');

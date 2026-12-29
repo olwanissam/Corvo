@@ -73,6 +73,17 @@ check('a link has a label, an id and a long secret', link.label === 'Recruiters 
 check('the door is given only the hash of the secret', state().links.length === 2 && state().links[0].hash === createHash('sha256').update(link.secret).digest('hex') && !readFileSync(`${DOOR}state.json`, 'utf8').includes(link.secret) && !readFileSync(`${DOOR}state.json`, 'utf8').includes('Recruiters'));
 visitors.set({ owner: ' Sam Example ', brief: 'Sam is a software engineer.' });
 check('and the name and brief for visitors', state().owner === 'Sam Example' && state().brief === 'Sam is a software engineer.');
+check('before a manner is picked for visitors, the door is told Classic in the middle of the scale', state().manner === 'classic' && state().strength === 3 && (await visitors.view()).manner === 'classic' && (await visitors.view()).strength === 3);
+visitors.set({ manner: 'genz', strength: 5 });
+check('a manner and how much of it shows are kept, and the door is told', state().manner === 'genz' && state().strength === 5 && kept().manner === 'genz' && kept().strength === 5 && (await visitors.view()).manner === 'genz');
+visitors.set({ manner: 'boomer' });
+visitors.set({ strength: 9 });
+visitors.set({ strength: 2.5 });
+visitors.set({ strength: '4' });
+check('a manner there is none of, and a strength that is not 1 to 5, change nothing', state().manner === 'genz' && state().strength === 5);
+visitors.set({ strength: 1 });
+check('one is changed without the other', state().manner === 'genz' && state().strength === 1 && state().owner === 'Sam Example');
+visitors.set({ manner: 'classic', strength: 3 });
 visitors.set({ front: '  My name is Sam,\n an engineer.  ' });
 check('and a line for the front page, kept on one line and without touching the rest', state().front === 'My name is Sam, an engineer.' && state().owner === 'Sam Example' && state().brief === 'Sam is a software engineer.', state().front);
 check('which the Visitors screen is given back', (await visitors.view()).front === 'My name is Sam, an engineer.');
