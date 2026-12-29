@@ -6,8 +6,9 @@ import { documents, sizeOf } from '../core/documents';
 import type { Paper } from '../core/items';
 import { session } from '../core/session';
 import { usePresence } from './motion';
+import { shownAt, useHours } from '../core/clockface';
 
-const when = (value: string) => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (value: string) => `${new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${shownAt(value)}`;
 const day = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const count = (text: string) => {
   const { characters, words } = sizeOf(text);
@@ -29,6 +30,7 @@ const NEW = 'new';
 
 /** What the assistant has written out for the user and what the user writes there themselves, to read, correct, copy and download; and the résumé on file, to read. */
 export function Documents() {
+  useHours();
   const open = useSyncExternalStore(session.subscribe, () => session.getState().documents);
   const picked = useSyncExternalStore(session.subscribe, () => session.getState().document);
   const { shown, leaving } = usePresence(open);

@@ -3,12 +3,14 @@ import { ACTOR_NAMES, SHOWN, activityLog, type Toast } from '../core/activity';
 import { controls } from '../core/control';
 import { session } from '../core/session';
 import { Fold, useLast, useLingering, usePresence } from './motion';
+import { shownIn, useHours } from '../core/clockface';
 
 const heading = (toast: Toast) =>
   toast.by === 'telegram' ? 'From Telegram' : toast.by === 'search' ? `Job search${toast.entries.length > 1 ? `: ${toast.entries.length} changes` : ''}` : ACTOR_NAMES[toast.by];
 
 /** Heads-up notes for changes that happen out of sight, one per reply, search or review. */
 export function Toasts() {
+  useHours();
   const { toasts } = useSyncExternalStore(activityLog.subscribe, activityLog.getState);
   /* Something the assistant would have shown, had the user not been busy elsewhere. */
   const current = useSyncExternalStore(controls.subscribe, controls.getOffer);
@@ -75,7 +77,7 @@ export function Toasts() {
                 <>
                   {toast.entries.slice(0, SHOWN).map((entry) => (
                     <span key={entry.id} data-undone={Boolean(entry.undoneAt)}>
-                      {entry.text}
+                      {shownIn(entry.text)}
                     </span>
                   ))}
                   {toast.entries.length > SHOWN && <span className="rest">and {toast.entries.length - SHOWN} more</span>}

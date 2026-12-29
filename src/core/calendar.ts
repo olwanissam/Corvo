@@ -1,5 +1,6 @@
 import type { CalendarEvent } from './items';
 import { knowledge, serverEvents } from './knowledge';
+import { timeOf, type Hours } from './hours';
 
 /**
  * The browser's view of the user's calendar: today's and tomorrow's events,
@@ -43,8 +44,8 @@ const dayOf = (date: Date) =>
 export const startOf = (event: CalendarEvent) => new Date(event.allDay ? `${event.start}T00:00` : event.start);
 const endOf = (event: CalendarEvent) => new Date(event.allDay ? `${event.end}T00:00` : event.end);
 
-export const clockOf = (event: CalendarEvent) =>
-  event.allDay ? 'all day' : startOf(event).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** When an event starts, on the clock picked for showing times. */
+export const clockOf = (event: CalendarEvent, hours: Hours = '24') => (event.allDay ? 'all day' : timeOf(startOf(event), hours));
 
 /** Events happening on the given day (today by default), including ones that began earlier and are still running. */
 export function eventsOn(events: CalendarEvent[], day = new Date()) {

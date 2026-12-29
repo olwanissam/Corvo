@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SWITCHABLE, allOn, isSwitchable } from '../src/core/abilities.ts';
+import { HOURS, inHours, isHours, timeOf, type Hours } from '../src/core/hours.ts';
 import { THEMES, isTheme } from '../src/core/look.ts';
 import { BACKGROUND, LIMIT_LEAST, LIMIT_MOST, OVER_LIMIT, PERSONALITIES, isPersonality, isQuiet, isTime, type Background, type Settings } from '../src/core/settings.ts';
 
@@ -19,6 +20,7 @@ export type { Settings };
 const defaults = (): Settings => ({
   theme: 'night',
   personality: 'classic',
+  hours: '24',
   spendLimit: null,
   overLimit: 'warn',
   quiet: null,
@@ -44,6 +46,7 @@ function load(): Settings {
     const file = JSON.parse(readFileSync(FILE, 'utf8')) as Record<string, unknown>;
     if (isTheme(file.theme)) kept.theme = file.theme;
     if (isPersonality(file.personality)) kept.personality = file.personality;
+    if (isHours(file.hours)) kept.hours = file.hours;
     if (isLimit(file.spendLimit)) kept.spendLimit = cents(file.spendLimit);
     if (isOverLimit(file.overLimit)) kept.overLimit = file.overLimit;
     if (isQuietHours(file.quiet)) kept.quiet = { from: file.quiet.from, to: file.quiet.to };
@@ -77,6 +80,22 @@ export function onFeaturesChange(listener: () => void) {
   };
 }
 
+const clockListeners = new Set<() => void>();
+/** Told when the clock times are shown on is changed, so that open pages follow at once. */
+export function onHoursChange(listener: () => void) {
+  clockListeners.add(listener);
+  return () => {
+    clockListeners.delete(listener);
+  };
+}
+
+/** The clock picked for showing times: 24-hour or 12-hour. */
+export const hoursNow = (): Hours => load().hours;
+/** A stored time, "16:30", as the user is to read it in a message. */
+export const shownTime = (time: string) => inHours(time, load().hours);
+/** The time of day of a moment, on this machine's clock, as the user is to read it in a message. */
+export const shownAt = (moment: Date | string) => timeOf(typeof moment === 'string' ? new Date(moment) : moment, load().hours);
+
 /** Whether a piece of background work is switched on. */
 export const doing = (work: Background) => load().background[work];
 
@@ -100,6 +119,10 @@ export function changeSettings(change: unknown): { ok: true; settings: Settings 
   if ('personality' in asked) {
     if (!isPersonality(asked.personality)) return { ok: false, problem: `The personality must be one of: ${PERSONALITIES.map((entry) => entry.id).join(', ')}.` };
     next.personality = asked.personality;
+  }
+  if ('hours' in asked) {
+    if (!isHours(asked.hours)) return { ok: false, problem: `The clock must be one of: ${HOURS.map((entry) => entry.id).join(', ')}.` };
+    next.hours = asked.hours;
   }
   if ('spendLimit' in asked) {
     if (asked.spendLimit !== null && !isLimit(asked.spendLimit)) return { ok: false, problem: `The daily limit must be an amount between $${LIMIT_LEAST} and $${LIMIT_MOST}, or nothing for no limit.` };
@@ -129,6 +152,7 @@ export function changeSettings(change: unknown): { ok: true; settings: Settings 
     features = { ...load().features, ...(switches as Partial<Settings['features']>) };
   }
   if (Object.keys(next).length === 0 && !background && !features) return { ok: false, problem: NOTHING };
+  const clockChanged = next.hours !== undefined && next.hours !== load().hours;
   Object.assign(load(), next, background && { background }, features && { features });
   try {
     mkdirSync(dirname(FILE), { recursive: true });
@@ -137,5 +161,6 @@ export function changeSettings(change: unknown): { ok: true; settings: Settings 
     console.error('[settings]', error);
   }
   if (features) listeners.forEach((listener) => listener());
+  if (clockChanged) clockListeners.forEach((listener) => listener());
   return { ok: true, settings: settings() };
 }

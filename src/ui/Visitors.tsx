@@ -6,8 +6,9 @@ import { session } from '../core/session';
 import { PERSONALITIES, VISITOR_STRENGTHS, visitorSample } from '../core/settings';
 import { visitors } from '../core/visitors';
 import { usePresence } from './motion';
+import { shownAt, useHours } from '../core/clockface';
 
-const day = (at: string) => new Date(at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const day = (at: string) => `${new Date(at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${shownAt(at)}`;
 const money = (dollars: number) => `$${dollars.toFixed(2)}`;
 
 /** Where a request has got to, as it is named on the screen. */
@@ -29,6 +30,7 @@ function trail(request: VisitorRequest): string {
  * told about the owner; and the switch that closes it.
  */
 export function Visitors() {
+  useHours();
   const open = useSyncExternalStore(session.subscribe, () => session.getState().visitors);
   const { shown, leaving } = usePresence(open);
   const { view, note } = useSyncExternalStore(visitors.subscribe, visitors.getState);

@@ -12,7 +12,7 @@ import { store } from './store.ts';
 import { thoughts } from './thoughts.ts';
 import { topics } from './topics.ts';
 import { history, record } from './transcript.ts';
-import { manner } from './persona.ts';
+import { spoken } from './persona.ts';
 import { doing, quietNow, settings, switchedOn } from './settings.ts';
 import { featuresInWords } from './abilities/index.ts';
 import { spent } from './usage.ts';
@@ -124,7 +124,7 @@ async function ask(now: Date): Promise<string | null> {
 
   client ??= new Anthropic();
   const model = modelFor('opener');
-  const inManner = manner(settings().personality);
+  const inManner = spoken(settings().personality, settings().hours);
   const answer = await client.beta.messages
     .stream({
       model,

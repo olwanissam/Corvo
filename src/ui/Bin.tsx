@@ -4,13 +4,14 @@ import { bin } from '../core/bin';
 import { BIN_DAYS, type Binned } from '../core/items';
 import { session } from '../core/session';
 import { usePresence } from './motion';
+import { shownAt, shownIn, useHours } from '../core/clockface';
 
 const HOUR = 3_600_000;
 
 /** When a thing was removed: the time for today, the day and time before that. */
 function removedAt(at: string) {
   const when = new Date(at);
-  const time = when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const time = shownAt(when);
   if (when.toDateString() === new Date().toDateString()) return `today at ${time}`;
   return `${when.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} at ${time}`;
 }
@@ -29,6 +30,7 @@ function timeLeft(until: string) {
 
 /** The recycle bin: everything removed in the last week, each with a way to put it back. */
 export function Bin() {
+  useHours();
   const open = useSyncExternalStore(session.subscribe, () => session.getState().bin);
   const { shown, leaving } = usePresence(open);
   const { entries } = useSyncExternalStore(bin.subscribe, bin.getState);
@@ -87,7 +89,7 @@ export function Bin() {
               <small>
                 <i>{entry.kind}</i> · removed {removedAt(entry.at)} by <b>{entry.by === 'screen' ? 'you' : ACTOR_NAMES[entry.by]}</b> · <span>{timeLeft(entry.until)}</span>
               </small>
-              <p>{entry.text}</p>
+              <p>{shownIn(entry.text)}</p>
               <button data-control={`restore-${entry.id}`} disabled={restoring === entry.id} onClick={() => void restore(entry)}>
                 {restoring === entry.id ? 'Restoring…' : 'Restore'}
               </button>

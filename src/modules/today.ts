@@ -6,6 +6,7 @@ import { dosesOf, moments, timesInWords } from '../core/items';
 import { isDone, isLater, knowledge, listOf, type Item } from '../core/knowledge';
 import type { AssistantModule } from '../core/modules';
 import { topics } from '../core/topics';
+import { clockface, shownIn } from '../core/clockface';
 
 const BRIEFED_KEY = 'companion.briefedOn';
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -20,7 +21,7 @@ function partOfDay(hour: number) {
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 function inWords(items: Item[]) {
-  const names = items.map((item) => (item.time ? `${item.text} at ${item.time}` : item.text));
+  const names = items.map((item) => (item.time ? `${item.text} at ${shownIn(item.time)}` : item.text));
   return names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
 }
 
@@ -40,7 +41,7 @@ function lineFor(card: CardId): string | null {
     if (!connected) return null;
     const today = eventsOn(events);
     if (today.length === 0) return 'Your calendar is clear today.';
-    const names = today.map((event) => (event.allDay ? `${event.title} all day` : `${event.title} at ${clockOf(event)}`));
+    const names = today.map((event) => (event.allDay ? `${event.title} all day` : `${event.title} at ${clockOf(event, clockface.getState())}`));
     const list = names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
     return `On your calendar today: ${list}.`;
   }

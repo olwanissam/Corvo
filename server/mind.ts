@@ -10,7 +10,7 @@ import { fallback, modelFor, searchModel } from './models.ts';
 import { spent } from './usage.ts';
 import { memory } from './memory.ts';
 import { history } from './transcript.ts';
-import { instructions, manner } from './persona.ts';
+import { instructions, spoken } from './persona.ts';
 import { SWITCHABLE } from '../src/core/abilities.ts';
 import { settings, switchedOn } from './settings.ts';
 import { store } from './store.ts';
@@ -59,7 +59,7 @@ let conversationMode: Mode = 'assist';
 let conversationModel = '';
 /** The model its web searches are handed to, or null when it searches for itself. The tools differ between the two, so a change starts afresh. */
 let conversationSearcher: string | null = null;
-/** The personality the conversation is held in. Another one starts a new conversation, as another model does. */
+/** The personality the conversation is held in, and the clock the user reads. Another of either starts a new conversation, as another model does. */
 let conversationManner: string | null = null;
 /** The features that were switched off when it began. The tools and the instructions follow the switches, so flipping one starts a new conversation. */
 let conversationFeatures = '';
@@ -245,15 +245,16 @@ export async function think(
   /* One model and one level of thought for the life of the conversation. */
   const model = modelFor(options.mode === 'discuss' ? 'discussion' : 'chat');
   const searcher = searchModel(model);
-  const personality = settings().personality;
+  const { personality, hours } = settings();
+  const inManner = spoken(personality, hours);
   const features = SWITCHABLE.filter((entry) => !switchedOn(entry.id)).map((entry) => entry.id).join(',');
-  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode || model !== conversationModel || searcher !== conversationSearcher || personality !== conversationManner || features !== conversationFeatures || (about && about.id !== conversationAbout)) conversation.length = 0;
+  if (conversation.length > MAX_MESSAGES || idle || mode !== conversationMode || model !== conversationModel || searcher !== conversationSearcher || inManner !== conversationManner || features !== conversationFeatures || (about && about.id !== conversationAbout)) conversation.length = 0;
   if (conversation.length === 0) {
     shown = {};
     conversationMode = mode;
     conversationModel = model;
     conversationSearcher = searcher;
-    conversationManner = personality;
+    conversationManner = inManner;
     conversationFeatures = features;
     conversationAbout = about?.id ?? null;
   }
@@ -385,8 +386,8 @@ export async function think(
           ...fallback(model),
           /* Two places to read the cache from: the end of the conversation so far, and the end of the instructions, which every new conversation shares. */
           cache_control: CACHED,
-          /* The manner the user picked follows the main piece, which is the same bytes for each of them and so still read from the cache. */
-          system: [{ type: 'text', text: instructions(), cache_control: CACHED }, ...(manner(personality) ? [{ type: 'text' as const, text: manner(personality) }] : [])],
+          /* The manner the user picked, and the clock they read, follow the main piece, which is the same bytes for each of them and so still read from the cache. */
+          system: [{ type: 'text', text: instructions(), cache_control: CACHED }, ...(inManner ? [{ type: 'text' as const, text: inManner }] : [])],
           tools: searcher ? handedTools() : tools(),
           messages: conversation,
         },

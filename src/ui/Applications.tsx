@@ -6,6 +6,8 @@ import { copyText } from '../core/clipboard';
 import { APPLICATION_STATUSES, FRESH_DAYS, daysSince, isFind, postedOn, postedWords, type Application, type ApplicationStatus, type Resume } from '../core/items';
 import { session } from '../core/session';
 import { usePresence } from './motion';
+import { useHours } from '../core/clockface';
+import { clockText } from '../core/hours';
 
 const STATUS_NAMES: Record<ApplicationStatus, string> = {
   found: 'Found for you',
@@ -23,6 +25,7 @@ const json = (method: string, body: unknown) => ({ method, headers: { 'Content-T
 
 /** The job hunt: the résumé on file and every application, with what was written for each. */
 export function Applications() {
+  const hours = useHours();
   const { jobs: open, fresh } = useSyncExternalStore(session.subscribe, session.getState);
   const { shown, leaving } = usePresence(open);
   const [list, setList] = useState<Application[] | null>(null);
@@ -89,7 +92,7 @@ export function Applications() {
   };
   const finds = list?.filter(isFind) ?? [];
   const logged = list?.filter((application) => !isFind(application)) ?? null;
-  const clock = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+  const clock = (hour: number) => clockText(hour, 0, hours);
   const lastRun = !search.last
     ? ''
     : search.last.problem

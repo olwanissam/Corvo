@@ -7,7 +7,7 @@ import { eventsBetween, startsAt } from './calendar.ts';
 import { habits } from './habits.ts';
 import { store } from './store.ts';
 import { tellOnTelegram } from './telegram.ts';
-import { switchedOn } from './settings.ts';
+import { shownAt, shownTime, switchedOn } from './settings.ts';
 import { weatherFor } from './weather.ts';
 
 /**
@@ -63,7 +63,8 @@ export interface Sources {
 }
 const SOURCES: Sources = { weather: () => weatherFor(), events: eventsBetween };
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/* On the clock the user picked, as everything they read is. */
+const clock = (iso: string) => shownAt(iso);
 const listed = (lines: string[]) => (lines.length > MOST_LINES ? [...lines.slice(0, MOST_LINES), `• and ${lines.length - MOST_LINES} more`] : lines);
 /** A task that is finished for good, or ticked for today when it repeats. */
 const finished = (item: Item, today: string) => (item.repeat ? item.doneOn === today : Boolean(item.doneOn));
@@ -104,7 +105,7 @@ export async function briefingText(now = new Date(), sources: Sources = SOURCES)
       .filter((item) => !isLater(item))
       .flatMap(moments)
       .filter((item) => !isDone(item))
-      .map((item) => `• ${item.time ? `${item.time} ` : ''}${item.text}`);
+      .map((item) => `• ${item.time ? `${shownTime(item.time)} ` : ''}${item.text}`);
   const medications = timed('medication');
   if (medications.length > 0) parts.push(['Medications', ...listed(medications)].join('\n'));
   const reminders = timed('reminder');

@@ -3,6 +3,7 @@ import { ACTOR_NAMES, activityLog, type Activity as Entry, type Actor } from '..
 import { session } from '../core/session';
 import { usePresence } from './motion';
 import { dayName } from '../core/days';
+import { shownAt, shownIn, useHours } from '../core/clockface';
 
 const FILTERS: { name: string; by: Actor[] | null }[] = [
   { name: 'Everything', by: null },
@@ -12,10 +13,11 @@ const FILTERS: { name: string; by: Actor[] | null }[] = [
   { name: 'In the background', by: ['search', 'review'] },
 ];
 
-const clock = (at: string) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const clock = (at: string) => shownAt(at);
 
 /** Every change made to what the assistant keeps, by whom and when, newest first. */
 export function Activity() {
+  useHours();
   const open = useSyncExternalStore(session.subscribe, () => session.getState().activity);
   const { shown, leaving } = usePresence(open);
   const { entries, more } = useSyncExternalStore(activityLog.subscribe, activityLog.getState);
@@ -85,7 +87,7 @@ export function Activity() {
                 <small>
                   {clock(entry.at)} · <b>{ACTOR_NAMES[entry.by]}</b>
                 </small>
-                <p>{entry.text}</p>
+                <p>{shownIn(entry.text)}</p>
                 {entry.undoable && (
                   <button disabled={undoing === entry.id} onClick={() => void undo(entry)}>
                     {undoing === entry.id ? 'Undoing…' : 'Undo'}

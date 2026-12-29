@@ -3,6 +3,7 @@ import { calendar, startOf } from '../core/calendar';
 import { moments } from '../core/items';
 import { clockKey, dayKey, isDone, isLater, knowledge } from '../core/knowledge';
 import type { AssistantModule } from '../core/modules';
+import { shown } from '../core/clockface';
 
 const CHECK_EVERY_MS = 20_000;
 /** Something that came due while the page was closed is left to the briefing instead. */
@@ -58,8 +59,8 @@ export const reminders: AssistantModule = {
       assistant.react('surprised', 600);
       await assistant.say(
         due.kind === 'medication'
-          ? `It's ${due.time}. Time to take your ${due.text}.`
-          : `It's ${due.time}. Reminder: ${due.text}.`,
+          ? `It's ${shown(due.time ?? '')}. Time to take your ${due.text}.`
+          : `It's ${shown(due.time ?? '')}. Reminder: ${due.text}.`,
       );
       done();
     };

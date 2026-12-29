@@ -3,11 +3,12 @@ import type { Photo } from '../core/items';
 import { MAX_CAPTION, photos } from '../core/photos';
 import { session } from '../core/session';
 import { usePresence } from './motion';
+import { shownAt, useHours } from '../core/clockface';
 
 const monthOf = (value: string) => new Date(value).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 const dayOf = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const moment = (value: string) =>
-  `${new Date(value).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} at ${new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  `${new Date(value).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} at ${shownAt(value)}`;
 const firstLine = (caption: string) => caption.split('\n')[0];
 
 /** The photos by month, in the order they come: the newest first. */
@@ -23,6 +24,7 @@ function byMonth(list: Photo[]) {
 
 /** The user's photos, each with what they wrote about it and the day it was posted. */
 export function Gallery() {
+  useHours();
   const open = useSyncExternalStore(session.subscribe, () => session.getState().gallery);
   /* The photo the assistant asked for, to open at. */
   const asked = useSyncExternalStore(session.subscribe, () => session.getState().photo);

@@ -8,6 +8,7 @@ import { meet } from './meet.ts';
 import { store } from './store.ts';
 import { waitlist } from './waitlist.ts';
 import { onButton, tellOnTelegram } from './telegram.ts';
+import { shownAt } from './settings.ts';
 
 /**
  * The owner's side of the public door (hello/). The door is another
@@ -134,7 +135,7 @@ function save(counts = false) {
 const tidy = (value: unknown, most: number) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most) : '');
 
 /** A time on the owner's clock, short enough for a button. */
-const clock = (at: string) => new Date(at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const clock = (at: string) => `${new Date(at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${shownAt(at)}`;
 
 /** Enough of a contact to know it by, and no more. */
 const masked = (contact: string) => {

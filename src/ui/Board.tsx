@@ -20,6 +20,7 @@ import { visitors } from '../core/visitors';
 import { brief } from '../modules/today';
 import { fold, glide, grab, nudged, standing } from './arrange';
 import { Fold, useFold, useLingering, usePresence } from './motion';
+import { shown, shownAt, useHours } from '../core/clockface';
 
 const LISTS: Record<Kind, { title: string; empty: string; add: string; timed: boolean }> = {
   medication: { title: 'Medication', empty: 'No medications yet.', add: 'Add a medication', timed: true },
@@ -320,6 +321,7 @@ function Head({ handle, title, children }: { handle: Handle; title: string; chil
 }
 
 function DateCard({ handle, ...props }: { handle: Handle }) {
+  useHours();
   const [now, setNow] = useState(() => new Date());
   const forecast = useSyncExternalStore(weather.subscribe, weather.getState);
   const sky = useSyncExternalStore(features.subscribe, features.getState).weather ? forecast : null;
@@ -335,7 +337,7 @@ function DateCard({ handle, ...props }: { handle: Handle }) {
         <strong>{now.toLocaleDateString('en-GB', { weekday: 'long' })}</strong>
         <span>{now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
       </div>
-      <time>{now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</time>
+      <time>{shownAt(now)}</time>
       {sky && (
         <p className="weather">
           <strong>{sky.now.temperature}°</strong>
@@ -353,6 +355,7 @@ function DateCard({ handle, ...props }: { handle: Handle }) {
 
 /** Today's events from the user's calendar, then tomorrow's. Absent until a calendar is connected. */
 function CalendarCard({ handle, ...props }: { handle: Handle }) {
+  const hours = useHours();
   const { connected, events } = useSyncExternalStore(calendar.subscribe, calendar.getState);
   if (!connected) return null;
 
@@ -377,7 +380,7 @@ function CalendarCard({ handle, ...props }: { handle: Handle }) {
               <label>
                 <span title={event.location}>{event.title}</span>
               </label>
-              <time>{clockOf(event)}</time>
+              <time>{clockOf(event, hours)}</time>
             </li>
           ))}
         </ul>
@@ -391,7 +394,7 @@ function CalendarCard({ handle, ...props }: { handle: Handle }) {
                 <label>
                   <span title={event.location}>{event.title}</span>
                 </label>
-                <time>{clockOf(event)}</time>
+                <time>{clockOf(event, hours)}</time>
               </li>
             ))}
           </ul>
@@ -411,6 +414,7 @@ const ORDER_KEY = 'companion.taskOrder';
 const TICK_MS = 650;
 
 function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
+  useHours();
   const all = useSyncExternalStore(knowledge.subscribe, knowledge.getItems);
   const showsDone = useSyncExternalStore(board.subscribe, board.getState).finished.includes(kind);
   const [byName, setByName] = useState(() => localStorage.getItem(ORDER_KEY) === 'name');
@@ -506,10 +510,10 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
                             {moments(item).map((dose) => (
                               <li key={dose.time} data-done={isDone(dose)}>
                                 <label>
-                                  <input type="checkbox" checked={isDone(dose)} onChange={() => knowledge.toggleDose(item.id, dose.dose!)} aria-label={`${item.text}, the ${dose.time} dose`} />
-                                  <time>{dose.time}</time>
+                                  <input type="checkbox" checked={isDone(dose)} onChange={() => knowledge.toggleDose(item.id, dose.dose!)} aria-label={`${item.text}, the ${shown(dose.time!)} dose`} />
+                                  <time>{shown(dose.time!)}</time>
                                 </label>
-                                <button className="drop" aria-label={`Remove the ${dose.time} dose of ${item.text}`} title="Remove this dose" onClick={() => knowledge.setDoseTimes(item.id, dosesOf(item).map((entry) => entry.time).filter((time) => time !== dose.time))}>
+                                <button className="drop" aria-label={`Remove the ${shown(dose.time!)} dose of ${item.text}`} title="Remove this dose" onClick={() => knowledge.setDoseTimes(item.id, dosesOf(item).map((entry) => entry.time).filter((time) => time !== dose.time))}>
                                   ×
                                 </button>
                               </li>
@@ -522,7 +526,7 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
                           <span>
                             {item.text}
                             {/* On a line of its own, so a date never squeezes the text into a column of single words. */}
-                            {(item.time || dayOf(placed, section.id)) && <time>{[dayOf(placed, section.id), item.time].filter(Boolean).join(' ')}</time>}
+                            {(item.time || dayOf(placed, section.id)) && <time>{[dayOf(placed, section.id), item.time && shown(item.time)].filter(Boolean).join(' ')}</time>}
                           </span>
                         </label>
                       )}

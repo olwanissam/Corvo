@@ -6,8 +6,9 @@ import { intoTalks, talkId } from '../core/sections';
 import { session } from '../core/session';
 import { usePresence } from './motion';
 import { dayName } from '../core/days';
+import { shownAt, useHours } from '../core/clockface';
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const clock = (iso: string) => shownAt(iso);
 
 
 const field = (input: unknown, name: string) => {
@@ -85,6 +86,7 @@ function Pins({ points, onPick }: { points: KeyPoint[]; onPick: (at: string) => 
 
 /** Every conversation with the assistant, grouped into sessions, newest first. */
 export function History() {
+  useHours();
   const open = useSyncExternalStore(session.subscribe, () => session.getState().history);
   const { shown, leaving } = usePresence(open);
   const [exchanges, setExchanges] = useState<PastExchange[]>([]);

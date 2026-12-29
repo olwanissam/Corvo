@@ -5,6 +5,8 @@ import { FEATURES, type Feature, type ModelSettings, type PickableModel } from '
 import { session } from '../core/session';
 import { SWITCHABLE } from '../core/abilities';
 import { features } from '../core/features';
+import { clockface } from '../core/clockface';
+import { HOURS, inHours } from '../core/hours';
 import { BACKGROUND, LIMIT_LEAST, LIMIT_MOST, OVER_LIMIT, PERSONALITIES, type Settings as Kept, type SettingsShown } from '../core/settings';
 import { usePresence } from './motion';
 import { VoicePanel } from './VoiceSettings';
@@ -78,6 +80,7 @@ export function Settings() {
   const took = (answer: SettingsShown) => {
     setKept(answer);
     features.take(answer.features);
+    clockface.take(answer.hours);
     setLimit(answer.spendLimit === null ? '' : String(answer.spendLimit));
     if (answer.quiet) setQuiet(answer.quiet);
   };
@@ -165,6 +168,21 @@ export function Settings() {
               <span className="segments" role="group" aria-label="Text size">
                 {SIZES.map((entry) => (
                   <button key={entry.id} data-size={entry.id} aria-pressed={size === entry.id} onClick={() => look.resize(entry.id)}>
+                    {entry.name}
+                  </button>
+                ))}
+              </span>
+            </div>
+            <div className="row" data-setting="hours">
+              <span className="what">
+                <strong>Clock</strong>
+                <small>
+                  How times are written, such as {HOURS.map((entry) => entry.sample).join(' or ')}: on every screen, in reminders and the briefing on Telegram, and in what {ASSISTANT_NAME} says. Picking the other starts a new conversation.
+                </small>
+              </span>
+              <span className="segments" role="group" aria-label="Clock">
+                {HOURS.map((entry) => (
+                  <button key={entry.id} data-control={`clock-${entry.id}`} aria-pressed={kept?.hours === entry.id} disabled={!kept} onClick={() => change({ hours: entry.id })}>
                     {entry.name}
                   </button>
                 ))}
@@ -281,7 +299,7 @@ export function Settings() {
                 <div className="row" data-setting="quiet">
                   <span className="what">
                     <strong>Keep quiet</strong>
-                    <small>{kept.quiet ? `From ${kept.quiet.from} to ${kept.quiet.to}, on your clock.` : 'Off: reminders are sent at their time.'}</small>
+                    <small>{kept.quiet ? `From ${inHours(kept.quiet.from, kept.hours)} to ${inHours(kept.quiet.to, kept.hours)}, on your clock.` : 'Off: reminders are sent at their time.'}</small>
                   </span>
                   <button role="switch" aria-checked={kept.quiet !== null} aria-label="Quiet hours" onClick={() => change({ quiet: kept.quiet ? null : quiet })}>
                     <i aria-hidden="true" />

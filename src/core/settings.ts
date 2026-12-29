@@ -1,4 +1,5 @@
 import type { Switches, Switchable, Tied } from './abilities';
+import type { Hours } from './hours';
 import type { Theme } from './look';
 
 /**
@@ -85,6 +86,8 @@ export interface Quiet {
 export interface Settings {
   theme: Theme;
   personality: Personality;
+  /** The clock times are shown on, on the page, on Telegram and in what the assistant says: 24-hour or 12-hour. */
+  hours: Hours;
   /** Dollars a day spent on the model, or null for no limit. */
   spendLimit: number | null;
   overLimit: OverLimit;

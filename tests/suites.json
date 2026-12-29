@@ -206,6 +206,10 @@
   {
    "name": "waitlist",
    "file": "t-waitlist-unit.mjs"
+  },
+  {
+   "name": "hours",
+   "file": "t-hours-unit.mjs"
   }
  ],
  "page": [
@@ -609,6 +613,16 @@
   {
    "name": "demo-phone",
    "file": "t-demo-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "hours-desk",
+   "file": "t-hours-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "hours-phone",
+   "file": "t-hours-page.mjs",
    "part": "phone"
   }
  ]

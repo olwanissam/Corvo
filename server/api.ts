@@ -24,7 +24,7 @@ import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
 import { canPick, cheaperModel, chooseFor, chooseModel, mainModel, modelChoice, modelSettings } from './models.ts';
 import { isFeature } from '../src/core/models.ts';
-import { changeSettings, onFeaturesChange, settings } from './settings.ts';
+import { changeSettings, onFeaturesChange, onHoursChange, settings } from './settings.ts';
 import { ties } from './ties.ts';
 import { SWITCHABLE } from '../src/core/abilities.ts';
 import { overLimit } from './limit.ts';
@@ -712,6 +712,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stopHealth = health.onChange(() => res.write('event: health\ndata: {}\n\n'));
   const stopHabits = habits.onChange(() => res.write('event: habits\ndata: {}\n\n'));
   const stopFeatures = onFeaturesChange(() => res.write('event: features\ndata: {}\n\n'));
+  const stopHours = onHoursChange(() => res.write('event: hours\ndata: {}\n\n'));
   const stopGuitar = guitar.onChange(() => res.write('event: guitar\ndata: {}\n\n'));
   const stopVisitors = visitors.onChange(() => res.write('event: visitors\ndata: {}\n\n'));
   const stopWaitlist = waitlist.onChange(() => res.write('event: visitors\ndata: {}\n\n'));
@@ -730,6 +731,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stopHealth();
     stopHabits();
     stopFeatures();
+    stopHours();
     stopGuitar();
     stopVisitors();
     stopWaitlist();

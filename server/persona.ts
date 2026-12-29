@@ -1,4 +1,5 @@
 import { ASSISTANT_NAME } from '../src/config.ts';
+import type { Hours } from '../src/core/hours.ts';
 import type { Personality } from '../src/core/settings.ts';
 
 import { SWITCHABLE } from '../src/core/abilities.ts';
@@ -86,3 +87,12 @@ ${KEPT}`,
 };
 
 export const manner = (personality: Personality): string => MANNERS[personality];
+
+/*
+ * The clock the user reads. Everything he is shown and every tool keeps to
+ * the 24-hour clock, so only the other choice needs saying.
+ */
+const TWELVE = `The user has set times to be shown on the 12-hour clock. Whenever you say or write a time of day to them, give it that way, with am or pm: "4:30 pm", never "16:30", and "half past four" or "at four" in speech is as good. This is only how you word a time for the user. What you are shown still uses the 24-hour clock, and every tool still takes its times as 24-hour HH:MM, so work the time out from one to the other and never ask the user to do it. If they ask, the clock is picked under Look on the Settings screen, where the control is clock-24 or clock-12.`;
+
+/** What follows the main instructions for this user: the manner picked, and the clock they read. Empty when both are as they come. */
+export const spoken = (personality: Personality, hours: Hours): string => [MANNERS[personality], hours === '12' ? TWELVE : ''].filter(Boolean).join('\n\n');

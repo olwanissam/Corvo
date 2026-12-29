@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dayKey, minutesLate, moments, type Item, type Moment } from '../src/core/items.ts';
 import { heldUntil } from '../src/core/settings.ts';
-import { quietNow, settings } from './settings.ts';
+import { quietNow, settings, shownTime } from './settings.ts';
 import { store } from './store.ts';
 import { tellOnTelegram } from './telegram.ts';
 
@@ -54,8 +54,9 @@ function save(sent: Sent) {
 
 /** The message for one item, `late` minutes after its time. */
 export function reminderText(item: Item, late: number) {
-  if (late > ON_TIME_MIN) return item.kind === 'medication' ? `This was due at ${item.time}: take your ${item.text}.` : `This was due at ${item.time}: ${item.text}.`;
-  return item.kind === 'medication' ? `It's ${item.time}. Time to take your ${item.text}.` : `It's ${item.time}. Reminder: ${item.text}.`;
+  const at = shownTime(item.time ?? '');
+  if (late > ON_TIME_MIN) return item.kind === 'medication' ? `This was due at ${at}: take your ${item.text}.` : `This was due at ${at}: ${item.text}.`;
+  return item.kind === 'medication' ? `It's ${at}. Time to take your ${item.text}.` : `It's ${at}. Reminder: ${item.text}.`;
 }
 
 /** Being sent right now, so that two checks that overlap do not both send it. */

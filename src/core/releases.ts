@@ -17,6 +17,14 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-29',
+    title: 'Pick your clock: 24-hour or 12-hour',
+    changes: [
+      { kind: 'new', text: 'Settings has a Clock choice under Look: 24-hour (16:30) or 12-hour (4:30 pm). It changes how every time is written: on the Today board, the calendar, the history, the activity log and the other screens, on every device at once.' },
+      { kind: 'new', text: 'Reminders, the morning briefing and visitors\' meeting times on Telegram follow the same choice, and Corvo words times that way when he talks. You can also just ask him to switch it. Picking the other clock starts a new conversation.' },
+    ],
+  },
+  {
+    date: '2026-12-29',
     title: 'A demo page, with a waiting list',
     changes: [
       { kind: 'new', text: 'A page for showing Corvo to people who might want one of their own. It plays six moments from the day of a made-up person, Sam: the morning briefing, telling Corvo something once, a receipt sent as a photo, an idea said in passing, a spoken exchange and a visitor at the door. Beside each, the board, the money or the idea page changes as yours would. Nothing of yours is on it.' },
