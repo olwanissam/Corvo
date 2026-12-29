@@ -17,6 +17,13 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-29',
+    title: 'The demo page can welcome someone by name',
+    changes: [
+      { kind: 'new', text: 'Add ?for= and a name to the demo page\'s address, such as ?for=Ahmed, and whoever opens that link sees "Welcome, Ahmed." above the headline. It goes with ?day= in the same link: ?day=maya&for=Ahmed. Only a plain name is taken (up to three words, in any script), so the line cannot be made to say anything else, and the name is not stored.' },
+    ],
+  },
+  {
+    date: '2026-12-29',
     title: 'The demo page shows a different day each time',
     changes: [
       { kind: 'improved', text: 'The demo page had one made-up person, Sam, so it was the same on every visit. It now has ten: a nurse on night shifts, a student, a baker, a teacher, a retired grandmother, a guitarist and others, each in a different city with their own calendar, medication, money and six moments of the day. A visitor is shown one of them, and not the one they saw last time.' },

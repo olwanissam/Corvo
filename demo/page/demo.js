@@ -690,6 +690,29 @@
     });
   }
 
+  /*
+   * A link can carry the name of the person it is sent to (?for=Ahmed), and
+   * the page greets them by it. Only a name is taken: letters of any script
+   * with spaces, hyphens, apostrophes and full stops between them, three words
+   * and thirty characters at most. Anything else, such as a web address or a
+   * sentence somebody would like this page to say, shows nothing. The name is
+   * put on the page as text and is sent nowhere by this script.
+   */
+  function guestOf(search) {
+    const given = (new URLSearchParams(search).get('for') ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+    if (!/^\p{L}[\p{L}\p{M}' .-]{0,29}$/u.test(given) || !/[\p{L}\p{M}]$/u.test(given)) return '';
+    /* A full stop ends a title ("Dr. Ahmed"), so a space follows it; between letters it would make a web address. */
+    if (given.split(' ').length > 3 || /[' .-]{2}/.test(given.replace(/\. /g, ' ')) || /\.\p{L}/u.test(given)) return '';
+    return given;
+  }
+  function setUpWelcome() {
+    const guest = guestOf(location.search);
+    if (!guest) return;
+    $('[data-guest]').textContent = guest;
+    $('[data-welcome]').hidden = false;
+  }
+
+  setUpWelcome();
   setUpAsking();
   setUpJoining();
   firstDay()

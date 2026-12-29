@@ -75,7 +75,9 @@ try {
   }
   const world = JSON.parse((await a.get('/world.json?who=sam')).text);
   check('the made-up day adds up', world.person.name === 'Sam' && world.money.month.byCategory.reduce((sum, category) => sum + category.amount, 0) === world.money.month.spent && world.calendar.length === 3);
+  check('the line that greets a visitor by name is there, hidden and empty until a link carries one', /<p class="welcome" data-welcome hidden>Welcome, <bdi data-guest><\/bdi>\.<\/p>/.test(home.text) && !/[?&]for=/.test(home.text));
   const privacy = (await a.get('/privacy')).text;
+  check('the privacy page says the name in a link is shown and not stored', /If the link you were given has your name in it/.test(privacy) && /does not store it/.test(privacy));
   check('the privacy page says what is kept: the address, for one message, and no questions', /Your email address/.test(privacy) && /does not store your questions/.test(privacy) && /no analytics/.test(privacy) && /cookie named "demo"/.test(privacy));
   const robots = (await a.get('/robots.txt')).text;
   check('robots may read the pages and not the calls', /Allow: \/\n/.test(robots) && /Disallow: \/api\//.test(robots) && /Sitemap: http:\/\/localhost:5296\/sitemap\.xml/.test(robots), robots);

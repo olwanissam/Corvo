@@ -45,6 +45,23 @@ try {
   check('nothing is wider than the screen', (await wide()) <= 1, await wide());
   await b.shot(`demo-${PART}-1-top`);
 
+  console.log('\n== a link with a name in it');
+  const welcome = async (query) => { await b.send('Page.navigate', { url: `http://localhost:5295/?day=sam${query}` }); await sleep(1500); return b.q("({ shown: !$('[data-welcome]').hidden, text: $('[data-welcome]').innerText.trim(), tags: $$('[data-welcome] *').length, day: document.documentElement.dataset.day, ready: document.documentElement.dataset.ready })"); };
+  check('without one the page greets nobody', top.ready === 'true' && (await b.q("$('[data-welcome]').hidden")) === true);
+  let greeted = await welcome('&for=Ahmed');
+  check('with one, the visitor is welcomed by it above the headline', greeted.shown && greeted.text === 'Welcome, Ahmed.' && greeted.day === 'sam' && greeted.ready === 'true' && (await b.q("$('[data-welcome]').getBoundingClientRect().bottom <= $('h1').getBoundingClientRect().top")), greeted);
+  check('and nothing is wider than the screen with it', (await wide()) <= 1, await wide());
+  await b.shot(`demo-${PART}-0-welcome`);
+  greeted = await welcome('&for=Dr.%20Layla%20Al-Sayed');
+  check('a title and a family name are taken', greeted.text === 'Welcome, Dr. Layla Al-Sayed.', greeted);
+  greeted = await welcome('&for=%D8%A3%D8%AD%D9%85%D8%AF');
+  check('so is a name in Arabic, kept in its own direction inside the line', greeted.shown && greeted.text.includes('أحمد') && greeted.tags === 1, greeted);
+  const refused = [];
+  for (const bad of ['%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E', 'evil.example', 'Go%20to%20evil.example', 'You%20won%20a%20prize%20today', 'Ahmed2', 'x'.repeat(31), '%20', 'A--B']) if ((await welcome(`&for=${bad}`)).shown) refused.push(bad);
+  check('what is not a name shows nothing: markup, a web address, a sentence, digits, or too long', refused.length === 0, refused);
+  await b.send('Page.navigate', { url: 'http://localhost:5295/?day=sam' });
+  await sleep(2000);
+
   console.log('\n== the scenes');
   await b.evaluate("document.querySelector('[data-stage]').scrollIntoView({ block: 'center', behavior: 'instant' })");
   /* It waits finished until it is seen, then starts over: give that a moment to begin. */
