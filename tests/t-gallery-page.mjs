@@ -16,9 +16,14 @@ const check = (name, ok, detail = '') => {
 const DOT = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=', 'base64');
 const DATA = V + '/' + COPY + '/data';
 mkdirSync(DATA + '/photos', { recursive: true });
+/*
+ * Half past eleven in the morning, UTC, and not another hour: late at night the runner moves a suite's clock by up to
+ * eleven hours back or twelve forward so that it sees midday, and only within that hour is the photo's day the same
+ * under every such move. At 09:00 it fell on the day before whenever the suites ran between 22:00 and midnight UTC.
+ */
 const old = [
   { id: 'aaaa0002', caption: 'Last summer by the sea', postedAt: '2025-08-17T15:30:00.000Z', editedAt: '2025-08-17T15:30:00.000Z', width: 1, height: 1, bytes: 600, kind: 'jpeg' },
-  { id: 'aaaa0001', caption: 'A walk in November\n\nCold, and the light was low all afternoon. I took the long way round by the river and did not see anyone for an hour.', postedAt: '2026-11-03T09:00:00.000Z', editedAt: '2026-11-03T09:00:00.000Z', width: 1, height: 1, bytes: 600, kind: 'jpeg' },
+  { id: 'aaaa0001', caption: 'A walk in November\n\nCold, and the light was low all afternoon. I took the long way round by the river and did not see anyone for an hour.', postedAt: '2026-11-03T11:30:00.000Z', editedAt: '2026-11-03T11:30:00.000Z', width: 1, height: 1, bytes: 600, kind: 'jpeg' },
 ];
 writeFileSync(DATA + '/photos.json', JSON.stringify(old));
 for (const photo of old) for (const name of [photo.id + '.jpg', photo.id + '.thumb.jpg']) writeFileSync(DATA + '/photos/' + name, DOT);
