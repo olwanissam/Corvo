@@ -1,0 +1,260 @@
+{
+  "id": "sam",
+  "person": {
+    "name": "Sam",
+    "city": "Lisbon",
+    "work": "a freelance product designer"
+  },
+  "today": {
+    "weekday": "Thursday",
+    "date": "12 March"
+  },
+  "weather": {
+    "now": "19°",
+    "note": "light rain after 3 pm"
+  },
+  "calendar": [
+    {
+      "at": "09:30",
+      "what": "Stand-up with the studio",
+      "where": "video call"
+    },
+    {
+      "at": "13:00",
+      "what": "Lunch with Noor",
+      "where": "Café Jardim"
+    },
+    {
+      "at": "16:00",
+      "what": "Dentist",
+      "where": "Clínica Alfama"
+    }
+  ],
+  "medications": [
+    {
+      "name": "Vitamin D",
+      "doses": [
+        {
+          "at": "08:00",
+          "taken": true
+        }
+      ]
+    },
+    {
+      "name": "Allergy tablet",
+      "doses": [
+        {
+          "at": "08:00",
+          "taken": true
+        },
+        {
+          "at": "20:00",
+          "taken": false
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Send the invoice to Harbour Studio",
+      "due": "today"
+    },
+    {
+      "text": "Renew the gym membership",
+      "due": "Friday"
+    },
+    {
+      "text": "Reply to Lena about the logo",
+      "done": true
+    }
+  ],
+  "reminders": [
+    {
+      "at": "18:00",
+      "text": "Guitar practice, 20 minutes"
+    },
+    {
+      "at": "21:30",
+      "text": "Put the bins out"
+    }
+  ],
+  "habits": [
+    {
+      "name": "Gym",
+      "done": 2,
+      "goal": 3
+    },
+    {
+      "name": "Reading",
+      "done": 4,
+      "goal": 5
+    },
+    {
+      "name": "Guitar",
+      "done": 3,
+      "goal": 5
+    }
+  ],
+  "money": {
+    "currency": "€",
+    "accounts": [
+      {
+        "name": "Cash",
+        "balance": 85
+      },
+      {
+        "name": "Bank",
+        "balance": 2310
+      }
+    ],
+    "month": {
+      "income": 2900,
+      "spent": 1240,
+      "byCategory": [
+        {
+          "name": "Rent",
+          "amount": 780
+        },
+        {
+          "name": "Groceries",
+          "amount": 212
+        },
+        {
+          "name": "Eating out",
+          "amount": 96
+        },
+        {
+          "name": "Transport",
+          "amount": 48
+        },
+        {
+          "name": "Subscriptions",
+          "amount": 31
+        },
+        {
+          "name": "Other",
+          "amount": 73
+        }
+      ]
+    }
+  },
+  "ideas": [
+    {
+      "title": "A weekend ceramics class",
+      "state": "open",
+      "open": [
+        "what it costs",
+        "which evening is free"
+      ]
+    },
+    {
+      "title": "A newsletter for clients",
+      "state": "paused"
+    }
+  ],
+  "gallery": [
+    {
+      "posted": "Tuesday",
+      "caption": "Sunrise from the miradouro"
+    }
+  ],
+  "hero": "Morning, Sam. Dentist at four, and rain after three: take a jacket.",
+  "scenes": {
+    "morning": {
+      "at": "07:30",
+      "lines": [
+        "Good morning, Sam. 19° in Lisbon and light rain after three, so take a jacket to the dentist.",
+        "Today: stand-up at 9:30, lunch with Noor at 1, dentist at 4. The invoice to Harbour Studio is due.",
+        "This week: gym 2 of 3, reading 4 of 5, guitar 3 of 5."
+      ],
+      "reminder": "Reminder, 08:00: Vitamin D and your allergy tablet.",
+      "pressed": "Taken at 08:02",
+      "tick": [
+        [
+          "Vitamin D",
+          "08:00"
+        ],
+        [
+          "Allergy tablet",
+          "08:00"
+        ]
+      ]
+    },
+    "tell": {
+      "at": "10:15",
+      "say1": "Remind me to water the plants at half twelve. And I need to book the train to Porto for Saturday.",
+      "reply1": "Done. A reminder at 12:30 to water the plants, and the train to Porto is on your tasks for Saturday.",
+      "reminder": {
+        "at": "12:30",
+        "text": "Water the plants"
+      },
+      "task": {
+        "text": "Book the train to Porto",
+        "due": "Saturday"
+      },
+      "say2": "Oh, and I sent Harbour Studio their invoice.",
+      "reply2": "Ticked off. That leaves the gym membership for Friday and the train for Saturday.",
+      "done": "Send the invoice to Harbour Studio"
+    },
+    "receipt": {
+      "at": "13:40",
+      "shop": "Mercado Fresco",
+      "items": [
+        [
+          "Tomatoes",
+          "3.10"
+        ],
+        [
+          "Bread",
+          "2.40"
+        ],
+        [
+          "Olive oil",
+          "8.90"
+        ],
+        [
+          "Cheese",
+          "9.00"
+        ]
+      ],
+      "total": 23.4,
+      "totalText": "23.40",
+      "category": "Groceries",
+      "account": "Cash",
+      "ask": "How am I doing on groceries?",
+      "answer": "{after} so far this month. It is your second largest after rent."
+    },
+    "idea": {
+      "at": "15:10",
+      "say1": "I keep thinking about taking a ceramics class at the weekend.",
+      "reply1": "What is holding it back: the cost, or finding the time?",
+      "say2": "Both, really. I don't know what it costs, and my Saturdays are full.",
+      "reply2": "Then those are the two open questions. I've kept it on your To consider board with both, and I'll bring it up again next week.",
+      "title": "A weekend ceramics class",
+      "next": "Corvo raises it again next week."
+    },
+    "voice": {
+      "at": "17:50",
+      "say1": "Hey Corvo. What's left today?",
+      "reply1": "Guitar practice at six, your allergy tablet at eight, and the bins at half nine. The dentist is done.",
+      "say2": "Push guitar to seven.",
+      "reply2": "Moved to seven.",
+      "move": {
+        "text": "Guitar practice, 20 minutes",
+        "at": "19:00"
+      }
+    },
+    "door": {
+      "say": "Hi, I'm Lena from Harbour Studio. Could I get half an hour with Sam about the next project? Friday at 2 or Thursday at 3 would suit. I'm at lena@harbour.example.",
+      "request": {
+        "name": "Lena",
+        "contact": "lena@harbour.example",
+        "about": "Half an hour about the next project",
+        "times": [
+          "Fri 14:00",
+          "Thu 15:00"
+        ]
+      }
+    }
+  }
+}

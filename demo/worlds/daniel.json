@@ -1,0 +1,252 @@
+{
+  "id": "daniel",
+  "person": {
+    "name": "Daniel",
+    "city": "Austin",
+    "work": "a software contractor training for a marathon"
+  },
+  "today": {
+    "weekday": "Wednesday",
+    "date": "20 May"
+  },
+  "weather": {
+    "now": "24°",
+    "note": "31° by noon, storms after 7 pm"
+  },
+  "calendar": [
+    {
+      "at": "06:30",
+      "what": "Long run, 14 km",
+      "where": "Lady Bird Lake"
+    },
+    {
+      "at": "10:00",
+      "what": "Sprint planning",
+      "where": "video call"
+    },
+    {
+      "at": "15:30",
+      "what": "Client demo, Northwind",
+      "where": "video call"
+    }
+  ],
+  "medications": [
+    {
+      "name": "Asthma inhaler",
+      "doses": [
+        {
+          "at": "06:00",
+          "taken": true
+        },
+        {
+          "at": "21:00",
+          "taken": false
+        }
+      ]
+    },
+    {
+      "name": "Vitamin D",
+      "doses": [
+        {
+          "at": "08:00",
+          "taken": true
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Send the May invoice to Northwind",
+      "due": "today"
+    },
+    {
+      "text": "Renew the car registration",
+      "due": "Friday"
+    },
+    {
+      "text": "Book the physio follow-up",
+      "done": true
+    }
+  ],
+  "reminders": [
+    {
+      "at": "18:00",
+      "text": "Stretch and foam roll"
+    },
+    {
+      "at": "21:30",
+      "text": "Lay out the kit for tomorrow"
+    }
+  ],
+  "habits": [
+    {
+      "name": "Running",
+      "done": 3,
+      "goal": 4
+    },
+    {
+      "name": "Strength",
+      "done": 1,
+      "goal": 2
+    },
+    {
+      "name": "Asleep by half ten",
+      "done": 4,
+      "goal": 7
+    }
+  ],
+  "money": {
+    "currency": "$",
+    "accounts": [
+      {
+        "name": "Cash",
+        "balance": 45
+      },
+      {
+        "name": "Bank",
+        "balance": 6230
+      }
+    ],
+    "month": {
+      "income": 7400,
+      "spent": 2992,
+      "byCategory": [
+        {
+          "name": "Rent",
+          "amount": 1900
+        },
+        {
+          "name": "Groceries",
+          "amount": 385
+        },
+        {
+          "name": "Eating out",
+          "amount": 210
+        },
+        {
+          "name": "Transport",
+          "amount": 140
+        },
+        {
+          "name": "Subscriptions",
+          "amount": 92
+        },
+        {
+          "name": "Other",
+          "amount": 265
+        }
+      ]
+    }
+  },
+  "ideas": [
+    {
+      "title": "Running the Chicago marathon in October",
+      "state": "open",
+      "open": [
+        "whether the knee holds up",
+        "what flights and a hotel cost"
+      ]
+    },
+    {
+      "title": "A week offline in Big Bend",
+      "state": "paused"
+    }
+  ],
+  "gallery": [
+    {
+      "posted": "Sunday",
+      "caption": "Sunrise over the lake at kilometre ten"
+    }
+  ],
+  "hero": "Morning, Daniel. 31° by noon: the long run is better now.",
+  "scenes": {
+    "morning": {
+      "at": "05:45",
+      "lines": [
+        "Good morning, Daniel. 24° in Austin and 31° by noon, so the long run is better now than later.",
+        "Today: the long run at 6:30, sprint planning at 10, and the Northwind demo at half three. Their May invoice is due.",
+        "This week: running 3 of 4, strength 1 of 2, asleep by half ten 4 of 7."
+      ],
+      "reminder": "Reminder, 06:00: your asthma inhaler before the run.",
+      "pressed": "Taken at 06:01",
+      "tick": [
+        [
+          "Asthma inhaler",
+          "06:00"
+        ]
+      ]
+    },
+    "tell": {
+      "at": "09:10",
+      "say1": "Remind me at two to test the demo environment. And I need to buy new running shoes before Sunday.",
+      "reply1": "Done. A reminder at 14:00 to test the demo environment, and the running shoes are on your tasks for Sunday.",
+      "reminder": {
+        "at": "14:00",
+        "text": "Test the demo environment"
+      },
+      "task": {
+        "text": "Buy new running shoes",
+        "due": "Sunday"
+      },
+      "say2": "Oh, and I sent Northwind the May invoice.",
+      "reply2": "Ticked off. That leaves the car registration for Friday and the shoes for Sunday.",
+      "done": "Send the May invoice to Northwind"
+    },
+    "receipt": {
+      "at": "12:40",
+      "shop": "Lakeside Tacos",
+      "items": [
+        [
+          "Tacos x3",
+          "13.50"
+        ],
+        [
+          "Chips and salsa",
+          "4.25"
+        ],
+        [
+          "Iced tea",
+          "3.25"
+        ]
+      ],
+      "total": 21,
+      "totalText": "21.00",
+      "category": "Eating out",
+      "account": "Bank",
+      "ask": "How much have I spent eating out this month?",
+      "answer": "{after} so far. More than half of what your groceries cost."
+    },
+    "idea": {
+      "at": "13:30",
+      "say1": "I'm tempted to sign up for the Chicago marathon in October.",
+      "reply1": "What would decide it: the knee, or the cost of the trip?",
+      "say2": "Both. I don't know if the knee holds up, and I haven't looked at flights or a hotel.",
+      "reply2": "Then those are the two open questions. I've kept it on your To consider board with both, and I'll bring it up after Sunday's long run.",
+      "title": "Running the Chicago marathon in October",
+      "next": "Corvo raises it after Sunday's long run."
+    },
+    "voice": {
+      "at": "17:10",
+      "say1": "Hey Corvo. What's left today?",
+      "reply1": "Stretch and foam roll at six, your inhaler at nine, and lay out tomorrow's kit at half nine. The demo is done.",
+      "say2": "Bring the stretching forward to half five.",
+      "reply2": "Moved to half five.",
+      "move": {
+        "text": "Stretch and foam roll",
+        "at": "17:30"
+      }
+    },
+    "door": {
+      "say": "Hi, I'm Rachel from Bluebonnet Health. Could I get half an hour with Daniel about a contract starting in July? Thursday at 11 or Friday at 2 would suit. I'm at rachel@bluebonnet.example.",
+      "request": {
+        "name": "Rachel",
+        "contact": "rachel@bluebonnet.example",
+        "about": "Half an hour about a contract starting in July",
+        "times": [
+          "Thu 11:00",
+          "Fri 14:00"
+        ]
+      }
+    }
+  }
+}

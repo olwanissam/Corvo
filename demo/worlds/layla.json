@@ -1,0 +1,256 @@
+{
+  "id": "layla",
+  "person": {
+    "name": "Layla",
+    "city": "Amman",
+    "work": "an architect with a small practice"
+  },
+  "today": {
+    "weekday": "Sunday",
+    "date": "8 February"
+  },
+  "weather": {
+    "now": "9°",
+    "note": "rain until noon"
+  },
+  "calendar": [
+    {
+      "at": "09:00",
+      "what": "Site visit, the Abdoun villa",
+      "where": "Abdoun"
+    },
+    {
+      "at": "12:30",
+      "what": "Client review, café project",
+      "where": "at the office"
+    },
+    {
+      "at": "17:00",
+      "what": "Calligraphy class",
+      "where": "Jabal Amman"
+    }
+  ],
+  "medications": [
+    {
+      "name": "Vitamin B12",
+      "doses": [
+        {
+          "at": "08:00",
+          "taken": true
+        }
+      ]
+    },
+    {
+      "name": "Omega-3",
+      "doses": [
+        {
+          "at": "08:00",
+          "taken": true
+        },
+        {
+          "at": "20:00",
+          "taken": false
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Send the permit drawings to the municipality",
+      "due": "today"
+    },
+    {
+      "text": "Pay the office electricity bill",
+      "due": "Wednesday"
+    },
+    {
+      "text": "Order tile samples",
+      "done": true
+    }
+  ],
+  "reminders": [
+    {
+      "at": "16:15",
+      "text": "Leave for calligraphy class"
+    },
+    {
+      "at": "21:00",
+      "text": "Call Mama"
+    }
+  ],
+  "habits": [
+    {
+      "name": "Sketching",
+      "done": 4,
+      "goal": 7
+    },
+    {
+      "name": "Swimming",
+      "done": 1,
+      "goal": 2
+    },
+    {
+      "name": "No screens after ten",
+      "done": 3,
+      "goal": 5
+    }
+  ],
+  "money": {
+    "currency": "JD ",
+    "accounts": [
+      {
+        "name": "Cash",
+        "balance": 35
+      },
+      {
+        "name": "Bank",
+        "balance": 2460
+      }
+    ],
+    "month": {
+      "income": 1900,
+      "spent": 800,
+      "byCategory": [
+        {
+          "name": "Rent",
+          "amount": 450
+        },
+        {
+          "name": "Groceries",
+          "amount": 165
+        },
+        {
+          "name": "Eating out",
+          "amount": 72
+        },
+        {
+          "name": "Transport",
+          "amount": 58
+        },
+        {
+          "name": "Subscriptions",
+          "amount": 14
+        },
+        {
+          "name": "Other",
+          "amount": 41
+        }
+      ]
+    }
+  },
+  "ideas": [
+    {
+      "title": "Teaching a design studio at the university",
+      "state": "open",
+      "open": [
+        "whether one day a week is enough",
+        "what it pays"
+      ]
+    },
+    {
+      "title": "A pottery corner in the office",
+      "state": "paused"
+    }
+  ],
+  "gallery": [
+    {
+      "posted": "Friday",
+      "caption": "Fog over the citadel"
+    }
+  ],
+  "hero": "Morning, Layla. Rain until noon: boots for the site visit.",
+  "scenes": {
+    "morning": {
+      "at": "07:15",
+      "lines": [
+        "Good morning, Layla. 9° in Amman with rain until noon, so wear boots to the site visit.",
+        "Today: the Abdoun site visit at 9, the client review at half twelve, calligraphy at 5. The permit drawings are due at the municipality.",
+        "This week: sketching 4 of 7, swimming 1 of 2, no screens after ten 3 of 5."
+      ],
+      "reminder": "Reminder, 08:00: Vitamin B12 and your omega-3.",
+      "pressed": "Taken at 08:06",
+      "tick": [
+        [
+          "Vitamin B12",
+          "08:00"
+        ],
+        [
+          "Omega-3",
+          "08:00"
+        ]
+      ]
+    },
+    "tell": {
+      "at": "10:40",
+      "say1": "Remind me at two to call the contractor about the windows. And I need to renew my engineers' association membership before Thursday.",
+      "reply1": "Done. A reminder at 14:00 to call the contractor, and the association membership is on your tasks for Thursday.",
+      "reminder": {
+        "at": "14:00",
+        "text": "Call the contractor about the windows"
+      },
+      "task": {
+        "text": "Renew the engineers' association membership",
+        "due": "Thursday"
+      },
+      "say2": "Also, the permit drawings went to the municipality.",
+      "reply2": "Ticked off. That leaves the electricity bill for Wednesday and the membership for Thursday.",
+      "done": "Send the permit drawings to the municipality"
+    },
+    "receipt": {
+      "at": "13:20",
+      "shop": "Rainbow Street Bakery",
+      "items": [
+        [
+          "Manakeesh x2",
+          "2.50"
+        ],
+        [
+          "Lentil soup",
+          "1.75"
+        ],
+        [
+          "Mint tea",
+          "1.00"
+        ]
+      ],
+      "total": 5.25,
+      "totalText": "5.25",
+      "category": "Eating out",
+      "account": "Cash",
+      "ask": "What have I spent eating out this month?",
+      "answer": "{after} so far. Less than half of your groceries."
+    },
+    "idea": {
+      "at": "15:00",
+      "say1": "I've been asked to teach a design studio at the university.",
+      "reply1": "What would you need to know first: the time it takes, or the pay?",
+      "say2": "Both. I'm not sure one day a week is enough, and they haven't said what it pays.",
+      "reply2": "Then those are the two open questions. I've kept it on your To consider board with both, and I'll bring it up before you answer them.",
+      "title": "Teaching a design studio at the university",
+      "next": "Corvo raises it before you answer the university."
+    },
+    "voice": {
+      "at": "15:50",
+      "say1": "Hey Corvo. What's left today?",
+      "reply1": "Leave for calligraphy at quarter past four, your omega-3 at eight, and call Mama at nine. The client review is done.",
+      "say2": "Move the call to half eight.",
+      "reply2": "Moved to half eight.",
+      "move": {
+        "text": "Call Mama",
+        "at": "20:30"
+      }
+    },
+    "door": {
+      "say": "Hello, I'm Samir from Petra Hotels. Could I get half an hour with Layla about renovating our lobby? Monday at 11 or Tuesday at 3 would suit. I'm at samir@petrahotels.example.",
+      "request": {
+        "name": "Samir",
+        "contact": "samir@petrahotels.example",
+        "about": "Half an hour about renovating a hotel lobby",
+        "times": [
+          "Mon 11:00",
+          "Tue 15:00"
+        ]
+      }
+    }
+  }
+}

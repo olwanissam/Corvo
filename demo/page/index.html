@@ -56,6 +56,7 @@
       <symbol id="i-door" viewBox="0 0 24 24"><path d="M6 20.5V5a1.5 1.5 0 011.5-1.5h9A1.5 1.5 0 0118 5v15.5M3.5 20.5h17" /><circle cx="14.5" cy="12.5" r=".8" /></symbol>
       <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" /></symbol>
       <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 101.9-5.2M4 4.5v3.8h3.8" /></symbol>
+      <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3.5 7h3.2c1.6 0 3 .8 3.9 2.1l2.8 5.8c.9 1.3 2.3 2.1 3.9 2.1h3.2M3.5 17h3.2c1.2 0 2.3-.5 3.1-1.3M20.5 7h-3.2c-1.2 0-2.3.5-3.1 1.3M18 4.5L20.5 7 18 9.5M18 14.5l2.5 2.5-2.5 2.5" /></symbol>
       <symbol id="i-send" viewBox="0 0 24 24"><path d="M4.5 12L20 4.5 16 20l-4-6.5zM12 13.5L20 4.5" /></symbol>
       <symbol id="i-switch" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="5" /><circle cx="16.5" cy="12" r="2.8" /></symbol>
       <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8.5 8.5 0 1116 0M12 17l4-6" /></symbol>
@@ -95,7 +96,7 @@
         </div>
         <div class="showcase" aria-hidden="true">
           <img class="figure" src="/corvo.svg" alt="" width="420" height="420" />
-          <div class="bubble said" data-hero-line>Morning, Sam. Dentist at four, and rain after three: take a jacket.</div>
+          <div class="bubble said" data-hero-line>Morning. Dentist at four, and rain after three: take a jacket.</div>
           <div class="board mini" data-hero-board></div>
         </div>
       </section>
@@ -104,7 +105,8 @@
         <header class="heading">
           <p class="eyebrow">See it work</p>
           <h2 id="scenes-title">One day with Corvo</h2>
-          <p>Six moments from the day of Sam, who does not exist. Pick one and watch what Corvo does with it.</p>
+          <p>Six moments from the day of <span data-name>someone</span>, who does not exist. Pick one and watch what Corvo does with it.</p>
+          <p class="another"><button class="replay" type="button" data-another data-control="another-day" hidden><svg class="icon"><use href="#i-shuffle" /></svg>Show someone else's day</button><span data-day-of></span></p>
         </header>
         <div class="tabs" role="tablist" aria-label="Moments of the day" data-tabs></div>
         <div class="stage" data-stage>
@@ -126,12 +128,12 @@
       <section class="band narrow" id="ask" aria-labelledby="ask-title">
         <header class="heading">
           <p class="eyebrow">Ask it yourself</p>
-          <h2 id="ask-title">Ask Corvo about Sam's day</h2>
-          <p>A real model answers here, with Sam's made-up day in front of it. You have a few questions; it can read the day but not change it.</p>
+          <h2 id="ask-title">Ask Corvo about <span data-names>this</span> day</h2>
+          <p>A real model answers here, with <span data-names>the</span> made-up day in front of it. You have a few questions; it can read the day but not change it.</p>
         </header>
         <div class="asker" data-asker>
           <div class="thread" data-answers aria-live="polite">
-            <div class="bubble said">I have Sam's Thursday in front of me. What would you like to know?</div>
+            <div class="bubble said" data-greeting>I have the day in front of me. What would you like to know?</div>
           </div>
           <div class="chips" data-chips>
             <button type="button">What's left today?</button>
@@ -140,8 +142,8 @@
             <button type="button">What can you do?</button>
           </div>
           <form data-ask-form>
-            <label class="hidden" for="question">Your question about Sam's day</label>
-            <input id="question" name="question" type="text" maxlength="300" autocomplete="off" placeholder="Ask about Sam's day" />
+            <label class="hidden" for="question" data-question-label>Your question about the day</label>
+            <input id="question" name="question" type="text" maxlength="300" autocomplete="off" placeholder="Ask about the day" />
             <button class="button" type="submit"><svg class="icon"><use href="#i-send" /></svg><span>Ask</span></button>
           </form>
           <p class="fine" data-ask-note>What you type is sent to the model to be answered and is not kept. <a href="/privacy">Privacy</a></p>
@@ -247,7 +249,7 @@
           </details>
           <details>
             <summary>Is the day on this page real?</summary>
-            <p>No. Sam, the calendar, the money and the rest are made up for the demonstration. The scenes are scripted to show what the real assistant does; the question box is answered live by a model that has been given the same made-up day.</p>
+            <p>No. The person, the calendar, the money and the rest are made up for the demonstration, and there are several such people: the page shows a different one from visit to visit. The scenes are scripted to show what the real assistant does; the question box is answered live by a model that has been given the same made-up day you are looking at.</p>
           </details>
           <details>
             <summary>What does it think with?</summary>

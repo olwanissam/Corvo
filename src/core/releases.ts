@@ -17,6 +17,14 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-29',
+    title: 'The demo page shows a different day each time',
+    changes: [
+      { kind: 'improved', text: 'The demo page had one made-up person, Sam, so it was the same on every visit. It now has ten: a nurse on night shifts, a student, a baker, a teacher, a retired grandmother, a guitarist and others, each in a different city with their own calendar, medication, money and six moments of the day. A visitor is shown one of them, and not the one they saw last time.' },
+      { kind: 'new', text: 'A button on the page, "Show someone else\'s day", brings another person at once. The question box answers about whoever is on the screen.' },
+    ],
+  },
+  {
+    date: '2026-12-29',
     title: 'Pick your clock: 24-hour or 12-hour',
     changes: [
       { kind: 'new', text: 'Settings has a Clock choice under Look: 24-hour (16:30) or 12-hour (4:30 pm). It changes how every time is written: on the Today board, the calendar, the history, the activity log and the other screens, on every device at once.' },

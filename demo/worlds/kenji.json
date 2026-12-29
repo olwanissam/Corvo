@@ -1,0 +1,256 @@
+{
+  "id": "kenji",
+  "person": {
+    "name": "Kenji",
+    "city": "Osaka",
+    "work": "a secondary-school maths teacher"
+  },
+  "today": {
+    "weekday": "Wednesday",
+    "date": "22 April"
+  },
+  "weather": {
+    "now": "21°",
+    "note": "clear, pollen high"
+  },
+  "calendar": [
+    {
+      "at": "08:20",
+      "what": "Homeroom, class 2-B",
+      "where": "Room 204"
+    },
+    {
+      "at": "13:10",
+      "what": "Parent meeting, Sato family",
+      "where": "staff room"
+    },
+    {
+      "at": "16:30",
+      "what": "Kendo club practice",
+      "where": "school gym"
+    }
+  ],
+  "medications": [
+    {
+      "name": "Hay fever tablet",
+      "doses": [
+        {
+          "at": "07:00",
+          "taken": true
+        }
+      ]
+    },
+    {
+      "name": "Eye drops",
+      "doses": [
+        {
+          "at": "07:00",
+          "taken": true
+        },
+        {
+          "at": "19:00",
+          "taken": false
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Mark the 2-B maths tests",
+      "due": "today"
+    },
+    {
+      "text": "Send the field trip letter",
+      "due": "Friday"
+    },
+    {
+      "text": "Book the bus for the field trip",
+      "done": true
+    }
+  ],
+  "reminders": [
+    {
+      "at": "18:15",
+      "text": "Pick up the dry cleaning"
+    },
+    {
+      "at": "21:00",
+      "text": "Prepare tomorrow's worksheet"
+    }
+  ],
+  "habits": [
+    {
+      "name": "Running",
+      "done": 2,
+      "goal": 3
+    },
+    {
+      "name": "Reading",
+      "done": 5,
+      "goal": 7
+    },
+    {
+      "name": "Lights out by eleven",
+      "done": 4,
+      "goal": 7
+    }
+  ],
+  "money": {
+    "currency": "¥",
+    "accounts": [
+      {
+        "name": "Cash",
+        "balance": 8500
+      },
+      {
+        "name": "Bank",
+        "balance": 412000
+      }
+    ],
+    "month": {
+      "income": 310000,
+      "spent": 164000,
+      "byCategory": [
+        {
+          "name": "Rent",
+          "amount": 85000
+        },
+        {
+          "name": "Groceries",
+          "amount": 38600
+        },
+        {
+          "name": "Eating out",
+          "amount": 14200
+        },
+        {
+          "name": "Transport",
+          "amount": 9800
+        },
+        {
+          "name": "Subscriptions",
+          "amount": 3900
+        },
+        {
+          "name": "Other",
+          "amount": 12500
+        }
+      ]
+    }
+  },
+  "ideas": [
+    {
+      "title": "A summer maths camp for first-years",
+      "state": "open",
+      "open": [
+        "whether the school lends the rooms",
+        "how many helpers it needs"
+      ]
+    },
+    {
+      "title": "Learning the shakuhachi",
+      "state": "paused"
+    }
+  ],
+  "gallery": [
+    {
+      "posted": "Sunday",
+      "caption": "Late cherry blossoms along the Okawa"
+    }
+  ],
+  "hero": "Morning, Kenji. Pollen is high today: tablet before you leave.",
+  "scenes": {
+    "morning": {
+      "at": "06:45",
+      "lines": [
+        "Good morning, Kenji. 21° and clear in Osaka with pollen high, so take the tablet before you leave.",
+        "Today: homeroom at 8:20, the Sato family at 1:10, kendo club at half four. The 2-B maths tests are due back.",
+        "This week: running 2 of 3, reading 5 of 7, lights out by eleven 4 of 7."
+      ],
+      "reminder": "Reminder, 07:00: hay fever tablet and your eye drops.",
+      "pressed": "Taken at 07:03",
+      "tick": [
+        [
+          "Hay fever tablet",
+          "07:00"
+        ],
+        [
+          "Eye drops",
+          "07:00"
+        ]
+      ]
+    },
+    "tell": {
+      "at": "10:35",
+      "say1": "Remind me at three to copy the kendo schedule. And I need to order new chalk before Monday.",
+      "reply1": "Done. A reminder at 15:00 to copy the kendo schedule, and the chalk is on your tasks for Monday.",
+      "reminder": {
+        "at": "15:00",
+        "text": "Copy the kendo schedule"
+      },
+      "task": {
+        "text": "Order new chalk",
+        "due": "Monday"
+      },
+      "say2": "Also, the 2-B tests are marked.",
+      "reply2": "Ticked off. That leaves the field trip letter for Friday and the chalk for Monday.",
+      "done": "Mark the 2-B maths tests"
+    },
+    "receipt": {
+      "at": "12:25",
+      "shop": "Tennoji Corner Store",
+      "items": [
+        [
+          "Onigiri x2",
+          "320"
+        ],
+        [
+          "Green tea",
+          "160"
+        ],
+        [
+          "Salad",
+          "398"
+        ]
+      ],
+      "total": 878,
+      "totalText": "878",
+      "category": "Eating out",
+      "account": "Cash",
+      "ask": "What have I spent on lunches out this month?",
+      "answer": "{after} on eating out so far. Less than half of your groceries."
+    },
+    "idea": {
+      "at": "15:20",
+      "say1": "I've been turning over a summer maths camp for the first-years.",
+      "reply1": "What would it need first: rooms, or people?",
+      "say2": "Both. I don't know if the school will lend the rooms, or how many helpers I'd need.",
+      "reply2": "Then those are the two open questions. I've kept it on your To consider board with both, and I'll bring it up before the next staff meeting.",
+      "title": "A summer maths camp for first-years",
+      "next": "Corvo raises it before the next staff meeting."
+    },
+    "voice": {
+      "at": "17:40",
+      "say1": "Hey Corvo. What's left today?",
+      "reply1": "The dry cleaning at quarter past six, your eye drops at seven, and tomorrow's worksheet at nine. Kendo is done.",
+      "say2": "Move the worksheet to half eight.",
+      "reply2": "Moved to half eight.",
+      "move": {
+        "text": "Prepare tomorrow's worksheet",
+        "at": "20:30"
+      }
+    },
+    "door": {
+      "say": "Hello, I'm Yui from the Namba science museum. Could I get half an hour with Kenji about a class visit in June? Thursday at 5 or Friday at 4 would suit. I'm at yui@museum.example.",
+      "request": {
+        "name": "Yui",
+        "contact": "yui@museum.example",
+        "about": "Half an hour about a class visit in June",
+        "times": [
+          "Thu 17:00",
+          "Fri 16:00"
+        ]
+      }
+    }
+  }
+}

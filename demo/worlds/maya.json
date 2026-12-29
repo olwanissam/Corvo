@@ -1,0 +1,264 @@
+{
+  "id": "maya",
+  "person": {
+    "name": "Maya",
+    "city": "Manchester",
+    "work": "a nurse on rotating shifts"
+  },
+  "today": {
+    "weekday": "Tuesday",
+    "date": "9 June"
+  },
+  "weather": {
+    "now": "14°",
+    "note": "dry until the evening"
+  },
+  "calendar": [
+    {
+      "at": "11:00",
+      "what": "Physio for the shoulder",
+      "where": "Withington Clinic"
+    },
+    {
+      "at": "15:30",
+      "what": "School pick-up, Leo",
+      "where": "St Anne's"
+    },
+    {
+      "at": "19:30",
+      "what": "Night shift, Ward 12",
+      "where": "Royal Infirmary"
+    }
+  ],
+  "medications": [
+    {
+      "name": "Iron tablet",
+      "doses": [
+        {
+          "at": "09:00",
+          "taken": true
+        }
+      ]
+    },
+    {
+      "name": "Inhaler",
+      "doses": [
+        {
+          "at": "09:00",
+          "taken": true
+        },
+        {
+          "at": "18:30",
+          "taken": false
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Submit the revalidation form",
+      "due": "today"
+    },
+    {
+      "text": "Order Leo's school shoes",
+      "due": "Friday"
+    },
+    {
+      "text": "Swap Sunday's shift with Dee",
+      "done": true
+    }
+  ],
+  "reminders": [
+    {
+      "at": "17:00",
+      "text": "Pack dinner for the shift"
+    },
+    {
+      "at": "18:45",
+      "text": "Leave for the ward"
+    }
+  ],
+  "habits": [
+    {
+      "name": "Sleep 7 hours",
+      "done": 3,
+      "goal": 5
+    },
+    {
+      "name": "Walk",
+      "done": 4,
+      "goal": 5
+    },
+    {
+      "name": "Water",
+      "done": 5,
+      "goal": 7
+    }
+  ],
+  "money": {
+    "currency": "£",
+    "accounts": [
+      {
+        "name": "Cash",
+        "balance": 40
+      },
+      {
+        "name": "Bank",
+        "balance": 1685
+      }
+    ],
+    "month": {
+      "income": 2450,
+      "spent": 1215,
+      "byCategory": [
+        {
+          "name": "Rent",
+          "amount": 650
+        },
+        {
+          "name": "Groceries",
+          "amount": 248
+        },
+        {
+          "name": "Childcare",
+          "amount": 180
+        },
+        {
+          "name": "Transport",
+          "amount": 62
+        },
+        {
+          "name": "Subscriptions",
+          "amount": 24
+        },
+        {
+          "name": "Other",
+          "amount": 51
+        }
+      ]
+    }
+  },
+  "ideas": [
+    {
+      "title": "A Level 7 prescribing course",
+      "state": "open",
+      "open": [
+        "who pays for it",
+        "whether nights leave the time"
+      ]
+    },
+    {
+      "title": "A week in Cornwall in August",
+      "state": "paused"
+    }
+  ],
+  "gallery": [
+    {
+      "posted": "Sunday",
+      "caption": "Leo's first goal"
+    }
+  ],
+  "hero": "Morning, Maya. Physio at eleven, and it stays dry: walk it.",
+  "scenes": {
+    "morning": {
+      "at": "08:30",
+      "lines": [
+        "Good morning, Maya. 14° in Manchester and dry until the evening, so the walk to physio is on.",
+        "Today: physio at 11, Leo's pick-up at half three, and the night shift from half seven. The revalidation form is due.",
+        "This week: sleep 3 of 5, walks 4 of 5, water 5 of 7."
+      ],
+      "reminder": "Reminder, 09:00: iron tablet and your inhaler.",
+      "pressed": "Taken at 09:04",
+      "tick": [
+        [
+          "Iron tablet",
+          "09:00"
+        ],
+        [
+          "Inhaler",
+          "09:00"
+        ]
+      ]
+    },
+    "tell": {
+      "at": "12:10",
+      "say1": "Remind me at two to ring the pharmacy about the inhaler. And I need to book Leo's dentist check-up for next week.",
+      "reply1": "Done. A reminder at 14:00 to ring the pharmacy, and Leo's dentist check-up is on your tasks for next week.",
+      "reminder": {
+        "at": "14:00",
+        "text": "Ring the pharmacy about the inhaler"
+      },
+      "task": {
+        "text": "Book Leo's dentist check-up",
+        "due": "next week"
+      },
+      "say2": "Oh, and the revalidation form went in this morning.",
+      "reply2": "Ticked off. That leaves Leo's school shoes for Friday and his dentist for next week.",
+      "done": "Submit the revalidation form"
+    },
+    "receipt": {
+      "at": "14:20",
+      "shop": "Chorlton Co-op",
+      "items": [
+        [
+          "Milk",
+          "1.65"
+        ],
+        [
+          "Pasta",
+          "1.20"
+        ],
+        [
+          "Chicken",
+          "5.75"
+        ],
+        [
+          "Apples",
+          "2.30"
+        ],
+        [
+          "Yoghurts",
+          "3.10"
+        ]
+      ],
+      "total": 14,
+      "totalText": "14.00",
+      "category": "Groceries",
+      "account": "Bank",
+      "ask": "How much have I spent on food shopping this month?",
+      "answer": "{after} on groceries so far. Only the rent is bigger."
+    },
+    "idea": {
+      "at": "16:00",
+      "say1": "I keep wondering about doing the prescribing course.",
+      "reply1": "What is in the way: the fee, or the hours?",
+      "say2": "Both. I don't know who pays for it, and I'm on nights half the month.",
+      "reply2": "Then those are the two open questions. I've kept it on your To consider board with both, and I'll bring it up after your next run of nights.",
+      "title": "A Level 7 prescribing course",
+      "next": "Corvo raises it after the next run of nights."
+    },
+    "voice": {
+      "at": "16:40",
+      "say1": "Hey Corvo. What's left before I go?",
+      "reply1": "Pack dinner at five, your inhaler at half six, and leave for the ward at quarter to seven. Pick-up is done.",
+      "say2": "Make it half six for leaving. I'll get the earlier bus.",
+      "reply2": "Moved to half six.",
+      "move": {
+        "text": "Leave for the ward",
+        "at": "18:30"
+      }
+    },
+    "door": {
+      "say": "Hello, this is Dee from Ward 12. Could I have half an hour with Maya about swapping the weekend of the 20th? Wednesday at 10 or Thursday at 1 would suit. My email is dee@ward12.example.",
+      "request": {
+        "name": "Dee",
+        "contact": "dee@ward12.example",
+        "about": "Half an hour about swapping the weekend of the 20th",
+        "times": [
+          "Wed 10:00",
+          "Thu 13:00"
+        ]
+      }
+    }
+  }
+}

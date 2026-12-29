@@ -1,6 +1,7 @@
 /*
  * The demo page. Three things run here: the scenes, which are scripted and
- * play against a copy of the made-up day in world.json; the question box,
+ * play against a copy of a made-up day, one of several that the server
+ * hands out so that the page is not the same on every visit; the question box,
  * which sends what is typed to this site's own server and shows the answer;
  * and the waiting-list form. Nothing is loaded from anywhere else, and every
  * word that comes back from the server is put on the page as text.
@@ -124,10 +125,11 @@
 
     door(state) {
       const request = state.request;
-      if (!request) return el('div', 'stack', null, el('p', 'empty', 'No requests waiting. Sam sees them here and on Telegram.'));
+      if (!request) return el('div', 'stack', null, el('p', 'empty', `No requests waiting. ${state.person.name} sees them here and on Telegram.`));
+      const [day, hour] = request.times[0].split(' ');
       const actions = el('div', 'choices');
       if (request.status === 'new') actions.append(el('span', 'pressable primary', `Accept ${request.times[0]}`), el('span', 'pressable', `Accept ${request.times[1]}`), el('span', 'pressable', 'Decline'));
-      const calendar = request.status === 'accepted' ? card('Calendar, Friday', 'i-calendar', [el('li', 'fresh', null, el('time', null, '14:00'), el('span', null, `${request.name}: ${request.about}`), el('small', null, 'Google Meet, 30 min'))]) : null;
+      const calendar = request.status === 'accepted' ? card(`Calendar, ${DAYS[day] ?? day}`, 'i-calendar', [el('li', 'fresh', null, el('time', null, hour), el('span', null, `${request.name}: ${request.about}`), el('small', null, 'Google Meet, 30 min'))]) : null;
       return el(
         'div',
         'stack',
@@ -148,179 +150,200 @@
 
   /* ---- The scenes: who says what, and what changes on the panel as it is said ---- */
 
-  const SCENES = [
-    {
-      id: 'morning',
-      tab: ['07:30', 'The morning briefing'],
-      where: 'On Telegram',
-      panel: 'briefing',
-      caption: 'Every morning Corvo sends the day to your phone: the weather, the calendar, what is due and how the week\'s habits stand. A reminder arrives with a Done button, and one press ticks it off.',
-      start(state) {
-        for (const medication of state.medications) for (const dose of medication.doses) dose.taken = false;
+  const DAYS = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+  const cents = (amount) => Math.round(amount * 100) / 100;
+
+  /*
+   * The six moments are the same for every made-up person; the words and the
+   * figures are that person's, from the "scenes" part of their day.
+   */
+  function scenesOf(day) {
+    const name = day.person.name;
+    const told = day.scenes;
+    const bought = told.receipt;
+    const after = cents(day.money.month.byCategory.find((category) => category.name === bought.category).amount + bought.total);
+    const first = told.door.request.times[0];
+    return [
+      {
+        id: 'morning',
+        tab: [told.morning.at, 'The morning briefing'],
+        where: 'On Telegram',
+        panel: 'briefing',
+        caption: 'Every morning Corvo sends the day to your phone: the weather, the calendar, what is due and how the week\'s habits stand. A reminder arrives with a Done button, and one press ticks it off.',
+        start(state) {
+          for (const medication of state.medications) for (const dose of medication.doses) dose.taken = false;
+        },
+        steps: [
+          ...told.morning.lines.map((text) => ({ who: 'corvo', text })),
+          { who: 'corvo', text: told.morning.reminder, button: 'Done', pressed: told.morning.pressed },
+          {
+            who: 'effect',
+            apply(state) {
+              for (const [medication, at] of told.morning.tick) {
+                const dose = state.medications.find((entry) => entry.name === medication)?.doses.find((entry) => entry.at === at);
+                if (!dose) continue;
+                dose.taken = true;
+                state.fresh.add(`dose:${medication}:${at}`);
+              }
+            },
+          },
+        ],
       },
-      steps: [
-        { who: 'corvo', text: 'Good morning, Sam. 19° in Lisbon and light rain after three, so take a jacket to the dentist.' },
-        { who: 'corvo', text: 'Today: stand-up at 9:30, lunch with Noor at 1, dentist at 4. The invoice to Harbour Studio is due.' },
-        { who: 'corvo', text: 'This week: gym 2 of 3, reading 4 of 5, guitar 3 of 5.' },
-        { who: 'corvo', text: 'Reminder, 08:00: Vitamin D and your allergy tablet.', button: 'Done', pressed: 'Taken at 08:02' },
-        {
-          who: 'effect',
-          apply(state) {
-            for (const medication of state.medications) {
-              medication.doses[0].taken = true;
-              state.fresh.add(`dose:${medication.name}:${medication.doses[0].at}`);
-            }
+      {
+        id: 'tell',
+        tab: [told.tell.at, 'Tell it once'],
+        where: 'In the app, typed',
+        panel: 'board',
+        caption: 'Say it the way you would say it to a person. Corvo works out what is a reminder, what is a task and what is already done, and the board changes as you speak.',
+        steps: [
+          { who: 'you', text: told.tell.say1 },
+          {
+            who: 'corvo',
+            text: told.tell.reply1,
+            apply(state) {
+              state.reminders.unshift({ ...told.tell.reminder });
+              /* A new task goes below what is still to do and above what is done. */
+              const done = state.tasks.findIndex((task) => task.done);
+              state.tasks.splice(done < 0 ? state.tasks.length : done, 0, { ...told.tell.task });
+              state.fresh.add(`reminder:${told.tell.reminder.text}`).add(`task:${told.tell.task.text}`);
+            },
           },
-        },
-      ],
-    },
-    {
-      id: 'tell',
-      tab: ['10:15', 'Tell it once'],
-      where: 'In the app, typed',
-      panel: 'board',
-      caption: 'Say it the way you would say it to a person. Corvo works out what is a reminder, what is a task and what is already done, and the board changes as you speak.',
-      steps: [
-        { who: 'you', text: 'Remind me to water the plants at half twelve. And I need to book the train to Porto for Saturday.' },
-        {
-          who: 'corvo',
-          text: 'Done. A reminder at 12:30 to water the plants, and the train to Porto is on your tasks for Saturday.',
-          apply(state) {
-            state.reminders.unshift({ at: '12:30', text: 'Water the plants' });
-            state.tasks.splice(2, 0, { text: 'Book the train to Porto', due: 'Saturday' });
-            state.fresh.add('reminder:Water the plants').add('task:Book the train to Porto');
+          { who: 'you', text: told.tell.say2 },
+          {
+            who: 'corvo',
+            text: told.tell.reply2,
+            apply(state) {
+              const task = state.tasks.find((entry) => entry.text === told.tell.done);
+              if (task) task.done = true;
+              state.fresh.clear();
+              state.fresh.add(`task:${told.tell.done}`);
+            },
           },
-        },
-        { who: 'you', text: 'Oh, and I sent Harbour Studio their invoice.' },
-        {
-          who: 'corvo',
-          text: 'Ticked off. That leaves the gym membership for Friday and the train for Saturday.',
-          apply(state) {
-            const task = state.tasks.find((entry) => entry.text.startsWith('Send the invoice'));
-            task.done = true;
-            state.fresh.clear();
-            state.fresh.add(`task:${task.text}`);
-          },
-        },
-      ],
-    },
-    {
-      id: 'receipt',
-      tab: ['13:40', 'A receipt'],
-      where: 'On Telegram',
-      panel: 'money',
-      caption: 'Send a photo of a receipt and Corvo reads the total, the shop and the date, records it, and says back what it read so that a misreading is caught on the spot.',
-      steps: [
-        { who: 'you', receipt: { shop: 'Mercado Fresco', lines: [['Tomatoes', '3.10'], ['Bread', '2.40'], ['Olive oil', '8.90'], ['Cheese', '9.00']], total: '23.40' }, text: 'receipt' },
-        {
-          who: 'corvo',
-          text: 'Read it: €23.40 at Mercado Fresco, today. Recorded under Groceries, paid from Cash.',
-          apply(state) {
-            const groceries = state.money.month.byCategory.find((category) => category.name === 'Groceries');
-            groceries.amount = 235.4;
-            state.money.month.spent = 1263.4;
-            state.money.accounts[0].balance = 61.6;
-            state.recorded = [{ when: 'Today', what: 'Mercado Fresco · Groceries', amount: 23.4 }];
-            state.fresh.add('category:Groceries').add('account:Cash');
-          },
-        },
-        { who: 'you', text: 'How am I doing on groceries?' },
-        { who: 'corvo', text: '€235.40 so far this month. It is your second largest after rent.' },
-      ],
-    },
-    {
-      id: 'idea',
-      tab: ['15:10', 'An idea'],
-      where: 'In the app, talking it over',
-      panel: 'ideas',
-      caption: 'Ideas are talked over, not filed. Corvo keeps what is decided and what is still open on a board of things to consider, and brings one up again when it is time.',
-      start(state) {
-        state.ideas = state.ideas.filter((idea) => idea.state === 'paused');
+        ],
       },
-      steps: [
-        { who: 'you', text: 'I keep thinking about taking a ceramics class at the weekend.' },
-        { who: 'corvo', text: 'What is holding it back: the cost, or finding the time?' },
-        { who: 'you', text: 'Both, really. I don\'t know what it costs, and my Saturdays are full.' },
-        {
-          who: 'corvo',
-          text: 'Then those are the two open questions. I\'ve kept it on your To consider board with both, and I\'ll bring it up again next week.',
-          apply(state) {
-            state.ideas.unshift({ title: 'A weekend ceramics class', state: 'open', open: ['what it costs', 'which evening is free'], next: 'Corvo raises it again next week.' });
-            state.fresh.add('idea:A weekend ceramics class');
+      {
+        id: 'receipt',
+        tab: [bought.at, 'A receipt'],
+        where: 'On Telegram',
+        panel: 'money',
+        caption: 'Send a photo of a receipt and Corvo reads the total, the shop and the date, records it, and says back what it read so that a misreading is caught on the spot.',
+        steps: [
+          { who: 'you', receipt: { shop: bought.shop, lines: bought.items, total: `${day.money.currency}${bought.totalText}` }, text: 'receipt' },
+          {
+            who: 'corvo',
+            text: `Read it: ${day.money.currency}${bought.totalText} at ${bought.shop}, today. Recorded under ${bought.category}, paid from ${bought.account}.`,
+            apply(state) {
+              const category = state.money.month.byCategory.find((entry) => entry.name === bought.category);
+              const account = state.money.accounts.find((entry) => entry.name === bought.account);
+              category.amount = cents(category.amount + bought.total);
+              state.money.month.spent = cents(state.money.month.spent + bought.total);
+              account.balance = cents(account.balance - bought.total);
+              state.recorded = [{ when: 'Today', what: `${bought.shop} · ${bought.category}`, amount: bought.total }];
+              state.fresh.add(`category:${bought.category}`).add(`account:${bought.account}`);
+            },
           },
+          { who: 'you', text: bought.ask },
+          { who: 'corvo', text: bought.answer.replace('{after}', money(day, after)) },
+        ],
+      },
+      {
+        id: 'idea',
+        tab: [told.idea.at, 'An idea'],
+        where: 'In the app, talking it over',
+        panel: 'ideas',
+        caption: 'Ideas are talked over, not filed. Corvo keeps what is decided and what is still open on a board of things to consider, and brings one up again when it is time.',
+        start(state) {
+          state.ideas = state.ideas.filter((idea) => idea.title !== told.idea.title);
         },
-      ],
-    },
-    {
-      id: 'voice',
-      tab: ['17:50', 'Out loud'],
-      where: 'In the app, spoken',
-      panel: 'voice',
-      caption: 'Say "Hey Corvo" and talk. It answers out loud with its words on the screen, and stops talking the moment you cut in.',
-      steps: [
-        {
-          who: 'you',
-          spoken: true,
-          text: 'Hey Corvo. What\'s left today?',
-          apply(state) {
-            state.subtitle = 'Listening…';
-            state.speaking = true;
+        steps: [
+          { who: 'you', text: told.idea.say1 },
+          { who: 'corvo', text: told.idea.reply1 },
+          { who: 'you', text: told.idea.say2 },
+          {
+            who: 'corvo',
+            text: told.idea.reply2,
+            apply(state) {
+              const kept = day.ideas.find((idea) => idea.title === told.idea.title);
+              state.ideas.unshift({ title: told.idea.title, state: 'open', open: [...(kept?.open ?? [])], next: told.idea.next });
+              state.fresh.add(`idea:${told.idea.title}`);
+            },
           },
-        },
-        {
-          who: 'corvo',
-          spoken: true,
-          text: 'Guitar practice at six, your allergy tablet at eight, and the bins at half nine. The dentist is done.',
-          apply(state) {
-            state.subtitle = 'Guitar practice at six, your allergy tablet at eight, and the bins at half nine.';
+        ],
+      },
+      {
+        id: 'voice',
+        tab: [told.voice.at, 'Out loud'],
+        where: 'In the app, spoken',
+        panel: 'voice',
+        caption: 'Say "Hey Corvo" and talk. It answers out loud with its words on the screen, and stops talking the moment you cut in.',
+        steps: [
+          {
+            who: 'you',
+            spoken: true,
+            text: told.voice.say1,
+            apply(state) {
+              state.subtitle = 'Listening…';
+              state.speaking = true;
+            },
           },
-        },
-        { who: 'you', spoken: true, text: 'Push guitar to seven.' },
-        {
-          who: 'corvo',
-          spoken: true,
-          text: 'Moved to seven.',
-          apply(state) {
-            state.reminders[0].at = '19:00';
-            state.subtitle = 'Moved to seven.';
-            state.speaking = false;
-            state.fresh.add(`reminder:${state.reminders[0].text}`);
+          {
+            who: 'corvo',
+            spoken: true,
+            text: told.voice.reply1,
+            apply(state) {
+              /* The line on the screen is what is being said, without its closing remark. */
+              state.subtitle = told.voice.reply1.replace(/\s[^.]*\.$/, '');
+            },
           },
-        },
-      ],
-    },
-    {
-      id: 'door',
-      tab: ['Any time', 'Your front door'],
-      where: 'On Sam\'s public page, a visitor writing',
-      panel: 'door',
-      caption: 'People with your link talk to a separate assistant that knows only the few lines you wrote about yourself. Requests come to you on Telegram, and nothing is booked until you say yes.',
-      steps: [
-        { who: 'them', text: 'Hi, I\'m Lena from Harbour Studio. Could I get half an hour with Sam about the next project? Friday at 2 or Thursday at 3 would suit. I\'m at lena@harbour.example.' },
-        {
-          who: 'corvo',
-          text: 'I\'ve passed that on to Sam as a request, not a booking. Sam has been notified and will get in touch personally if they take it up.',
-          apply(state) {
-            state.request = { name: 'Lena', contact: 'lena@harbour.example', about: 'Half an hour about the next project', times: ['Fri 14:00', 'Thu 15:00'], status: 'new' };
-            state.fresh.add('request');
+          { who: 'you', spoken: true, text: told.voice.say2 },
+          {
+            who: 'corvo',
+            spoken: true,
+            text: told.voice.reply2,
+            apply(state) {
+              const moved = state.reminders.find((reminder) => reminder.text === told.voice.move.text);
+              if (moved) moved.at = told.voice.move.at;
+              state.subtitle = told.voice.reply2;
+              state.speaking = false;
+              state.fresh.add(`reminder:${told.voice.move.text}`);
+            },
           },
-        },
-        { who: 'aside', text: 'On Sam\'s phone, a minute later: Accept Fri 14:00' },
-        {
-          who: 'effect',
-          apply(state) {
-            state.request.status = 'accepted';
+        ],
+      },
+      {
+        id: 'door',
+        tab: ['Any time', 'Your front door'],
+        where: `On ${name}'s public page, a visitor writing`,
+        panel: 'door',
+        caption: 'People with your link talk to a separate assistant that knows only the few lines you wrote about yourself. Requests come to you on Telegram, and nothing is booked until you say yes.',
+        steps: [
+          { who: 'them', text: told.door.say },
+          {
+            who: 'corvo',
+            text: `I've passed that on to ${name} as a request, not a booking. ${name} has been notified and will get in touch personally if they take it up.`,
+            apply(state) {
+              state.request = { ...told.door.request, status: 'new' };
+              state.fresh.add('request');
+            },
           },
-        },
-      ],
-    },
-  ];
+          { who: 'aside', text: `On ${name}'s phone, a minute later: Accept ${first}` },
+          {
+            who: 'effect',
+            apply(state) {
+              state.request.status = 'accepted';
+            },
+          },
+        ],
+      },
+    ];
+  }
 
   /* ---- Playing a scene ---- */
 
   let world = null;
+  let SCENES = [];
   let playing = 0;
-  let current = SCENES[0];
+  let current = null;
   const stage = $('[data-stage]');
   const thread = $('[data-thread]');
   const panel = $('[data-panel]');
@@ -343,7 +366,7 @@
       const slip = el('div', 'slip');
       slip.append(el('strong', null, step.receipt.shop));
       for (const [what, cost] of step.receipt.lines) slip.append(el('span', null, null, el('i', null, what), el('b', null, cost)));
-      slip.append(el('span', 'total', null, el('i', null, 'Total'), el('b', null, `€${step.receipt.total}`)));
+      slip.append(el('span', 'total', null, el('i', null, 'Total'), el('b', null, step.receipt.total)));
       node.append(slip);
     }
     if (step.spoken) node.append(icon(step.who === 'corvo' ? 'i-voice' : 'i-mic'));
@@ -407,7 +430,10 @@
     stage.dataset.done = scene.id;
   }
 
-  function setUpScenes() {
+  /* The tabs and the first moment of the day now in hand. */
+  function layScenes({ from = 'end' } = {}) {
+    SCENES = scenesOf(world);
+    tabs.replaceChildren();
     for (const scene of SCENES) {
       const tab = el('button', null, null, el('small', null, scene.tab[0]), el('span', null, scene.tab[1]));
       tab.type = 'button';
@@ -416,6 +442,10 @@
       tab.addEventListener('click', () => void play(scene));
       tabs.append(tab);
     }
+    void play(SCENES[0], { at: from });
+  }
+
+  function setUpScenes() {
     /* The arrow keys move along the moments, as they do along any row of tabs. */
     tabs.addEventListener('keydown', (event) => {
       const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
@@ -427,7 +457,7 @@
     });
     $('[data-replay]').addEventListener('click', () => void play(current));
     /* The first moment waits, finished, until it is scrolled to; then it plays once from the start. */
-    void play(SCENES[0], { at: 'end' });
+    layScenes();
     if (still || !('IntersectionObserver' in window)) return;
     const seen = new IntersectionObserver(
       (entries) => {
@@ -440,13 +470,73 @@
     seen.observe(stage);
   }
 
-  function setUpHero() {
+  /* Everything on the page that names the made-up person, or shows a piece of their day outside the scenes. */
+  function nameDay() {
+    const { name } = world.person;
+    document.documentElement.dataset.day = world.id;
+    for (const node of document.querySelectorAll('[data-name]')) node.textContent = name;
+    for (const node of document.querySelectorAll('[data-names]')) node.textContent = `${name}'s`;
+    $('[data-hero-line]').textContent = world.hero;
+    $('[data-day-of]').textContent = `${world.today.weekday} ${world.today.date}, ${world.person.city}. ${name} is ${world.person.work}.`;
+    $('[data-question-label]').textContent = `Your question about ${name}'s day`;
+    $('#question').placeholder = `Ask about ${name}'s day`;
     const state = copy(world);
     state.fresh = new Set();
     $('[data-hero-board]').replaceChildren(
       card('Today', 'i-calendar', state.calendar.map((event) => el('li', null, null, el('time', null, event.at), el('span', null, event.what)))),
       card('Tasks', 'i-list', state.tasks.map((task) => row(state, `task:${task.text}`, [el('span', null, task.text)], { done: Boolean(task.done) }))),
     );
+  }
+
+  /*
+   * Which day to show. A link can name one (?day=maya); otherwise the server
+   * picks, and is told which one this browser saw last so as to pick another.
+   */
+  const KEPT = 'corvo.demo.day';
+  const last = () => {
+    try {
+      return localStorage.getItem(KEPT) ?? '';
+    } catch {
+      return '';
+    }
+  };
+  async function fetchDay(query) {
+    const response = await fetch(`/world.json${query}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error('no day');
+    const day = await response.json();
+    try {
+      localStorage.setItem(KEPT, day.id);
+    } catch {
+      /* A browser that keeps nothing gets a day at random each time, which is as good. */
+    }
+    return day;
+  }
+  const one = (name) => encodeURIComponent(name.slice(0, 20));
+  function firstDay() {
+    const named = new URLSearchParams(location.search).get('day');
+    return fetchDay(named ? `?who=${one(named)}` : `?not=${one(last())}`);
+  }
+
+  /** What the question box does when the day changes; set by the box itself. */
+  let greet = () => {};
+
+  function setUpAnother() {
+    const button = $('[data-another]');
+    if (!(world.count > 1)) return;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        world = await fetchDay(`?not=${one(world.id)}`);
+        nameDay();
+        layScenes({ from: 'start' });
+        greet();
+      } catch {
+        /* The day in hand stays. */
+      }
+      button.disabled = false;
+    });
   }
 
   /* ---- Talking to this site's own server ---- */
@@ -489,6 +579,13 @@
     let started = false;
     let busy = false;
 
+    const greeting = () => `I have ${world.person.name}'s ${world.today.weekday} in front of me. What would you like to know?`;
+    /* Another day on the page: what was asked about the last one is cleared away with it. */
+    greet = () => {
+      const first = el('div', 'bubble said', greeting());
+      first.dataset.greeting = '';
+      answers.replaceChildren(first);
+    };
     const say = (name, text) => {
       const node = el('div', `bubble ${name}`, text);
       answers.append(node);
@@ -514,12 +611,14 @@
       answers.append(dots);
       answers.scrollTop = answers.scrollHeight;
       try {
-        let answer = await post('/api/ask', started ? { text } : { text, ...(await proof()) });
+        /* The server is told which day is on the page, so that the answer is about the same one. */
+        const about = world?.id;
+        let answer = await post('/api/ask', started ? { text, world: about } : { text, world: about, ...(await proof()) });
         /* The visit lapsed while the page was left open: earn it again, once. */
-        if (answer.error === 'proof') answer = await post('/api/ask', { text, ...(await proof()) });
+        if (answer.error === 'proof') answer = await post('/api/ask', { text, world: about, ...(await proof()) });
         if (answer.error === 'wait') {
           await sleep((answer.wait ?? 2) * 1000);
-          answer = await post('/api/ask', { text });
+          answer = await post('/api/ask', { text, world: about });
         }
         dots.remove();
         if (answer.reply) {
@@ -593,12 +692,13 @@
 
   setUpAsking();
   setUpJoining();
-  fetch('/world.json')
-    .then((response) => response.json())
+  firstDay()
     .then((loaded) => {
       world = loaded;
-      setUpHero();
+      nameDay();
+      greet();
       setUpScenes();
+      setUpAnother();
       document.documentElement.dataset.ready = 'true';
     })
     .catch(() => {

@@ -1,0 +1,256 @@
+{
+  "id": "omar",
+  "person": {
+    "name": "Omar",
+    "city": "Berlin",
+    "work": "a computer science student"
+  },
+  "today": {
+    "weekday": "Monday",
+    "date": "2 November"
+  },
+  "weather": {
+    "now": "8°",
+    "note": "fog until late morning"
+  },
+  "calendar": [
+    {
+      "at": "10:15",
+      "what": "Algorithms lecture",
+      "where": "Room H 0104"
+    },
+    {
+      "at": "14:00",
+      "what": "Group project meeting",
+      "where": "library, 2nd floor"
+    },
+    {
+      "at": "18:30",
+      "what": "Football with the flat",
+      "where": "Tempelhofer Feld"
+    }
+  ],
+  "medications": [
+    {
+      "name": "Vitamin D",
+      "doses": [
+        {
+          "at": "08:30",
+          "taken": true
+        }
+      ]
+    },
+    {
+      "name": "Eye drops",
+      "doses": [
+        {
+          "at": "08:30",
+          "taken": true
+        },
+        {
+          "at": "21:00",
+          "taken": false
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Hand in the databases exercise",
+      "due": "today"
+    },
+    {
+      "text": "Email Prof. Lang about the thesis topic",
+      "due": "Wednesday"
+    },
+    {
+      "text": "Return the library books",
+      "done": true
+    }
+  ],
+  "reminders": [
+    {
+      "at": "17:45",
+      "text": "Leave for football"
+    },
+    {
+      "at": "22:00",
+      "text": "Call home"
+    }
+  ],
+  "habits": [
+    {
+      "name": "Study blocks",
+      "done": 6,
+      "goal": 10
+    },
+    {
+      "name": "Gym",
+      "done": 1,
+      "goal": 3
+    },
+    {
+      "name": "German practice",
+      "done": 3,
+      "goal": 5
+    }
+  ],
+  "money": {
+    "currency": "€",
+    "accounts": [
+      {
+        "name": "Cash",
+        "balance": 25
+      },
+      {
+        "name": "Bank",
+        "balance": 640
+      }
+    ],
+    "month": {
+      "income": 1100,
+      "spent": 708,
+      "byCategory": [
+        {
+          "name": "Rent",
+          "amount": 420
+        },
+        {
+          "name": "Groceries",
+          "amount": 138
+        },
+        {
+          "name": "Eating out",
+          "amount": 54
+        },
+        {
+          "name": "Transport",
+          "amount": 49
+        },
+        {
+          "name": "Phone",
+          "amount": 15
+        },
+        {
+          "name": "Other",
+          "amount": 32
+        }
+      ]
+    }
+  },
+  "ideas": [
+    {
+      "title": "A semester abroad in Lisbon",
+      "state": "open",
+      "open": [
+        "whether the credits transfer",
+        "how to pay the rent there"
+      ]
+    },
+    {
+      "title": "Tutoring first-years",
+      "state": "paused"
+    }
+  ],
+  "gallery": [
+    {
+      "posted": "Saturday",
+      "caption": "Autumn leaves on the canal"
+    }
+  ],
+  "hero": "Morning, Omar. Fog until late morning: leave ten minutes early.",
+  "scenes": {
+    "morning": {
+      "at": "07:45",
+      "lines": [
+        "Good morning, Omar. 8° in Berlin with fog until late morning, so leave ten minutes early for the lecture.",
+        "Today: algorithms at 10:15, the group project at 2, football at half six. The databases exercise is due tonight.",
+        "This week: study blocks 6 of 10, gym 1 of 3, German 3 of 5."
+      ],
+      "reminder": "Reminder, 08:30: Vitamin D and your eye drops.",
+      "pressed": "Taken at 08:31",
+      "tick": [
+        [
+          "Vitamin D",
+          "08:30"
+        ],
+        [
+          "Eye drops",
+          "08:30"
+        ]
+      ]
+    },
+    "tell": {
+      "at": "11:50",
+      "say1": "Remind me at one to print the project slides. And I have to renew my semester ticket before Friday.",
+      "reply1": "Done. A reminder at 13:00 to print the slides, and the semester ticket is on your tasks for Friday.",
+      "reminder": {
+        "at": "13:00",
+        "text": "Print the project slides"
+      },
+      "task": {
+        "text": "Renew the semester ticket",
+        "due": "Friday"
+      },
+      "say2": "By the way, I handed in the databases exercise.",
+      "reply2": "Ticked off. That leaves the email to Prof. Lang for Wednesday and the ticket for Friday.",
+      "done": "Hand in the databases exercise"
+    },
+    "receipt": {
+      "at": "13:10",
+      "shop": "Mensa Nord",
+      "items": [
+        [
+          "Lentil curry",
+          "3.95"
+        ],
+        [
+          "Side salad",
+          "1.50"
+        ],
+        [
+          "Coffee",
+          "1.40"
+        ]
+      ],
+      "total": 6.85,
+      "totalText": "6.85",
+      "category": "Eating out",
+      "account": "Cash",
+      "ask": "What have I spent eating out this month?",
+      "answer": "{after} so far. That is less than half of what your groceries came to."
+    },
+    "idea": {
+      "at": "16:20",
+      "say1": "I've been thinking about doing a semester abroad in Lisbon.",
+      "reply1": "What would have to be true for it to work: the credits, or the money?",
+      "say2": "Both. I'm not sure the credits transfer, and I don't know how I'd pay rent there.",
+      "reply2": "Then those are the two open questions. I've kept it on your To consider board with both, and I'll bring it up before the application window opens.",
+      "title": "A semester abroad in Lisbon",
+      "next": "Corvo raises it before the application window opens."
+    },
+    "voice": {
+      "at": "17:20",
+      "say1": "Hey Corvo. What's left today?",
+      "reply1": "Leave for football at quarter to six, your eye drops at nine, and call home at ten. The exercise is handed in.",
+      "say2": "Move the call home to half nine.",
+      "reply2": "Moved to half nine.",
+      "move": {
+        "text": "Call home",
+        "at": "21:30"
+      }
+    },
+    "door": {
+      "say": "Hi, I'm Jonas from the robotics club. Could I get half an hour with Omar about joining our project team? Tuesday at 4 or Wednesday at 12 would suit. I'm at jonas@robotik.example.",
+      "request": {
+        "name": "Jonas",
+        "contact": "jonas@robotik.example",
+        "about": "Half an hour about joining the project team",
+        "times": [
+          "Tue 16:00",
+          "Wed 12:00"
+        ]
+      }
+    }
+  }
+}

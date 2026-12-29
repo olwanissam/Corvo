@@ -3,7 +3,7 @@
  * is made up, for people who might want one of their own. It is a small
  * server apart from the private app and from the visitors' door, and shares
  * no memory with either. It reads nothing of the owner's: the day it shows
- * and answers about is the invented one in world.json.
+ * and answers about is one of the invented ones in worlds/.
  *
  * It does three things: serves the page, answers a few questions a visitor
  * types about the invented day (on the cheaper model, under a daily cap),
@@ -25,13 +25,14 @@ import { fileURLToPath } from 'node:url';
 import { LIMITS, counters } from './limits.ts';
 import { Unavailable, mind } from './mind.ts';
 import type { Visit, World } from './mind.ts';
+import { readdirSync } from 'node:fs';
 
 const PORT = Number(process.env.DEMO_PORT ?? 5182);
 const DATA = process.env.DEMO_DATA?.replace(/\/?$/, '/') || fileURLToPath(new URL('../data/demo/', import.meta.url));
 const PAGE = fileURLToPath(new URL('./page/', import.meta.url));
 /* The pages of the door and of the demo are drawn with the same colours, type and spacing, kept once. */
 const TOKENS = fileURLToPath(new URL('../hello/page/tokens.css', import.meta.url));
-const WORLD_FILE = fileURLToPath(new URL('./world.json', import.meta.url));
+const WORLDS_AT = fileURLToPath(new URL('./worlds/', import.meta.url));
 const MODEL = process.env.DEMO_MODEL?.trim() || process.env.MODEL_CHEAPER?.trim() || 'claude-haiku-5-5';
 const asked = Number(process.env.DEMO_DAILY_DOLLARS ?? 1);
 const DAILY = Math.min(Math.max(Number.isFinite(asked) ? asked : 1, 0), 20);
@@ -39,9 +40,30 @@ const KEY = process.env.DEMO_ANTHROPIC_API_KEY?.trim() || process.env.HELLO_ANTH
 /* This process is started with the app's settings file. It needs one key from it; the rest are put out of its reach. */
 for (const name of Object.keys(process.env)) if (/KEY|TOKEN|SECRET|PASSWORD|SUPABASE|GOOGLE|TELEGRAM|DATABASE|CLIENT_ID/i.test(name)) delete process.env[name];
 
-const world = JSON.parse(readFileSync(WORLD_FILE, 'utf8')) as World;
+/*
+ * The made-up days, one file each. A visitor is shown one of them, another
+ * one each time, so that the page is not the same on every visit.
+ */
+const WORLDS = new Map<string, World>(
+  readdirSync(WORLDS_AT)
+    .filter((name) => /^[a-z]+\.json$/.test(name))
+    .sort()
+    .map((name) => {
+      const world = JSON.parse(readFileSync(`${WORLDS_AT}${name}`, 'utf8')) as World;
+      return [world.id, world] as const;
+    }),
+);
+if (WORLDS.size === 0) throw new Error('demo/worlds/ holds no day to show');
+const FIRST = [...WORLDS.keys()][0];
+/** The day asked for by name; without one, any day but the one the visitor saw last. */
+function pick(who: unknown, last: unknown): World {
+  if (typeof who === 'string' && WORLDS.has(who)) return WORLDS.get(who)!;
+  const others = [...WORLDS.values()].filter((world) => world.id !== last);
+  const from = others.length > 0 ? others : [...WORLDS.values()];
+  return from[Math.floor(Math.random() * from.length)];
+}
 const counts = counters(DATA, DAILY);
-const assistant = mind({ key: KEY, model: MODEL, counts, world });
+const assistant = mind({ key: KEY, model: MODEL, counts, worlds: WORLDS });
 const INBOX = `${DATA}inbox/`;
 
 /* The small sum a browser works out before it may ask or join, which costs a person nothing and a flood something. */
@@ -154,13 +176,20 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     if (!words || words.length > LIMITS.questionLength) return send(res, 400, { error: 'text' });
     let visit = visitOf(req);
     let cookie: Record<string, string> = {};
+    /* The day the visitor has in front of them, when the page names one of them. */
+    const about = typeof body.world === 'string' && WORLDS.has(body.world) ? body.world : null;
     if (!visit) {
       /* The first question of a visit carries the sum; the ones after it ride on the cookie it earns. */
       if (!proven(body.challenge, body.nonce)) return send(res, 400, { error: 'proof' });
       if (visits.size >= MOST_VISITS) return send(res, 200, { resting: true });
-      visit = { id: randomBytes(16).toString('hex'), address, messages: [], asked: 0, lastAt: Date.now() };
+      visit = { id: randomBytes(16).toString('hex'), address, world: about ?? FIRST, messages: [], asked: 0, lastAt: Date.now() };
       visits.set(visit.id, visit);
       cookie = { 'Set-Cookie': `demo=${visit.id}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${LIMITS.idleMinutes * 60}` };
+    }
+    /* Another day picked on the page: what was said about the last one is nothing to this one. The questions already asked still count. */
+    if (about && visit.world !== about) {
+      visit.world = about;
+      visit.messages = [];
     }
     if (visit.asked >= LIMITS.questionsPerVisit) return send(res, 200, { over: true, left: 0 }, cookie);
     const wait = Math.ceil((visit.lastAt + LIMITS.cooldownSeconds * 1000 - Date.now()) / 1000);
@@ -216,7 +245,6 @@ const FILES: Record<string, [string, string]> = {
   '/tokens.css': [TOKENS, 'text/css; charset=utf-8'],
   '/demo.css': [`${PAGE}demo.css`, 'text/css; charset=utf-8'],
   '/demo.js': [`${PAGE}demo.js`, 'text/javascript; charset=utf-8'],
-  '/world.json': [WORLD_FILE, 'application/json; charset=utf-8'],
   '/corvo.svg': [`${PAGE}corvo.svg`, 'image/svg+xml'],
   '/favicon.svg': [`${PAGE}favicon.svg`, 'image/svg+xml'],
   '/og.png': [`${PAGE}og.png`, 'image/png'],
@@ -252,6 +280,12 @@ createServer((req, res) => {
     });
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405, HEADERS).end();
+  /* One of the made-up days: the one named by ?who=, else any but the one named by ?not=. Never kept by a browser, so that the next visit gets another. */
+  if (pathname === '/world.json') {
+    const asked = new URL(req.url ?? '/', 'http://localhost').searchParams;
+    const body = JSON.stringify({ ...pick(asked.get('who'), asked.get('not')), count: WORLDS.size });
+    return void res.writeHead(200, { ...HEADERS, 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' }).end(req.method === 'HEAD' ? undefined : body);
+  }
   const found = FILES[pathname];
   if (!found) return void res.writeHead(404, { ...HEADERS, 'X-Robots-Tag': 'noindex', 'Content-Type': 'text/plain' }).end('Not found');
   const [file, type] = found;

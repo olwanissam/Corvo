@@ -35,11 +35,12 @@ try {
   const stage = () => b.q(`({ scene: $('[data-stage]').dataset.scene, where: $('[data-where]').textContent, said: $$('[data-thread] .bubble.said:not(.typing)').map((e) => e.innerText.trim()), heard: $$('[data-thread] .bubble.heard').map((e) => e.innerText.trim()), panel: $('[data-panel]').innerText, fresh: $$('[data-panel] .fresh').map((e) => e.innerText.replace(/\\s+/g, ' ').trim()), ticked: $$('[data-panel] li.done').length, caption: $('[data-caption]').textContent, selected: $$('[data-tabs] [aria-selected=true]').map((e) => e.dataset.scene) })`);
 
   console.log('== the page');
-  await b.send('Page.navigate', { url: 'http://localhost:5295/' });
+  /* The page shows one of several made-up days; a link can name the one, which is how this run knows what to expect. */
+  await b.send('Page.navigate', { url: 'http://localhost:5295/?day=sam' });
   await sleep(2500);
-  const top = await b.q(`({ ready: document.documentElement.dataset.ready, h1: $('h1').innerText, cta: $$('a.button').filter((e) => e.getAttribute('href') === '#join').length, tabs: $$('[data-tabs] [role=tab]').map((e) => e.innerText.replace(/\\s+/g, ' ').trim()), hero: $('[data-hero-board]').innerText, figure: $('.showcase .figure').naturalWidth > 0, sections: $$('main > section').map((e) => e.id) })`);
+  const top = await b.q(`({ ready: document.documentElement.dataset.ready, h1: $('h1').innerText, cta: $$('a.button').filter((e) => e.getAttribute('href') === '#join').length, tabs: $$('[data-tabs] [role=tab]').map((e) => e.innerText.replace(/\\s+/g, ' ').trim()), hero: $('[data-hero-board]').innerText, line: $('[data-hero-line]').innerText, of: $('#scenes .heading').innerText, figure: $('.showcase .figure').naturalWidth > 0, sections: $$('main > section').map((e) => e.id) })`);
   check('it opens with what Corvo is, and the one thing to do next in three places', top.ready === 'true' && /The assistant that keeps your whole day\./.test(top.h1) && top.cta === 2 && top.sections.join() === 'top,scenes,ask,features,yours,faq,join', top);
-  check('the made-up day is on a board beside the figure', /Stand-up with the studio/.test(top.hero) && /Send the invoice to Harbour Studio/.test(top.hero) && top.figure, top.hero);
+  check('the made-up day is on a board beside the figure', /Stand-up with the studio/.test(top.hero) && /Send the invoice to Harbour Studio/.test(top.hero) && /^Morning, Sam\./.test(top.line) && /the day of Sam, who does not exist/.test(top.of) && /Thursday 12 March, Lisbon\. Sam is a freelance product designer\./.test(top.of) && /Show someone else's day/.test(top.of) && top.figure, top);
   check('six moments of the day to pick from', top.tabs.length === 6 && top.tabs[0] === '07:30 The morning briefing' && top.tabs[5] === 'Any time Your front door', top.tabs);
   check('nothing is wider than the screen', (await wide()) <= 1, await wide());
   await b.shot(`demo-${PART}-1-top`);
@@ -88,13 +89,44 @@ try {
   for (let i = 0; i < 60 && (await b.q("document.querySelectorAll('[data-answers] .bubble.said:not(.typing)').length")) < 2; i++) await sleep(150);
   let box = await b.q("({ bubbles: $$('[data-answers] .bubble:not(.typing)').map((e) => e.innerText), note: $('[data-ask-note]').innerText, closed: $('[data-asker]').dataset.closed ?? null })");
   check('a suggested question is asked of the model and its answer shown', box.bubbles.length === 3 && box.bubbles[1] === 'What\'s left today?' && box.bubbles[2] === 'You said: What\'s left today?' && /^4 questions left\./.test(box.note) && /Privacy/.test(box.note) && box.closed === null, box);
-  check('the model was given the made-up day and the question, and nothing else', asked().length === 1 && asked()[0].body.messages.at(-1).content === 'What\'s left today?' && /a person who does not exist/.test(asked()[0].body.system[0].text));
+  check('the model was given the made-up day and the question, and nothing else', asked().length === 1 && asked()[0].body.messages.at(-1).content === 'What\'s left today?' && /a person who does not exist/.test(asked()[0].body.system[0].text) && /Sam lives in Lisbon/.test(asked()[0].body.system[0].text));
   await sleep(2200);
   await b.evaluate(`(() => { const input = document.getElementById('question'); input.value = 'How much is in <b>Cash</b>?'; document.querySelector('[data-ask-form]').requestSubmit(); })()`);
   for (let i = 0; i < 60 && (await b.q("document.querySelectorAll('[data-answers] .bubble.said:not(.typing)').length")) < 3; i++) await sleep(150);
   box = await b.q("({ bubbles: $$('[data-answers] .bubble:not(.typing)').map((e) => e.innerText), note: $('[data-ask-note]').innerText, tags: $$('[data-answers] b').length, input: $('#question').value })");
   check('a typed one too, shown as text and never as markup', box.bubbles.at(-1) === 'You said: How much is in <b>Cash</b>?' && box.tags === 0 && /^3 questions left\./.test(box.note) && box.input === '', box);
   await b.shot(`demo-${PART}-3-ask`);
+
+  console.log('\n== another day');
+  const seen = () => b.q(`({ day: document.documentElement.dataset.day, kept: localStorage.getItem('corvo.demo.day'), top: $('#top').innerText, of: $('#scenes .heading').innerText, tabs: $$('[data-tabs] [role=tab]').map((e) => e.innerText.replace(/\\s+/g, ' ').trim()), scene: $('[data-stage]').dataset.scene, ask: $('#ask').innerText, answers: $$('[data-answers] .bubble').map((e) => e.innerText), hold: $('#question').placeholder, said: $$('[data-thread] .bubble.said:not(.typing)').map((e) => e.innerText.trim()) })`);
+  await click('[data-another]');
+  for (let i = 0; i < 60 && (await b.q('document.documentElement.dataset.day')) === 'sam'; i++) await sleep(150);
+  await sleep(300);
+  let other = await seen();
+  const who = await (await fetch(`http://localhost:5295/world.json?who=${other.day}`)).json();
+  check('Show someone else\'s day brings a different person', other.day !== 'sam' && other.kept === other.day && who.person.name !== 'Sam' && other.of.includes(`the day of ${who.person.name}, who does not exist`) && other.of.includes(`${who.today.weekday} ${who.today.date}, ${who.person.city}`), { day: other.day, of: other.of });
+  check('with that person\'s board, their six moments, and the first of them playing', other.top.includes(who.hero) && other.top.includes(who.calendar[0].what) && other.tabs.length === 6 && other.tabs[0] === `${who.scenes.morning.at} The morning briefing` && other.scene === 'morning' && !/Sam|Harbour Studio|Lisbon/.test(other.top + other.of), other.tabs);
+  check('and the question box starts over about them', other.answers.length === 1 && other.answers[0] === `I have ${who.person.name}'s ${who.today.weekday} in front of me. What would you like to know?` && other.hold === `Ask about ${who.person.name}'s day` && other.ask.includes(`Ask Corvo about ${who.person.name}'s day`) && !/Sam/.test(other.ask), other.answers);
+  check('their morning plays to its end in their own words', (await done('morning')) && (await seen()).said[0] === who.scenes.morning.lines[0]);
+  await click('[data-scene=receipt]');
+  await done('receipt');
+  now = await stage();
+  check('their receipt is read in their own money', now.said[0].includes(`${who.money.currency}${who.scenes.receipt.totalText} at ${who.scenes.receipt.shop}`) && now.panel.includes(who.scenes.receipt.shop) && now.fresh.length === 3, now);
+  await click('[data-scene=door]');
+  await done('door');
+  now = await stage();
+  check('and their visitor asks for them by name', now.said[0].includes(`passed that on to ${who.person.name} as a request`) && now.panel.includes(who.scenes.door.request.times[0].split(' ')[1]) && /Accepted/.test(now.panel), now.panel);
+  await sleep(2200);
+  await click('[data-chips] button');
+  for (let i = 0; i < 60 && (await b.q("document.querySelectorAll('[data-answers] .bubble.said:not(.typing)').length")) < 2; i++) await sleep(150);
+  const later = asked().at(-1).body;
+  check('a question now is answered about the day on the page, with nothing of the last one behind it', asked().length === 3 && later.messages.length === 1 && later.system[0].text.includes(`${who.person.name} lives in ${who.person.city}`) && !/Sam lives/.test(later.system[0].text) && /^2 questions left\./.test(await b.q("document.querySelector('[data-ask-note]').innerText")), later.messages);
+  check('nothing is wider than the screen with this day either', (await wide()) <= 1, await wide());
+  await b.shot(`demo-${PART}-6-another`);
+  await b.send('Page.navigate', { url: 'http://localhost:5295/' });
+  await sleep(2500);
+  const back = await seen();
+  check('coming back, the page opens on yet another day than the last one seen', back.day !== other.day && typeof back.day === 'string' && back.tabs.length === 6 && back.kept === back.day, { was: other.day, now: back.day });
 
   console.log('\n== the waiting list');
   const fill = (email, note = '') => b.evaluate(`(() => { const form = document.querySelector('[data-join-form]'); form.elements.email.value = ${JSON.stringify(email)}; form.elements.note.value = ${JSON.stringify(note)}; form.scrollIntoView({ block: 'center', behavior: 'instant' }); })()`);
@@ -122,7 +154,7 @@ try {
   for (let i = 0; i < 80 && !/ada@example\.org/.test((await screen()) ?? ''); i++) await sleep(150);
   let text = await screen();
   check('the address turns up there by itself, with what they wrote', /The demo page's waiting list/.test(text) && /1 person is waiting to hear/.test(text) && /ada@example\.org/.test(text) && /Keeping my medication straight/.test(text) && inbox().length === 0, text?.slice(text.indexOf('The demo page'), text.indexOf('The demo page') + 500));
-  check('with what the demo did today', /Today it answered 2 questions for \$0\.00 of \$1\.00, and 1 address was left\./.test(text), text?.match(/Today it answered[^\n]*/)?.[0]);
+  check('with what the demo did today', /Today it answered 3 questions for \$0\.00 of \$1\.00, and 1 address was left\./.test(text), text?.match(/Today it answered[^\n]*/)?.[0]);
   check('and nothing there is wider than the screen', (await wide()) <= 1, await wide());
   await b.evaluate("document.querySelector('[data-waiting]').scrollIntoView({ block: 'center', behavior: 'instant' })");
   await sleep(300);

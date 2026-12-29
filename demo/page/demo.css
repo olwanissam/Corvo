@@ -729,6 +729,20 @@ main {
   font: 600 var(--small) / 1 var(--font);
   cursor: pointer;
 }
+.another {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  font-size: var(--small) !important;
+}
+.another .replay {
+  margin-left: -0.7rem;
+  color: var(--accent, var(--text));
+}
+.replay[hidden] {
+  display: none;
+}
 .replay:hover {
   background: var(--surface-sunk);
   color: var(--text);

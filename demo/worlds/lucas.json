@@ -1,0 +1,256 @@
+{
+  "id": "lucas",
+  "person": {
+    "name": "Lucas",
+    "city": "São Paulo",
+    "work": "a session guitarist who also teaches"
+  },
+  "today": {
+    "weekday": "Thursday",
+    "date": "13 August"
+  },
+  "weather": {
+    "now": "16°",
+    "note": "clear, cold after dark"
+  },
+  "calendar": [
+    {
+      "at": "10:00",
+      "what": "Lesson with Bia",
+      "where": "home studio"
+    },
+    {
+      "at": "14:00",
+      "what": "Recording session",
+      "where": "Estúdio Vila Madalena"
+    },
+    {
+      "at": "21:00",
+      "what": "Gig with the trio",
+      "where": "Bar do Alto"
+    }
+  ],
+  "medications": [
+    {
+      "name": "Vitamin C",
+      "doses": [
+        {
+          "at": "09:00",
+          "taken": true
+        }
+      ]
+    },
+    {
+      "name": "Reflux tablet",
+      "doses": [
+        {
+          "at": "09:00",
+          "taken": true
+        },
+        {
+          "at": "20:00",
+          "taken": false
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Send the setlist to the trio",
+      "due": "today"
+    },
+    {
+      "text": "Restring the nylon guitar",
+      "due": "Saturday"
+    },
+    {
+      "text": "Invoice the wedding gig",
+      "done": true
+    }
+  ],
+  "reminders": [
+    {
+      "at": "19:30",
+      "text": "Load the amp into the car"
+    },
+    {
+      "at": "20:15",
+      "text": "Warm up, 15 minutes"
+    }
+  ],
+  "habits": [
+    {
+      "name": "Practice hour",
+      "done": 4,
+      "goal": 6
+    },
+    {
+      "name": "Running",
+      "done": 2,
+      "goal": 3
+    },
+    {
+      "name": "Ear training",
+      "done": 3,
+      "goal": 5
+    }
+  ],
+  "money": {
+    "currency": "R$",
+    "accounts": [
+      {
+        "name": "Cash",
+        "balance": 180
+      },
+      {
+        "name": "Bank",
+        "balance": 3950
+      }
+    ],
+    "month": {
+      "income": 6200,
+      "spent": 3235,
+      "byCategory": [
+        {
+          "name": "Rent",
+          "amount": 1800
+        },
+        {
+          "name": "Groceries",
+          "amount": 640
+        },
+        {
+          "name": "Eating out",
+          "amount": 310
+        },
+        {
+          "name": "Transport",
+          "amount": 220
+        },
+        {
+          "name": "Subscriptions",
+          "amount": 75
+        },
+        {
+          "name": "Other",
+          "amount": 190
+        }
+      ]
+    }
+  },
+  "ideas": [
+    {
+      "title": "Recording an EP of my own songs",
+      "state": "open",
+      "open": [
+        "how many studio days it needs",
+        "who mixes it"
+      ]
+    },
+    {
+      "title": "A video channel for lessons",
+      "state": "paused"
+    }
+  ],
+  "gallery": [
+    {
+      "posted": "Sunday",
+      "caption": "Soundcheck at the old theatre"
+    }
+  ],
+  "hero": "Morning, Lucas. Cold after dark: a jacket for the load-out.",
+  "scenes": {
+    "morning": {
+      "at": "08:15",
+      "lines": [
+        "Good morning, Lucas. 16° and clear in São Paulo, cold after dark, so bring a jacket for the load-out tonight.",
+        "Today: Bia's lesson at 10, the recording session at 2, and the gig with the trio at 9. The setlist still has to go out.",
+        "This week: practice hours 4 of 6, running 2 of 3, ear training 3 of 5."
+      ],
+      "reminder": "Reminder, 09:00: Vitamin C and your reflux tablet.",
+      "pressed": "Taken at 09:02",
+      "tick": [
+        [
+          "Vitamin C",
+          "09:00"
+        ],
+        [
+          "Reflux tablet",
+          "09:00"
+        ]
+      ]
+    },
+    "tell": {
+      "at": "11:20",
+      "say1": "Remind me at one to pack the capo and spare strings. And I need to renew the car insurance by Monday.",
+      "reply1": "Done. A reminder at 13:00 to pack the capo and spare strings, and the car insurance is on your tasks for Monday.",
+      "reminder": {
+        "at": "13:00",
+        "text": "Pack the capo and spare strings"
+      },
+      "task": {
+        "text": "Renew the car insurance",
+        "due": "Monday"
+      },
+      "say2": "And the setlist is sent.",
+      "reply2": "Ticked off. That leaves the nylon guitar for Saturday and the insurance for Monday.",
+      "done": "Send the setlist to the trio"
+    },
+    "receipt": {
+      "at": "12:45",
+      "shop": "Casa das Cordas",
+      "items": [
+        [
+          "Strings, 2 sets",
+          "78.00"
+        ],
+        [
+          "Picks",
+          "12.00"
+        ],
+        [
+          "Cable",
+          "45.00"
+        ]
+      ],
+      "total": 135,
+      "totalText": "135.00",
+      "category": "Other",
+      "account": "Cash",
+      "ask": "How much is under Other this month?",
+      "answer": "{after} so far. It has just passed what you spent eating out."
+    },
+    "idea": {
+      "at": "16:30",
+      "say1": "I keep saying I'll record an EP of my own songs.",
+      "reply1": "What is it waiting on: studio time, or the mix?",
+      "say2": "Both. I don't know how many studio days it needs, or who would mix it.",
+      "reply2": "Then those are the two open questions. I've kept it on your To consider board with both, and I'll bring it up once this month's gigs are done.",
+      "title": "Recording an EP of my own songs",
+      "next": "Corvo raises it once this month's gigs are done."
+    },
+    "voice": {
+      "at": "18:40",
+      "say1": "Hey Corvo. What's left today?",
+      "reply1": "Load the amp at half seven, your reflux tablet at eight, warm up at quarter past eight, and the gig at nine. The session is done.",
+      "say2": "Load the amp at seven instead.",
+      "reply2": "Moved to seven.",
+      "move": {
+        "text": "Load the amp into the car",
+        "at": "19:00"
+      }
+    },
+    "door": {
+      "say": "Hi, I'm Clara from Festa Eventos. Could I get half an hour with Lucas about playing a wedding in October? Friday at 3 or Monday at 11 would suit. I'm at clara@festa.example.",
+      "request": {
+        "name": "Clara",
+        "contact": "clara@festa.example",
+        "about": "Half an hour about playing a wedding in October",
+        "times": [
+          "Fri 15:00",
+          "Mon 11:00"
+        ]
+      }
+    }
+  }
+}

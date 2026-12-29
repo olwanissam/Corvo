@@ -6,6 +6,6 @@ Corvo is a personal assistant that keeps one person's tasks, reminders, medicati
 - What its owner controls: every feature has a switch; a daily spending limit; how it talks; quiet hours.
 - What it thinks with: Claude, a model made by Anthropic.
 - Price and release date: not settled.
-- The person in the demonstration, Sam, does not exist, and everything shown of Sam's day is made up.
+- The people in the demonstration (Sam, Maya, Omar and the others; the page shows one of several at a time) do not exist, and everything shown of their days is made up.
 
 Pages: {{origin}}/ (the demonstration and the waiting list), {{origin}}/privacy (what the page keeps about a visitor).

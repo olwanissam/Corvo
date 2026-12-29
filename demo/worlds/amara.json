@@ -1,0 +1,260 @@
+{
+  "id": "amara",
+  "person": {
+    "name": "Amara",
+    "city": "Lagos",
+    "work": "a marketing manager and mother of two"
+  },
+  "today": {
+    "weekday": "Tuesday",
+    "date": "14 July"
+  },
+  "weather": {
+    "now": "28°",
+    "note": "showers around 4 pm"
+  },
+  "calendar": [
+    {
+      "at": "09:00",
+      "what": "Campaign review",
+      "where": "video call"
+    },
+    {
+      "at": "12:30",
+      "what": "Lunch with Tunde",
+      "where": "Yellow Chilli"
+    },
+    {
+      "at": "17:15",
+      "what": "Swimming lesson, Zara",
+      "where": "Ikoyi Club"
+    }
+  ],
+  "medications": [
+    {
+      "name": "Multivitamin",
+      "doses": [
+        {
+          "at": "07:30",
+          "taken": true
+        }
+      ]
+    },
+    {
+      "name": "Blood pressure tablet",
+      "doses": [
+        {
+          "at": "07:30",
+          "taken": true
+        },
+        {
+          "at": "19:30",
+          "taken": false
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Approve the billboard artwork",
+      "due": "today"
+    },
+    {
+      "text": "Pay the school fees",
+      "due": "Friday"
+    },
+    {
+      "text": "Book the generator service",
+      "done": true
+    }
+  ],
+  "reminders": [
+    {
+      "at": "16:30",
+      "text": "Leave for Zara's swimming"
+    },
+    {
+      "at": "20:30",
+      "text": "Read with Kola"
+    }
+  ],
+  "habits": [
+    {
+      "name": "Morning walk",
+      "done": 3,
+      "goal": 5
+    },
+    {
+      "name": "No phone at dinner",
+      "done": 4,
+      "goal": 7
+    },
+    {
+      "name": "Pilates",
+      "done": 1,
+      "goal": 2
+    }
+  ],
+  "money": {
+    "currency": "₦",
+    "accounts": [
+      {
+        "name": "Cash",
+        "balance": 18500
+      },
+      {
+        "name": "Bank",
+        "balance": 742000
+      }
+    ],
+    "month": {
+      "income": 950000,
+      "spent": 558000,
+      "byCategory": [
+        {
+          "name": "Rent",
+          "amount": 250000
+        },
+        {
+          "name": "Groceries",
+          "amount": 96400
+        },
+        {
+          "name": "School",
+          "amount": 120000
+        },
+        {
+          "name": "Transport",
+          "amount": 41000
+        },
+        {
+          "name": "Subscriptions",
+          "amount": 12600
+        },
+        {
+          "name": "Other",
+          "amount": 38000
+        }
+      ]
+    }
+  },
+  "ideas": [
+    {
+      "title": "A weekend newsletter on Lagos food",
+      "state": "open",
+      "open": [
+        "how often it can come out",
+        "whether to charge for it"
+      ]
+    },
+    {
+      "title": "Learning to drive the manual car",
+      "state": "paused"
+    }
+  ],
+  "gallery": [
+    {
+      "posted": "Saturday",
+      "caption": "Zara's drawing of the lagoon"
+    }
+  ],
+  "hero": "Morning, Amara. Showers around four: pack Zara's raincoat.",
+  "scenes": {
+    "morning": {
+      "at": "06:50",
+      "lines": [
+        "Good morning, Amara. 28° in Lagos with showers around four, so pack Zara's raincoat with the swim bag.",
+        "Today: the campaign review at 9, lunch with Tunde at 12:30, Zara's swimming at quarter past five. The billboard artwork needs your approval.",
+        "This week: morning walks 3 of 5, no phone at dinner 4 of 7, Pilates 1 of 2."
+      ],
+      "reminder": "Reminder, 07:30: multivitamin and your blood pressure tablet.",
+      "pressed": "Taken at 07:34",
+      "tick": [
+        [
+          "Multivitamin",
+          "07:30"
+        ],
+        [
+          "Blood pressure tablet",
+          "07:30"
+        ]
+      ]
+    },
+    "tell": {
+      "at": "10:20",
+      "say1": "Remind me at three to send Tunde the budget. And I need to buy Kola's football boots before Saturday.",
+      "reply1": "Done. A reminder at 15:00 to send Tunde the budget, and Kola's football boots are on your tasks for Saturday.",
+      "reminder": {
+        "at": "15:00",
+        "text": "Send Tunde the budget"
+      },
+      "task": {
+        "text": "Buy Kola's football boots",
+        "due": "Saturday"
+      },
+      "say2": "And I've approved the billboard artwork.",
+      "reply2": "Ticked off. That leaves the school fees for Friday and the boots for Saturday.",
+      "done": "Approve the billboard artwork"
+    },
+    "receipt": {
+      "at": "13:45",
+      "shop": "Ikoyi Fresh Market",
+      "items": [
+        [
+          "Rice, 5 kg",
+          "9,200"
+        ],
+        [
+          "Tomatoes",
+          "3,400"
+        ],
+        [
+          "Plantain",
+          "2,100"
+        ],
+        [
+          "Eggs",
+          "3,800"
+        ]
+      ],
+      "total": 18500,
+      "totalText": "18,500",
+      "category": "Groceries",
+      "account": "Bank",
+      "ask": "How are groceries this month?",
+      "answer": "{after} so far. That is behind the rent and the school fees."
+    },
+    "idea": {
+      "at": "14:40",
+      "say1": "I keep thinking I should start a weekend newsletter about Lagos food.",
+      "reply1": "What is stopping you: the time to write it, or what to do with it?",
+      "say2": "Both. I don't know how often I could get it out, or whether I'd charge for it.",
+      "reply2": "Then those are the two open questions. I've kept it on your To consider board with both, and I'll bring it up again on Sunday evening.",
+      "title": "A weekend newsletter on Lagos food",
+      "next": "Corvo raises it again on Sunday evening."
+    },
+    "voice": {
+      "at": "16:05",
+      "say1": "Hey Corvo. What's left today?",
+      "reply1": "Leave for Zara's swimming at half four, your blood pressure tablet at half seven, and reading with Kola at half eight. The campaign review is done.",
+      "say2": "Make it quarter past four for leaving. The rain will slow us down.",
+      "reply2": "Moved to quarter past four.",
+      "move": {
+        "text": "Leave for Zara's swimming",
+        "at": "16:15"
+      }
+    },
+    "door": {
+      "say": "Hello, I'm Ngozi from Bright Path Schools. Could I get half an hour with Amara about a campaign for our new term? Wednesday at 11 or Thursday at 2 would suit. I'm at ngozi@brightpath.example.",
+      "request": {
+        "name": "Ngozi",
+        "contact": "ngozi@brightpath.example",
+        "about": "Half an hour about a campaign for the new term",
+        "times": [
+          "Wed 11:00",
+          "Thu 14:00"
+        ]
+      }
+    }
+  }
+}

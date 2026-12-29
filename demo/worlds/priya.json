@@ -1,0 +1,252 @@
+{
+  "id": "priya",
+  "person": {
+    "name": "Priya",
+    "city": "Toronto",
+    "work": "the owner of a small bakery"
+  },
+  "today": {
+    "weekday": "Friday",
+    "date": "18 September"
+  },
+  "weather": {
+    "now": "17°",
+    "note": "sunny, cooler by evening"
+  },
+  "calendar": [
+    {
+      "at": "06:00",
+      "what": "Open the bakery",
+      "where": "Queen St West"
+    },
+    {
+      "at": "11:30",
+      "what": "Flour supplier call",
+      "where": "phone"
+    },
+    {
+      "at": "15:00",
+      "what": "Tasting for the Chen wedding",
+      "where": "at the bakery"
+    }
+  ],
+  "medications": [
+    {
+      "name": "Thyroid tablet",
+      "doses": [
+        {
+          "at": "05:30",
+          "taken": true
+        }
+      ]
+    },
+    {
+      "name": "Magnesium",
+      "doses": [
+        {
+          "at": "21:00",
+          "taken": false
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Pay the flour invoice",
+      "due": "today"
+    },
+    {
+      "text": "Post next week's rota",
+      "due": "Sunday"
+    },
+    {
+      "text": "Order cake boxes",
+      "done": true
+    }
+  ],
+  "reminders": [
+    {
+      "at": "16:30",
+      "text": "Take the sourdough starter out"
+    },
+    {
+      "at": "20:00",
+      "text": "Cash up and lock the till"
+    }
+  ],
+  "habits": [
+    {
+      "name": "Yoga",
+      "done": 2,
+      "goal": 3
+    },
+    {
+      "name": "In bed by ten",
+      "done": 3,
+      "goal": 5
+    },
+    {
+      "name": "Reading",
+      "done": 2,
+      "goal": 4
+    }
+  ],
+  "money": {
+    "currency": "$",
+    "accounts": [
+      {
+        "name": "Cash",
+        "balance": 120
+      },
+      {
+        "name": "Bank",
+        "balance": 4820
+      }
+    ],
+    "month": {
+      "income": 5200,
+      "spent": 2490,
+      "byCategory": [
+        {
+          "name": "Rent",
+          "amount": 1650
+        },
+        {
+          "name": "Groceries",
+          "amount": 410
+        },
+        {
+          "name": "Eating out",
+          "amount": 122
+        },
+        {
+          "name": "Transport",
+          "amount": 96
+        },
+        {
+          "name": "Subscriptions",
+          "amount": 48
+        },
+        {
+          "name": "Other",
+          "amount": 164
+        }
+      ]
+    }
+  },
+  "ideas": [
+    {
+      "title": "A second counter at the Saturday market",
+      "state": "open",
+      "open": [
+        "what the stall costs",
+        "who runs the shop meanwhile"
+      ]
+    },
+    {
+      "title": "Baking classes on Mondays",
+      "state": "paused"
+    }
+  ],
+  "gallery": [
+    {
+      "posted": "Wednesday",
+      "caption": "The first plum tarts of the season"
+    }
+  ],
+  "hero": "Morning, Priya. Tasting at three, and it cools by evening: bring a layer.",
+  "scenes": {
+    "morning": {
+      "at": "05:15",
+      "lines": [
+        "Good morning, Priya. 17° and sunny in Toronto, cooler by evening, so bring a layer for the walk home.",
+        "Today: open at 6, the flour supplier at 11:30, and the Chen wedding tasting at 3. The flour invoice is due.",
+        "This week: yoga 2 of 3, in bed by ten 3 of 5, reading 2 of 4."
+      ],
+      "reminder": "Reminder, 05:30: your thyroid tablet.",
+      "pressed": "Taken at 05:32",
+      "tick": [
+        [
+          "Thyroid tablet",
+          "05:30"
+        ]
+      ]
+    },
+    "tell": {
+      "at": "09:40",
+      "say1": "Remind me at two to set out the tasting plates. And I need to call the oven repair people on Monday.",
+      "reply1": "Done. A reminder at 14:00 to set out the tasting plates, and the oven repair call is on your tasks for Monday.",
+      "reminder": {
+        "at": "14:00",
+        "text": "Set out the tasting plates"
+      },
+      "task": {
+        "text": "Call the oven repair people",
+        "due": "Monday"
+      },
+      "say2": "Oh, and I paid the flour invoice.",
+      "reply2": "Ticked off. That leaves the rota for Sunday and the oven repair for Monday.",
+      "done": "Pay the flour invoice"
+    },
+    "receipt": {
+      "at": "12:30",
+      "shop": "Kensington Produce",
+      "items": [
+        [
+          "Plums",
+          "12.00"
+        ],
+        [
+          "Lemons",
+          "4.50"
+        ],
+        [
+          "Eggs",
+          "9.75"
+        ],
+        [
+          "Butter",
+          "14.25"
+        ]
+      ],
+      "total": 40.5,
+      "totalText": "40.50",
+      "category": "Groceries",
+      "account": "Cash",
+      "ask": "How are groceries looking this month?",
+      "answer": "{after} so far. It is your second largest after rent."
+    },
+    "idea": {
+      "at": "13:45",
+      "say1": "I keep coming back to a stall at the Saturday market.",
+      "reply1": "What makes you hesitate: the cost of the stall, or leaving the shop?",
+      "say2": "Both. I don't know what a stall costs, and someone has to run the shop while I'm there.",
+      "reply2": "Then those are the two open questions. I've kept it on your To consider board with both, and I'll bring it up again after the weekend.",
+      "title": "A second counter at the Saturday market",
+      "next": "Corvo raises it again after the weekend."
+    },
+    "voice": {
+      "at": "16:10",
+      "say1": "Hey Corvo. What's left today?",
+      "reply1": "The starter comes out at half four, cash up at eight, and your magnesium at nine. The tasting is done.",
+      "say2": "Push cashing up to half eight.",
+      "reply2": "Moved to half eight.",
+      "move": {
+        "text": "Cash up and lock the till",
+        "at": "20:30"
+      }
+    },
+    "door": {
+      "say": "Hello, I'm Marcus from the Riverside Cafe. Could I get half an hour with Priya about a weekly bread order? Monday at 2 or Tuesday at 10 would suit. I'm at marcus@riverside.example.",
+      "request": {
+        "name": "Marcus",
+        "contact": "marcus@riverside.example",
+        "about": "Half an hour about a weekly bread order",
+        "times": [
+          "Mon 14:00",
+          "Tue 10:00"
+        ]
+      }
+    }
+  }
+}

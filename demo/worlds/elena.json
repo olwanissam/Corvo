@@ -1,0 +1,256 @@
+{
+  "id": "elena",
+  "person": {
+    "name": "Elena",
+    "city": "Madrid",
+    "work": "retired, with an allotment and a granddaughter abroad"
+  },
+  "today": {
+    "weekday": "Saturday",
+    "date": "3 October"
+  },
+  "weather": {
+    "now": "22°",
+    "note": "sunny, breezy after lunch"
+  },
+  "calendar": [
+    {
+      "at": "10:00",
+      "what": "Blood pressure check",
+      "where": "Centro de Salud Chamberí"
+    },
+    {
+      "at": "12:30",
+      "what": "Allotment with Carmen",
+      "where": "Huerto de Montecarmelo"
+    },
+    {
+      "at": "18:00",
+      "what": "Video call with Lucía",
+      "where": "on the tablet"
+    }
+  ],
+  "medications": [
+    {
+      "name": "Blood pressure tablet",
+      "doses": [
+        {
+          "at": "08:00",
+          "taken": true
+        }
+      ]
+    },
+    {
+      "name": "Calcium",
+      "doses": [
+        {
+          "at": "08:00",
+          "taken": true
+        },
+        {
+          "at": "20:00",
+          "taken": false
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "text": "Renew the bus pass",
+      "due": "today"
+    },
+    {
+      "text": "Send Lucía the recipe",
+      "due": "Monday"
+    },
+    {
+      "text": "Water the tomatoes",
+      "done": true
+    }
+  ],
+  "reminders": [
+    {
+      "at": "17:30",
+      "text": "Charge the tablet for the call"
+    },
+    {
+      "at": "21:00",
+      "text": "Take the washing in"
+    }
+  ],
+  "habits": [
+    {
+      "name": "Morning walk",
+      "done": 5,
+      "goal": 7
+    },
+    {
+      "name": "Stretching",
+      "done": 3,
+      "goal": 5
+    },
+    {
+      "name": "Crossword",
+      "done": 6,
+      "goal": 7
+    }
+  ],
+  "money": {
+    "currency": "€",
+    "accounts": [
+      {
+        "name": "Cash",
+        "balance": 60
+      },
+      {
+        "name": "Bank",
+        "balance": 3140
+      }
+    ],
+    "month": {
+      "income": 1480,
+      "spent": 680,
+      "byCategory": [
+        {
+          "name": "Bills",
+          "amount": 210
+        },
+        {
+          "name": "Groceries",
+          "amount": 286
+        },
+        {
+          "name": "Pharmacy",
+          "amount": 48
+        },
+        {
+          "name": "Transport",
+          "amount": 22
+        },
+        {
+          "name": "Subscriptions",
+          "amount": 19
+        },
+        {
+          "name": "Other",
+          "amount": 95
+        }
+      ]
+    }
+  },
+  "ideas": [
+    {
+      "title": "A week in Galicia with Carmen",
+      "state": "open",
+      "open": [
+        "which week in spring",
+        "train or car"
+      ]
+    },
+    {
+      "title": "Painting lessons at the centre",
+      "state": "paused"
+    }
+  ],
+  "gallery": [
+    {
+      "posted": "Thursday",
+      "caption": "The first pumpkins"
+    }
+  ],
+  "hero": "Morning, Elena. Breezy after lunch: take a cardigan to the allotment.",
+  "scenes": {
+    "morning": {
+      "at": "07:30",
+      "lines": [
+        "Good morning, Elena. 22° and sunny in Madrid, breezy after lunch, so take a cardigan to the allotment.",
+        "Today: the blood pressure check at 10, the allotment with Carmen at half twelve, and Lucía's call at 6. The bus pass needs renewing.",
+        "This week: morning walks 5 of 7, stretching 3 of 5, the crossword 6 of 7."
+      ],
+      "reminder": "Reminder, 08:00: blood pressure tablet and your calcium.",
+      "pressed": "Taken at 08:05",
+      "tick": [
+        [
+          "Blood pressure tablet",
+          "08:00"
+        ],
+        [
+          "Calcium",
+          "08:00"
+        ]
+      ]
+    },
+    "tell": {
+      "at": "09:15",
+      "say1": "Remind me at four to take the bread out of the freezer. And I must book the eye test for next week.",
+      "reply1": "Done. A reminder at 16:00 to take the bread out, and the eye test is on your tasks for next week.",
+      "reminder": {
+        "at": "16:00",
+        "text": "Take the bread out of the freezer"
+      },
+      "task": {
+        "text": "Book the eye test",
+        "due": "next week"
+      },
+      "say2": "Oh, and I renewed the bus pass online.",
+      "reply2": "Ticked off. That leaves the recipe for Lucía on Monday and the eye test for next week.",
+      "done": "Renew the bus pass"
+    },
+    "receipt": {
+      "at": "11:10",
+      "shop": "Farmacia Chamberí",
+      "items": [
+        [
+          "Blood pressure tablets",
+          "6.40"
+        ],
+        [
+          "Calcium",
+          "9.80"
+        ],
+        [
+          "Plasters",
+          "2.75"
+        ]
+      ],
+      "total": 18.95,
+      "totalText": "18.95",
+      "category": "Pharmacy",
+      "account": "Cash",
+      "ask": "What has the pharmacy cost me this month?",
+      "answer": "{after} so far. Still one of your smallest, well under the groceries."
+    },
+    "idea": {
+      "at": "14:30",
+      "say1": "Carmen and I keep talking about a week in Galicia.",
+      "reply1": "What is undecided: when to go, or how to get there?",
+      "say2": "Both. We haven't picked a week, and we can't agree on train or car.",
+      "reply2": "Then those are the two open questions. I've kept it on your To consider board with both, and I'll bring it up when you next see Carmen.",
+      "title": "A week in Galicia with Carmen",
+      "next": "Corvo raises it when you next see Carmen."
+    },
+    "voice": {
+      "at": "17:00",
+      "say1": "Hey Corvo. What's left today?",
+      "reply1": "Charge the tablet at half five, Lucía's call at six, your calcium at eight, and the washing at nine. The allotment is done.",
+      "say2": "Move the washing to half seven.",
+      "reply2": "Moved to half seven.",
+      "move": {
+        "text": "Take the washing in",
+        "at": "19:30"
+      }
+    },
+    "door": {
+      "say": "Good morning, this is Pilar from the neighbourhood association. Could I have half an hour with Elena about the autumn plant swap? Monday at 11 or Tuesday at 5 would suit. My email is pilar@vecinos.example.",
+      "request": {
+        "name": "Pilar",
+        "contact": "pilar@vecinos.example",
+        "about": "Half an hour about the autumn plant swap",
+        "times": [
+          "Mon 11:00",
+          "Tue 17:00"
+        ]
+      }
+    }
+  }
+}

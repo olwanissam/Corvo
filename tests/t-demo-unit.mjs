@@ -73,7 +73,7 @@ try {
     const file = await a.get(path);
     check(`${path} is served`, file.status === 200 && file.headers.get('content-type').startsWith(type) && file.text.length > 100 && !file.text.includes('{{origin}}'), `${file.status} ${file.headers.get('content-type')}`);
   }
-  const world = JSON.parse((await a.get('/world.json')).text);
+  const world = JSON.parse((await a.get('/world.json?who=sam')).text);
   check('the made-up day adds up', world.person.name === 'Sam' && world.money.month.byCategory.reduce((sum, category) => sum + category.amount, 0) === world.money.month.spent && world.calendar.length === 3);
   const privacy = (await a.get('/privacy')).text;
   check('the privacy page says what is kept: the address, for one message, and no questions', /Your email address/.test(privacy) && /does not store your questions/.test(privacy) && /no analytics/.test(privacy) && /cookie named "demo"/.test(privacy));
@@ -91,7 +91,7 @@ try {
   check('a call from another site is turned away', (await a.post('/api/ask', { text: 'hello', ...(await a.proof()) }, { headers: { Origin: 'https://evil.example' } })).status === 400);
   check('so is one that is not JSON', (await a.post('/api/ask', 'text=hello', { headers: { 'Content-Type': 'text/plain' } })).status === 400);
   const sum = await a.proof();
-  const first = await a.post('/api/ask', { text: '  What is\nleft today?  ', ...sum });
+  const first = await a.post('/api/ask', { text: '  What is\nleft today?  ', world: 'sam', ...sum });
   check('with it, the question is answered', first.status === 200 && first.body.reply === 'You said: What is left today?' && first.body.left === 4, first.body);
   check('and a cookie marks the visit, for this site\'s calls only', /^demo=[0-9a-f]{32}$/.test(first.cookie) && /Path=\/api; HttpOnly; Secure; SameSite=Strict; Max-Age=1800/.test(first.raw.headers.get('set-cookie')), first.raw.headers.get('set-cookie'));
   check('a sum works once', (await a.post('/api/ask', { text: 'again', ...sum })).status === 400);
@@ -168,6 +168,59 @@ try {
   const d = await demo('d', 5299, { HELLO_ANTHROPIC_API_KEY: '', ANTHROPIC_API_KEY: '' });
   started.push(d);
   check('with no key there are the scenes only, and the page is told', /no key, so the scenes only/.test(d.log()) && (await d.post('/api/open', {})).body.live === false && (await d.get('/')).status === 200, d.log());
+
+  console.log('\n== more than one made-up day');
+  const e = await demo('e', 5294);
+  started.push(e);
+  const day = async (query = '') => { const answer = await e.get(`/world.json${query}`); return { ...JSON.parse(answer.text), kept: answer.headers.get('cache-control'), found: answer.headers.get('x-robots-tag') }; };
+  const any = await day();
+  check('a day is handed out with how many there are, and no browser keeps it', any.count >= 8 && typeof any.id === 'string' && any.kept === 'no-store' && any.found === 'noindex', { id: any.id, count: any.count, kept: any.kept });
+  const ids = new Set();
+  for (let tries = 0; tries < 400 && ids.size < any.count; tries++) ids.add((await day()).id);
+  check('asked often enough, every one of them comes up', ids.size === any.count, [...ids]);
+  const days = [];
+  for (const id of ids) days.push(await day(`?who=${id}`));
+  check('one can be asked for by name', days.every((one, index) => one.id === [...ids][index]));
+  check('each is a different person in a different place, with different work', new Set(days.map((one) => one.person.name)).size === days.length && new Set(days.map((one) => one.person.city)).size === days.length && new Set(days.map((one) => one.person.work)).size === days.length);
+  const sums = (one) => one.money.month.byCategory.reduce((sum, category) => sum + category.amount, 0) === one.money.month.spent;
+  const whole = (one) => one.calendar.length === 3 && one.tasks.length === 3 && one.reminders.length === 2 && one.habits.length === 3 && one.medications.length >= 2 && one.ideas.some((idea) => idea.state === 'open') && typeof one.hero === 'string' && one.hero.includes(one.person.name);
+  check('each adds up and has a whole day in it', days.every((one) => sums(one) && whole(one)), days.filter((one) => !(sums(one) && whole(one))).map((one) => one.id));
+  /* What the scenes say must be true of the day they are played on: the page changes the board by these names. */
+  const told = (one) => {
+    const scenes = one.scenes;
+    const bought = scenes.receipt;
+    const slip = Math.round(bought.items.reduce((sum, [, cost]) => sum + Number(cost.replace(/,/g, '')), 0) * 100) / 100;
+    return [
+      ['morning', scenes.morning.lines.length === 3 && scenes.morning.lines[0].includes(one.person.name) && scenes.morning.lines[0].includes(one.person.city) && scenes.morning.tick.every(([name, at]) => one.medications.some((medication) => medication.name === name && medication.doses.some((dose) => dose.at === at)))],
+      ['tell', one.tasks.some((task) => task.text === scenes.tell.done && !task.done) && scenes.tell.reply1.includes(scenes.tell.reminder.at) && one.reminders.every((reminder) => reminder.at > scenes.tell.reminder.at)],
+      ['receipt', slip === bought.total && Number(bought.totalText.replace(/,/g, '')) === bought.total && one.money.month.byCategory.some((category) => category.name === bought.category) && one.money.accounts.some((account) => account.name === bought.account && account.balance >= bought.total) && bought.answer.includes('{after}')],
+      ['idea', one.ideas.some((idea) => idea.title === scenes.idea.title && idea.state === 'open' && idea.open?.length === 2)],
+      ['voice', one.reminders.some((reminder) => reminder.text === scenes.voice.move.text && reminder.at !== scenes.voice.move.at) && scenes.voice.say1.startsWith('Hey Corvo.')],
+      ['door', scenes.door.say.includes(one.person.name) && scenes.door.say.includes(scenes.door.request.name) && scenes.door.request.contact.endsWith('.example') && scenes.door.request.times.length === 2 && scenes.door.request.times.every((time) => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d\d:\d\d$/.test(time))],
+    ].filter(([, ok]) => !ok).map(([scene]) => `${one.id}:${scene}`);
+  };
+  check('and what its six scenes say is true of that day', days.flatMap(told).length === 0, days.flatMap(told));
+  check('no day carries a real address, a price for Corvo or a long dash', days.every((one) => !/—|@(?![a-z0-9.-]+\.example)/.test(JSON.stringify(one))));
+  const others = new Set();
+  for (let tries = 0; tries < 60; tries++) others.add((await day('?not=sam')).id);
+  check('told which one was seen last, the server picks another', !others.has('sam') && others.size >= 4, [...others]);
+  check('a name it does not know gets a day all the same, and reaches no file', typeof (await day('?who=../server')).id === 'string' && typeof (await day('?who=nobody&not=nobody')).id === 'string');
+  const maya = await e.post('/api/ask', { text: 'What is on?', world: 'maya', ...(await e.proof('203.0.113.70')) }, { from: '203.0.113.70' });
+  const mayas = e.requests().at(-1).body.system.map((block) => block.text).join('\n');
+  check('a question is answered about the day that is on the page', maya.body.reply === 'You said: What is on?' && mayas.includes('Maya lives in Manchester') && mayas.includes('19:30 Night shift, Ward 12 (Royal Infirmary)') && mayas.includes('Groceries £248') && !/Sam|Lisbon|Dentist/.test(mayas), mayas.slice(0, 200));
+  await sleep(2100);
+  const kept = await e.post('/api/ask', { text: 'And after that?' }, { cookie: maya.cookie, from: '203.0.113.70' });
+  check('a question that names no day stays with the one the visit is on', kept.body.left === 3 && e.requests().at(-1).body.messages.length === 3 && e.requests().at(-1).body.system[0].text.includes('Maya lives in Manchester'), kept.body);
+  await sleep(2100);
+  /* Worded differently from the first: the pretend model tells conversations apart by how they open. */
+  const moved = await e.post('/api/ask', { text: 'What is on today?', world: 'kenji' }, { cookie: maya.cookie, from: '203.0.113.70' });
+  const kenjis = e.requests().at(-1).body;
+  check('another day shown, the talk starts over about that one, and the questions asked still count', moved.body.reply === 'You said: What is on today?' && moved.body.left === 2 && kenjis.messages.length === 1 && kenjis.system[0].text.includes('Kenji lives in Osaka') && !kenjis.system[0].text.includes('Maya'), moved.body);
+  await sleep(2100);
+  const lost = await e.post('/api/ask', { text: 'refuse', world: 'kenji' }, { cookie: maya.cookie, from: '203.0.113.70' });
+  check('the page\'s own line names the person of that day', /Ask me about Kenji's day/.test(lost.body.reply), lost.body);
+  const odd = await e.post('/api/ask', { text: 'hello', world: '../../etc/passwd', ...(await e.proof('203.0.113.71')) }, { from: '203.0.113.71' });
+  check('a day that does not exist is not looked for: the first one is answered about', odd.body.reply === 'You said: hello' && days.some((one) => e.requests().at(-1).body.system[0].text.includes(`${one.person.name} lives in ${one.person.city}`)), odd.body);
 } finally {
   for (const one of started) one.child.kill();
 }

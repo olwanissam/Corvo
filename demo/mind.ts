@@ -18,6 +18,8 @@ export interface Person {
   work: string;
 }
 export interface World {
+  /** What the day is asked for by, and the name of its file in worlds/. */
+  id: string;
   person: Person;
   today: { weekday: string; date: string };
   weather: { now: string; note: string };
@@ -34,6 +36,8 @@ export interface World {
 export interface Visit {
   id: string;
   address: string;
+  /** The made-up day this visitor is looking at, and so asking about. */
+  world: string;
   messages: Anthropic.MessageParam[];
   asked: number;
   lastAt: number;
@@ -81,13 +85,14 @@ export interface Options {
   key?: string;
   model: string;
   counts: ReturnType<typeof counters>;
-  world: World;
+  /** The made-up days, by id. A visitor is shown one of them and asks about that one. */
+  worlds: Map<string, World>;
 }
 
 export function mind(options: Options) {
   const client = options.key ? new Anthropic({ apiKey: options.key, maxRetries: 1, timeout: 30_000 }) : null;
-  /* The same for every visitor, and short: a day's worth of lines and the rules above. */
-  const system: Anthropic.TextBlockParam[] = [{ type: 'text', text: rules(options.world) }];
+  /* The same for every visitor looking at the same day, and short: a day's worth of lines and the rules above. */
+  const systems = new Map<string, Anthropic.TextBlockParam[]>([...options.worlds].map(([id, world]) => [id, [{ type: 'text', text: rules(world) }]]));
 
   return {
     /** Whether there is a model to ask at all. */
@@ -97,6 +102,9 @@ export function mind(options: Options) {
     async answer(visit: Visit, words: string): Promise<string> {
       if (!client) throw new Unavailable('no key');
       if (!options.counts.affordable()) throw new Unavailable('the day\'s spending is used up');
+      const world = options.worlds.get(visit.world);
+      const system = systems.get(visit.world);
+      if (!world || !system) throw new Unavailable('no such day');
       const before = visit.messages.length;
       visit.messages.push({ role: 'user', content: words.slice(0, LIMITS.questionLength) });
       try {
@@ -111,7 +119,7 @@ export function mind(options: Options) {
         const reply = message.stop_reason === 'refusal' ? '' : message.content.map((block) => (block.type === 'text' ? block.text : '')).join('').trim();
         if (!reply) {
           visit.messages.length = before;
-          return LOST(options.world.person.name);
+          return LOST(world.person.name);
         }
         visit.messages.push({ role: 'assistant', content: reply });
         return reply.slice(0, 1200);
