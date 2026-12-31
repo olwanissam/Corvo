@@ -418,6 +418,16 @@
    "part": "phone"
   },
   {
+   "name": "docscroll-desk",
+   "file": "t-docscroll-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "docscroll-phone",
+   "file": "t-docscroll-page.mjs",
+   "part": "phone"
+  },
+  {
    "name": "ends-desk",
    "file": "t-ends-page.mjs",
    "part": "desk"

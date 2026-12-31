@@ -17,6 +17,14 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-31',
+    title: 'Documents: the text scrolls by itself',
+    changes: [
+      { kind: 'improved', text: 'On the Documents screen the text of a document now has its own area to scroll. Its title and buttons stay in place above it, and the list of documents beside it scrolls apart from it, so you can move through either without losing your place in the other.' },
+      { kind: 'new', text: 'A new switch among a document\'s buttons, Auto-scroll. With it on, the text moves up slowly by itself when you open a document, at reading pace. Touch the text, or scroll it yourself, and it stops. The switch is kept on each device, and is off until you turn it on.' },
+    ],
+  },
+  {
+    date: '2026-12-31',
     title: 'Things that end by themselves, and tasks on Telegram',
     changes: [
       { kind: 'new', text: 'A medication, a repeating task or reminder, or a habit can be given an end: a number of times, a last day, or both, whichever comes first. A course of tablets counts up as you tick each dose ("9 of 30, until 12 Mar" under its name), and comes off the list by itself when it is done. Tell Corvo ("thirty tablets, two a day, until the twelfth"), or press the new arrow button on its row; a habit has the same two fields under Change.' },

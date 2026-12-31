@@ -73,7 +73,7 @@ try {
     let s = await screen(b);
     check('the Menu opens the Documents screen, listing the résumé', s?.rows.length === 1 && s.rows[0].id === 'resume' && s.rows[0].title === 'Résumé' && /On file for job applications/.test(s.rows[0].small), JSON.stringify(s?.rows));
     check('which is on the page to read, as it is on file', s.title === 'Résumé' && s.text === RESUME && /Your résumé on file, from cv\.pdf/.test(s.meta) && s.meta.includes(`${RESUME.length.toLocaleString('en-GB')} characters`), s.meta);
-    check('it can be copied and downloaded, but is changed elsewhere', s.buttons.join() === 'Copy text,Download,Ask Corvo', s.buttons.join());
+    check('it can be copied and downloaded, but is changed elsewhere', s.buttons.join() === 'Copy text,Download,Ask Corvo,Auto-scroll', s.buttons.join());
     await b.key('Escape');
     await sleep(500);
     check('Escape closes the screen', (await screen(b)) === null);
@@ -88,7 +88,7 @@ try {
     const lit = await until(async () => (await screen(b))?.rows[0].lit, 3000);
     check('its row is lit, as the thing that just changed', lit === 'true', lit);
     check('with its real length under the title', s.meta.includes(`${LETTER.length} characters · ${LETTER.split(/\s+/).length} words`), s.meta);
-    check('one of his own can also be corrected and removed', s.buttons.join() === 'Copy text,Download,Edit,Ask Corvo,Remove', s.buttons.join());
+    check('one of his own can also be corrected and removed', s.buttons.join() === 'Copy text,Download,Edit,Ask Corvo,Auto-scroll,Remove', s.buttons.join());
     await until(async () => seen().said === 'write a letter to Sam' && /^Written/.test(seen().given));
     check('he was told its length and that it is in front of them', seen().given.includes(`[${made.id}] "Letter to Sam", ${LETTER.length} characters with spaces`) && /It has opened on their screen/.test(seen().given), seen().given);
     await sleep(1200);
@@ -162,8 +162,8 @@ try {
     s = await screen(b);
     check('picking one shows its page in place of the list', s.list === false && s.page === true && s.about === 'aaa111' && /^Motivation letter/.test(s.title), JSON.stringify({ list: s.list, page: s.page, about: s.about }));
     check('which fits the width too', (await over()).length === 0, (await over()).join(' '));
-    const scrolls = await b.q("(() => { const a = $('.documents article'); return a.scrollHeight > a.clientHeight + 20; })()");
-    check('and scrolls when it is longer than the screen', scrolls === true);
+    const scrolls = await b.q("(() => { const a = $('.documents article'); const t = $('.documents div.sheet'); return { text: t.scrollHeight > t.clientHeight + 20, page: a.scrollHeight > a.clientHeight + 20 }; })()");
+    check('whose text scrolls when it is longer than the screen, under a title and buttons that stay', scrolls.text === true && scrolls.page === false, scrolls);
     await b.shot('documents-phone-page');
     await b.press('.documents article .back');
     await sleep(400);

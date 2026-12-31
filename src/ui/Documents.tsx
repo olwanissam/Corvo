@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import { ask } from '../core/brain';
 import { copyText } from '../core/clipboard';
@@ -28,6 +28,69 @@ function download(paper: Paper) {
 /** The id a document being written has before it is kept. */
 const NEW = 'new';
 
+/** Where this device keeps whether a document's text moves by itself when it is opened. */
+const GLIDE_KEY = 'companion.documents.glide';
+/** The pace it moves at: an unhurried read, in words a second. */
+const WORDS_A_SECOND = 3.3;
+/** A moment to find the first line before it starts. */
+const GLIDE_WAIT_MS = 1200;
+
+/** Pixels a second that keep the line being read in sight: a line's height in the time its words take to read, however wide the page is. */
+function paceOf(sheet: HTMLElement) {
+  const style = getComputedStyle(sheet);
+  const size = parseFloat(style.fontSize) || 16;
+  const line = parseFloat(style.lineHeight) || size * 1.7;
+  const width = sheet.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+  /* A word and its space come to about 2.9 times the size of the type. */
+  const wordsALine = Math.max(3, width / (size * 2.9));
+  return (line * WORDS_A_SECOND) / wordsALine;
+}
+
+/**
+ * Move the text of the document on the page up by itself, slowly, from the
+ * moment it is opened: `about` is the document, and a new one starts again.
+ * It stops at the end, and for good as soon as the reader takes over with a
+ * wheel, a finger, the mouse or a key. Says whether it is moving.
+ */
+function useGlide(sheet: RefObject<HTMLDivElement | null>, on: boolean, about: string | null) {
+  const [moving, setMoving] = useState(false);
+  useEffect(() => {
+    const page = sheet.current;
+    if (!on || !about || !page || page.scrollHeight <= page.clientHeight + 4) return;
+    const pace = paceOf(page);
+    let frame = 0;
+    let last = 0;
+    let at = page.scrollTop;
+    let over = false;
+    const stop = () => {
+      over = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(wait);
+      setMoving(false);
+    };
+    const step = (now: number) => {
+      if (over) return;
+      /* A frame that was long in coming, as after the tab was away, moves it no further than a short one. */
+      if (last) at += (Math.min(now - last, 100) / 1000) * pace;
+      last = now;
+      page.scrollTop = at;
+      if (at >= page.scrollHeight - page.clientHeight) return stop();
+      frame = requestAnimationFrame(step);
+    };
+    const wait = setTimeout(() => {
+      setMoving(true);
+      frame = requestAnimationFrame(step);
+    }, GLIDE_WAIT_MS);
+    const taken = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    taken.forEach((name) => page.addEventListener(name, stop, { passive: true }));
+    return () => {
+      stop();
+      taken.forEach((name) => page.removeEventListener(name, stop));
+    };
+  }, [sheet, on, about]);
+  return moving;
+}
+
 /** What the assistant has written out for the user and what the user writes there themselves, to read, correct, copy and download; and the résumé on file, to read. */
 export function Documents() {
   useHours();
@@ -40,12 +103,16 @@ export function Documents() {
   const [draft, setDraft] = useState<{ id: string; title: string; text: string } | null>(null);
   const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState(false);
+  const [glides, setGlides] = useState(() => localStorage.getItem(GLIDE_KEY) === 'on');
+  const sheet = useRef<HTMLDivElement>(null);
 
   const chosen = list.find((paper) => paper.id === picked);
   /* With none picked, the latest is the one on the page; on a narrow screen the list is shown first instead. */
   const paper = chosen ?? list[0];
   const writing = draft?.id === NEW;
   const editing = draft !== null && (writing || draft.id === paper?.id);
+  /* On a narrow screen the list comes first, and nothing is being read until one is picked from it. */
+  const moving = useGlide(sheet, glides, open && shown && !editing && paper && (chosen || window.innerWidth > 760) ? paper.id : null);
 
   useEffect(() => {
     if (!open) return;
@@ -88,6 +155,10 @@ export function Documents() {
     setSaving(false);
     setProblem(wrong ?? '');
     if (!wrong) setDraft(null);
+  };
+  const glide = () => {
+    localStorage.setItem(GLIDE_KEY, glides ? 'off' : 'on');
+    setGlides(!glides);
   };
   const begin = () => {
     setProblem('');
@@ -187,6 +258,17 @@ export function Documents() {
                       <button data-control="show-document" title={`${ASSISTANT_NAME} reads it and says what he thinks. He changes it only if you ask.`} onClick={() => show(paper)}>
                         Ask {ASSISTANT_NAME}
                       </button>
+                      <button
+                        className="glide"
+                        role="switch"
+                        aria-checked={glides}
+                        data-control="document-scroll"
+                        data-moving={moving || undefined}
+                        title={glides ? 'On: when you open a document, its text moves up slowly by itself, at reading pace. Touch the text to stop it.' : 'Have the text move up slowly by itself when you open a document.'}
+                        onClick={glide}
+                      >
+                        Auto-scroll
+                      </button>
                       <span className="spacer" />
                       {paper.kept ? (
                         <small>Replace it on the Jobs screen, or send {ASSISTANT_NAME} a new one.</small>
@@ -196,7 +278,10 @@ export function Documents() {
                         </button>
                       )}
                     </div>
-                    <div className="sheet">{paper.text}</div>
+                    {/* A page of its own to scroll: the title and the buttons stay where they are, and so does the list. */}
+                    <div className="sheet" key={paper.id} ref={sheet} role="region" aria-label={`Text of ${paper.title}`} tabIndex={0}>
+                      {paper.text}
+                    </div>
                   </>
                 ) : null}
               </article>
