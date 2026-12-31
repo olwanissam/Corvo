@@ -40,7 +40,7 @@ const reply = (body) => {
   const said = turns.at(-1).content.filter((b) => b.type === 'text').at(-1).text.replace(/^\[[^\]]*\]\s*/, '');
   const answered = last.find((b) => b.type === 'tool_result');
   const given = answered ? (typeof answered.content === 'string' ? answered.content : answered.content.map((b) => b.text ?? '').join('')) : '';
-  writeFileSync(process.env.SEEN_LOG, JSON.stringify({ count, said, given: given.slice(0, 300) }));
+  writeFileSync(process.env.SEEN_LOG, JSON.stringify({ count, said, given: given.slice(0, 700) }));
   const pressing = /^press(!?) (.+?)(?: on (\w+))?$/.exec(said);
   if (pressing) {
     if (answered && !last.some((b) => b.type === 'text')) return text('It did not work.')(body);
@@ -60,6 +60,9 @@ const reply = (body) => {
   if (/^I did my duolingo$/.test(said)) return answered && !last.some((b) => b.type === 'text') ? text('Marked your Duolingo.')(body) : tool('log_habit', { id: 'duo001' })(body);
   if (/^I played guitar$/.test(said)) return answered && !last.some((b) => b.type === 'text') ? text('Marked your guitar.')(body) : tool('log_habit', { id: 'gtr001' })(body);
   const back = answered && !last.some((b) => b.type === 'text');
+  /* A new version of one document, with a paragraph changed and one added: "rewrite <id>". */
+  const rewriting = /^rewrite (\w+)$/.exec(said);
+  if (rewriting) return back ? text('I made the second paragraph firmer and added a line asking for a visit.')(body) : tool('write_document', { id: rewriting[1], text: 'Dear landlord,\n\nThe heating has now been broken for nine days.\n\nIt has been cold for a week.\n\nPlease send someone before Friday.\n\nYours,\nA. Tenant' })(body);
   if (/practise speaking Spanish/.test(said)) return back ? text('¡Claro! ¿Cómo estás hoy?')(body) : tool('practise_language', { start: true })(body);
   if (/enough Spanish practice/.test(said)) return back ? text('Back to English. Nicely done.')(body) : tool('practise_language', { start: false, minutes: 3, corrections: [{ said: 'yo soy cansado', better: 'estoy cansado', why: 'estar for how you feel' }], words: [{ word: 'la bufanda', english: 'the scarf' }] })(body);
   if (/^scroll down$/.test(said)) return both('Scrolling down.', 'scroll_screen', { direction: 'down' })(body);

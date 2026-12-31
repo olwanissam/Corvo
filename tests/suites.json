@@ -432,6 +432,16 @@
    "part": "phone"
   },
   {
+   "name": "doclit-desk",
+   "file": "t-doclit-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "doclit-phone",
+   "file": "t-doclit-page.mjs",
+   "part": "phone"
+  },
+  {
    "name": "language-desk",
    "file": "t-language-page.mjs",
    "part": "desk"

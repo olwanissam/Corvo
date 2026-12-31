@@ -32,7 +32,9 @@ async function writeDocument(args: Record<string, unknown>, turn: Turn): Promise
   const reach = turn.control
     ? 'It has opened on their screen, on the Documents screen; had they been busy on another screen, they were given a notice with a Show button instead.'
     : 'It is being sent to them on Telegram after your reply, and it is on the Documents screen of the app.';
-  return { content: `${id ? (words ? 'Replaced with the new version' : 'Renamed') : 'Written'}: [${paper.id}] ${JSON.stringify(paper.title)}, ${sizeInWords(paper.text)}. ${reach} Do not repeat its text in your reply.` };
+  /* The page works out what is different from the version before, and lights it. */
+  const lit = id && words && turn.control ? ' The paragraphs you changed or added are lit on the page for a few seconds when it is shown, and a place where you took one out is marked, so say in a few words what you changed and not where to look for it.' : '';
+  return { content: `${id ? (words ? 'Replaced with the new version' : 'Renamed') : 'Written'}: [${paper.id}] ${JSON.stringify(paper.title)}, ${sizeInWords(paper.text)}. ${reach}${lit} Do not repeat its text in your reply.` };
 }
 
 const tools: Tool[] = [

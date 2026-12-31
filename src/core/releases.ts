@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-31',
+    title: 'Documents: what Corvo changed is lit',
+    changes: [
+      { kind: 'new', text: 'When you ask Corvo to change a document (reword a paragraph, add a section, take one out), the paragraphs he changed or added are lit on the Documents screen for a few seconds, and the text is brought to the first of them if it was out of sight. Then the light fades by itself.' },
+      { kind: 'new', text: 'Where he took a paragraph out and put nothing in its place, a dashed line marked "Removed" shows across the gap for the same few seconds.' },
+      { kind: 'improved', text: 'If the Documents screen was closed when he made the change, it is lit the next time you open that document. A correction you type yourself is not lit: you know what you changed.' },
+    ],
+  },
+  {
+    date: '2026-12-31',
     title: 'Only the cards you ask for',
     changes: [
       { kind: 'new', text: 'Ask Corvo for more than one card at once ("show me just my medications and my tasks") and those are left on the board, with the others put away. "Hide the calendar and the reminders" does the same from the other side. Ask for another to be added, or for everything back, and he does that. It works on the Health, Guitar, Language and Habits screens too, for their parts.' },

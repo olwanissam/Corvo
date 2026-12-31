@@ -6248,6 +6248,71 @@ body[data-arranging] .board-col {
   outline-offset: 2px;
 }
 
+/*
+ * What was changed in the version just put in this one's place: lit for a
+ * few seconds, then let go. The light is laid behind the words and takes up
+ * no room, so the text stands exactly where it does unlit.
+ */
+.documents div.sheet [data-changed] {
+  padding: 0.18em 0;
+  border-radius: 0.25rem;
+  background-color: var(--accent-wash-strong);
+  box-shadow: 0 0 0 0.3rem var(--accent-wash-strong);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition:
+    background-color 0.9s ease,
+    box-shadow 0.9s ease;
+}
+
+.documents div.sheet[data-fading] [data-changed] {
+  background-color: transparent;
+  box-shadow: 0 0 0 0.3rem transparent;
+}
+
+/* Where something was taken out and nothing put in its place: a line across the gap it left, which takes up no room either. */
+.documents div.sheet .gone {
+  position: relative;
+  display: block;
+  height: 0;
+  transition: opacity 0.9s ease;
+}
+
+.documents div.sheet .gone::before {
+  content: '';
+  position: absolute;
+  top: -0.85em;
+  right: 0;
+  left: 0;
+  border-top: 2px dashed var(--accent);
+}
+
+.documents div.sheet .gone::after {
+  content: 'Removed';
+  position: absolute;
+  top: -0.85em;
+  right: 0.5rem;
+  padding: 0 0.45rem;
+  border-radius: var(--round-full);
+  background: var(--accent);
+  color: var(--on-accent, #06131c);
+  font-family: var(--font, system-ui, sans-serif);
+  font-size: var(--t-label);
+  font-weight: 600;
+  line-height: 1.5;
+  transform: translateY(-50%);
+}
+
+/* After the last paragraph there is no gap above to lie in: it goes just under the text. */
+.documents div.sheet .gone[data-last]::before,
+.documents div.sheet .gone[data-last]::after {
+  top: 0.6em;
+}
+
+.documents div.sheet[data-fading] .gone {
+  opacity: 0;
+}
+
 /* The switch for the text moving by itself: filled while it is on, with a dot that beats while the text moves. */
 .documents .tools button.glide[aria-checked='true'] {
   border-color: var(--accent-line);

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { ASSISTANT_NAME } from '../config';
 import { ask } from '../core/brain';
+import { changedIn, type Changes } from '../core/changes';
 import { copyText } from '../core/clipboard';
 import { documents, sizeOf } from '../core/documents';
 import type { Paper } from '../core/items';
@@ -34,6 +35,9 @@ const GLIDE_KEY = 'companion.documents.glide';
 const WORDS_A_SECOND = 3.3;
 /** A moment to find the first line before it starts. */
 const GLIDE_WAIT_MS = 1200;
+/** How long what was changed in a document stays lit once it is on the page, and how long it then takes to fade. */
+const LIT_MS = 2600;
+const FADE_MS = 900;
 
 /** Pixels a second that keep the line being read in sight: a line's height in the time its words take to read, however wide the page is. */
 function paceOf(sheet: HTMLElement) {
@@ -112,7 +116,40 @@ export function Documents() {
   const writing = draft?.id === NEW;
   const editing = draft !== null && (writing || draft.id === paper?.id);
   /* On a narrow screen the list comes first, and nothing is being read until one is picked from it. */
-  const moving = useGlide(sheet, glides, open && shown && !editing && paper && (chosen || window.innerWidth > 760) ? paper.id : null);
+  const reading = open && shown && !editing && paper && (chosen || window.innerWidth > 760) ? paper.id : null;
+  /* A version put in its place from elsewhere, by the assistant above all: what is different in it is lit for a few seconds once it is on the page. */
+  const before = useSyncExternalStore(documents.subscribe, () => (paper ? documents.before(paper.id) : null));
+  const text = paper?.text;
+  const marks = useMemo(() => (before === null || text === undefined ? null : changedIn(before, text)), [before, text]);
+  /* Which change is on its way out: the next one starts fully lit, whatever became of the last. */
+  const [faded, setFaded] = useState<Changes | null>(null);
+  const fading = marks !== null && faded === marks;
+  /* A document brought up to show what was changed in it is left where the change is, not moved along. */
+  const [held, setHeld] = useState<string | null>(null);
+  const moving = useGlide(sheet, glides, reading && !marks && held !== reading ? reading : null);
+
+  useEffect(() => {
+    if (!reading || before === null) return;
+    /* Changed in its title alone, or back to what it was: there is nothing in the text to light. */
+    if (!marks) return documents.settle(reading);
+    setHeld(reading);
+    const page = sheet.current;
+    const first = page?.querySelector<HTMLElement>('[data-changed], .gone');
+    if (page && first) {
+      const top = first.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop;
+      const shows = top >= page.scrollTop && top <= page.scrollTop + page.clientHeight * 0.7;
+      if (!shows) page.scrollTo({ top: Math.max(0, top - page.clientHeight * 0.25), behavior: 'smooth' });
+    }
+    const fade = setTimeout(() => setFaded(marks), LIT_MS);
+    const done = setTimeout(() => documents.settle(reading), LIT_MS + FADE_MS);
+    return () => {
+      clearTimeout(fade);
+      clearTimeout(done);
+    };
+  }, [reading, before, marks]);
+  useEffect(() => {
+    if (!open) setHeld(null);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -279,8 +316,21 @@ export function Documents() {
                       )}
                     </div>
                     {/* A page of its own to scroll: the title and the buttons stay where they are, and so does the list. */}
-                    <div className="sheet" key={paper.id} ref={sheet} role="region" aria-label={`Text of ${paper.title}`} tabIndex={0}>
-                      {paper.text}
+                    <div className="sheet" key={paper.id} ref={sheet} role="region" aria-label={`Text of ${paper.title}`} tabIndex={0} data-fading={fading || undefined}>
+                      {marks
+                        ? marks.parts.map((part, index) =>
+                            /* The blank lines between paragraphs are drawn as they were written, so the page looks the same lit as not. */
+                            index % 2 ? (
+                              part
+                            ) : (
+                              <Fragment key={index}>
+                                {marks.gaps.has(index / 2) && <span className="gone" role="note" aria-label="Something was taken out here" />}
+                                <span data-changed={marks.changed.has(index / 2) || undefined}>{part}</span>
+                              </Fragment>
+                            ),
+                          )
+                        : paper.text}
+                      {marks?.gaps.has((marks.parts.length + 1) / 2) && <span className="gone" data-last="" role="note" aria-label="Something was taken out here" />}
                     </div>
                   </>
                 ) : null}
