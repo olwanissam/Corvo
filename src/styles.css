@@ -6640,6 +6640,57 @@ body[data-arranging] .board-col {
   color: var(--on-accent);
 }
 
+/* When something ends by itself: said under its name, and set in a small form that takes a line of its own under the row. */
+.card li .ends-note {
+  display: block;
+  margin-top: 0.05rem;
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.card li button.ends[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.card li:has(.ends-set) {
+  flex-wrap: wrap;
+}
+
+.card li .ends-set {
+  order: 9;
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0 0.1rem 1.9rem;
+}
+
+.card li .ends-set input {
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
+  font-size: var(--t-label);
+}
+
+.card li .ends-set input[type='number'] {
+  flex: 0 0 4.6rem;
+}
+
+.card li .ends-set input[type='date'] {
+  flex: 1 1 8rem;
+}
+
+.card li .ends-set button {
+  width: 1.9rem;
+  height: 1.9rem;
+  min-height: 0;
+  border-radius: var(--round-s);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 /* An idea set aside for now: listed apart, fainter, with what it waits for and a way back at the top of its page. */
 .consider details[data-paused] > summary {
   opacity: 0.7;

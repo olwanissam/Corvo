@@ -3,7 +3,7 @@ import { habits } from '../habits.ts';
 import { switchedOn } from '../settings.ts';
 import { ties } from '../ties.ts';
 import { describeItems } from '../../src/core/items.ts';
-import { KINDS, clockTimes, dayKey, dosesOf, isClock, isDay, isDone, timesInWords, withDoseTimes, type Kind, BIN_DAYS } from '../../src/core/items.ts';
+import { KINDS, clockTimes, dayKey, dosesOf, endProblem, ending, isClock, isDay, isDone, timesInWords, withDoseTimes, type Kind, BIN_DAYS } from '../../src/core/items.ts';
 import { calendarConnected } from '../calendar.ts';
 import { store, type ItemPatch } from '../store.ts';
 import { clip } from '../activity.ts';
@@ -51,8 +51,16 @@ const tools: Tool[] = [
           description: "Tasks and reminders: 'daily' when it should come back every day, 'weekly' when it recurs on one day of the week, in which case give `date` as the next day it falls on. 'none' for a one-off. Medications always repeat daily, so use 'none' for them.",
         },
         important: { type: ['boolean', 'null'], description: 'Tasks only: true when the user stresses that it matters.' },
+        until: {
+          type: ['string', 'null'],
+          description: "For something that is to stop by itself: its last day as YYYY-MM-DD, such as the last day of a course of tablets or 'every morning until Friday'. After that day it comes off the list by itself. Null when it goes on until it is removed.",
+        },
+        times: {
+          type: ['integer', 'null'],
+          description: 'For a medication, or a task or reminder that repeats, which is to stop after being done a number of times: that number in all, such as 20 for a box of twenty tablets (each dose of a medication taken several times a day counts as one). It comes off the list once that many are ticked. Give it together with `until` when the user says both, and whichever comes first ends it. Null when there is no such number.',
+        },
       },
-      required: ['kind', 'text', 'time', 'date', 'repeat', 'important'],
+      required: ['kind', 'text', 'time', 'date', 'repeat', 'important', 'until', 'times'],
       additionalProperties: false,
     },
   },
@@ -85,8 +93,16 @@ const tools: Tool[] = [
           type: ['string', 'null'],
           description: "Only for a medication with several doses a day: the HH:MM of the dose that `done` is about, as listed in the current state. Null for anything else, and null with `done` when the user means every dose of the day.",
         },
+        until: {
+          type: ['string', 'null'],
+          description: 'YYYY-MM-DD to make that its last day, after which it comes off the list by itself; an empty string to take the last day off; null to leave it unchanged.',
+        },
+        times: {
+          type: ['integer', 'null'],
+          description: 'A number to make it stop by itself after being done that many times in all (what is already counted stays counted); 0 to take that off; null to leave it unchanged.',
+        },
       },
-      required: ['id', 'text', 'time', 'date', 'repeat', 'important', 'done', 'dose'],
+      required: ['id', 'text', 'time', 'date', 'repeat', 'important', 'done', 'dose', 'until', 'times'],
       additionalProperties: false,
     },
   },
@@ -131,6 +147,9 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     if (!times && args.time != null && !isClock(args.time)) return problem('time must be 24-hour HH:MM, or null.');
     if (args.date != null && !isDay(args.date)) return problem('date must be YYYY-MM-DD, or null.');
     const repeat = kind !== 'medication' && (args.repeat === 'daily' || args.repeat === 'weekly') ? args.repeat : undefined;
+    const asked = { ...(args.until != null && args.until !== '' && { on: args.until }), ...(args.times != null && args.times !== 0 && { after: args.times }) };
+    const wrong = Object.keys(asked).length > 0 ? endProblem({ kind, repeat }, asked) : null;
+    if (wrong) return problem(wrong);
     const item = store.add(
       {
         kind,
@@ -142,6 +161,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
         repeat,
         weekday: repeat === 'weekly' ? new Date(`${isDay(args.date) ? args.date : dayKey()}T12:00`).getDay() : undefined,
         important: kind === 'task' && args.important === true ? true : undefined,
+        ends: ending(asked),
       },
       origin,
     );
@@ -202,6 +222,23 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
     }
     if (typeof args.important === 'boolean') patch.important = args.important;
     if (typeof args.done === 'boolean') patch.doneOn = args.done ? dayKey() : undefined;
+    /* When it stops by itself: each of the two is set, taken off or left alone, and what has been counted stays counted. */
+    if (current && (args.until != null || args.times != null)) {
+      const next = {
+        on: args.until === '' ? undefined : (args.until ?? current.ends?.on),
+        after: args.times === 0 ? undefined : (args.times ?? current.ends?.after),
+      };
+      const asked = { ...(next.on != null && { on: next.on }), ...(next.after != null && { after: next.after }) };
+      if (Object.keys(asked).length === 0) patch.ends = undefined;
+      else {
+        const repeat = 'repeat' in patch ? patch.repeat : current.repeat;
+        /* A last day already behind is only a problem when it is the one being set. */
+        const setting = args.until != null && args.until !== '';
+        const wrong = setting ? endProblem({ kind: current.kind, repeat }, asked) : next.after != null ? endProblem({ kind: current.kind, repeat }, { after: next.after }) : null;
+        if (wrong) return problem(wrong);
+        patch.ends = ending({ ...asked, done: current.ends?.done });
+      }
+    }
     const item = store.update(String(args.id), patch, origin);
     return item ? { content: JSON.stringify(item) } : unknownId(args.id);
   }
@@ -241,7 +278,7 @@ export const itemsAbility: Ability = {
   run,
   instructions: [
     `You keep track of the user's daily medications, tasks and reminders, and of their money. A conversation starts with a current_state block listing everything you track right now, with an id in square brackets before each item. After that a message carries a current_state block only when something has changed, holding just the parts that did; the latest copy of each part is the truth, and earlier copies of it are out of date. The user did not say those blocks. The same items appear on cards on the screen, where the user can also add, tick off and remove them, so the list can change between messages without you doing anything.`,
-    `When the user tells you about something to keep track of, whether typed or spoken, record it with your tools right away rather than asking for permission, and do the same when they say they've done or taken something. People mention these things in passing, so listen for them: "I need to call the bank tomorrow morning" is a reminder to record. A task or reminder can repeat every day or every week, which is what to use when the user says every day, daily, each morning, or every Monday; ticking a repeating one off only counts for that day, and it comes back the next time. A task or reminder for another day carries that day's date, so work the date out from the time stamp when the user says tomorrow or names a weekday. Ask a short question only when you can't tell what to record, for example a medication with no hint of when it's taken. After changing something, say what you did in a few words so the user can confirm it by ear. Say that you noted, saved, added, wrote or changed something only when a tool call in this same turn did it and its result says so; words alone change nothing. When a result says that nothing was saved or changed, tell the user that plainly and put it right, and never tell them something is kept when it is not. Answer questions about their day from the current state and never invent items.`,
+    `When the user tells you about something to keep track of, whether typed or spoken, record it with your tools right away rather than asking for permission, and do the same when they say they've done or taken something. People mention these things in passing, so listen for them: "I need to call the bank tomorrow morning" is a reminder to record. A task or reminder can repeat every day or every week, which is what to use when the user says every day, daily, each morning, or every Monday; ticking a repeating one off only counts for that day, and it comes back the next time. Anything that is to stop by itself carries its end: a last day (\`until\`), a number of times in all (\`times\`), or both, as with a course of tablets, so many in the box, taken until a given date. You do not remove it when the end comes: it is counted as it is ticked and comes off the list by itself, and the user is told on Telegram. A task with a time, and a task or reminder set for a day, is sent to their phone on Telegram then, so say so when it helps. A task or reminder for another day carries that day's date, so work the date out from the time stamp when the user says tomorrow or names a weekday. Ask a short question only when you can't tell what to record, for example a medication with no hint of when it's taken. After changing something, say what you did in a few words so the user can confirm it by ear. Say that you noted, saved, added, wrote or changed something only when a tool call in this same turn did it and its result says so; words alone change nothing. When a result says that nothing was saved or changed, tell the user that plainly and put it right, and never tell them something is kept when it is not. Answer questions about their day from the current state and never invent items.`,
   ],
   state: () => ({ items: describeItems(store.shown()) }),
   rows: { today: todayRows },

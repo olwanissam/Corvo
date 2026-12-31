@@ -97,6 +97,10 @@
    "file": "t-doses-unit.mjs"
   },
   {
+   "name": "ends",
+   "file": "t-ends-unit.mjs"
+  },
+  {
    "name": "paused",
    "file": "t-paused-unit.mjs"
   },
@@ -411,6 +415,16 @@
   {
    "name": "doses-phone",
    "file": "t-doses-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "ends-desk",
+   "file": "t-ends-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "ends-phone",
+   "file": "t-ends-page.mjs",
    "part": "phone"
   },
   {

@@ -93,6 +93,8 @@ export interface Settings {
   overLimit: OverLimit;
   /** No reminders on Telegram and no speaking first between these two times; null when there are none. */
   quiet: Quiet | null;
+  /** "HH:MM": when a task or reminder that is set for a day, with no time of its own, is sent on Telegram that day. */
+  dayAt: string;
   background: Record<Background, boolean>;
   /** Which features are joined. One switched off is no part of the assistant until it is switched on again (see abilities.ts). */
   features: Switches;

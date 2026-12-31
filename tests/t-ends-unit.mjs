@@ -1,0 +1,270 @@
+/* Things that stop by themselves (a last day, a number of times), and tasks sent on Telegram on their day. The store, the API, the assistant's tools, the habits, the clock that ends things and the reminders. A pretend Telegram; nothing leaves the machine. */
+import { readFileSync, existsSync } from 'node:fs';
+import { Readable } from 'node:stream';
+const APP = process.env.APP;
+
+let failed = 0;
+const check = (label, ok, detail = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'pass' : 'FAIL'}  ${label}${detail !== '' ? `  [${(typeof detail === 'string' ? detail : JSON.stringify(detail)).replace(/\n/g, ' / ').slice(0, 700)}]` : ''}`);
+};
+const section = (title) => console.log(`\n== ${title}`);
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const until = async (test) => { for (let i = 0; i < 100 && !test(); i++) await wait(30); return test(); };
+
+/* The pretend Telegram. */
+const calls = [];
+const queue = [];
+const strays = [];
+let updateId = 100;
+let messageId = 500;
+globalThis.fetch = async (input, init = {}) => {
+  const url = String(input instanceof Request ? input.url : input);
+  const ok = (result) => new Response(JSON.stringify({ ok: true, result }), { headers: { 'Content-Type': 'application/json' } });
+  if (!url.startsWith('https://api.telegram.org/bottest-token/')) { strays.push(url); return new Response('{}', { status: 500 }); }
+  const method = url.split('/').at(-1);
+  const params = JSON.parse(init.body ?? '{}');
+  if (method === 'getMe') return ok({ username: 'pretend_bot' });
+  if (method === 'getUpdates') {
+    for (let i = 0; i < 10 && queue.length === 0; i++) {
+      if (init.signal?.aborted) throw new DOMException('aborted', 'AbortError');
+      await wait(30);
+    }
+    return ok(queue.splice(0));
+  }
+  calls.push({ method, params });
+  return ok(method === 'sendMessage' ? { message_id: ++messageId, chat: { id: params.chat_id }, text: params.text } : true);
+};
+const sent = () => calls.filter((c) => c.method === 'sendMessage');
+const press = (data, message) => queue.push({ update_id: ++updateId, callback_query: { id: `cb${updateId}`, from: { id: 42 }, data, message: { message_id: message.id, chat: { id: 42 }, text: message.text } } });
+
+const { ending, isOver, hasEnded, endLabel, endSaid, endProblem, ticksOn, describeItems, dayKey, clockKey, minutesLate } = await import(`${APP}/src/core/items.ts`);
+const { store } = await import(`${APP}/server/store.ts`);
+const { activity } = await import(`${APP}/server/activity.ts`);
+const { habits } = await import(`${APP}/server/habits.ts`);
+const { runTool } = await import(`${APP}/server/tools.ts`);
+const { handleApi } = await import(`${APP}/server/api.ts`);
+const { remindCheck, reminderText, sentAt } = await import(`${APP}/server/remind.ts`);
+const { endCheck } = await import(`${APP}/server/ends.ts`);
+const { changeSettings, settings } = await import(`${APP}/server/settings.ts`);
+const telegram = await import(`${APP}/server/telegram.ts`);
+await habits.ready;
+
+/* The middle of today, and the days around it. */
+const NOW = new Date();
+NOW.setHours(14, 30, 20, 0);
+const clock = (hours, minutes = 0) => { const at = new Date(NOW); at.setHours(hours, minutes, 0, 0); return at; };
+const day = (away) => dayKey(new Date(NOW.getTime() + away * 86_400_000));
+const today = day(0);
+const tomorrow = day(1);
+const TOMORROW = new Date(NOW.getTime() + 86_400_000);
+const get = (id) => store.list().find((item) => item.id === id);
+const log = () => (existsSync(`${APP}/data/activity.jsonl`) ? readFileSync(`${APP}/data/activity.jsonl`, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+const run = (name, input) => runTool(name, input, { origin: 'assistant', heard: '', pages: [] });
+const told = [];
+const tell = async (text, extra) => (told.push({ text, extra }), true);
+const ask = async (method, path, body) => {
+  const req = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]), { method, url: path, headers: { 'content-type': 'application/json' }, socket: { remoteAddress: '127.0.0.1' } });
+  const res = { status: 0, chunks: [] };
+  const finished = new Promise((resolve) => (res.done = resolve));
+  res.writeHead = (status) => { res.status = status; return res; };
+  res.setHeader = () => {};
+  res.write = (chunk) => { res.chunks.push(Buffer.from(chunk)); return true; };
+  res.end = (chunk) => { if (chunk !== undefined) res.chunks.push(Buffer.from(chunk)); res.done(); return res; };
+  handleApi(req, res);
+  await finished;
+  return { status: res.status, json: (() => { try { return JSON.parse(Buffer.concat(res.chunks).toString('utf8')); } catch { return null; } })() };
+};
+
+section('what an ending comes to');
+check('a last day, a number of times, or both are kept', JSON.stringify(ending({ on: tomorrow })) === JSON.stringify({ on: tomorrow }) && JSON.stringify(ending({ after: 20 })) === '{"after":20,"done":0}' && JSON.stringify(ending({ on: tomorrow, after: 20, done: 7 })) === JSON.stringify({ on: tomorrow, after: 20, done: 7 }));
+check('what says nothing is no ending', [null, {}, { on: 'soon' }, { after: 0 }, { after: 2.5 }, { after: 5000 }, { done: 3 }, 'x'].every((value) => ending(value) === undefined));
+check('it is over once its last day is behind, and not on that day', isOver({ ends: { on: today } }, tomorrow) && !isOver({ ends: { on: today } }, today) && !isOver({}, tomorrow));
+check('and once it has been done as often as it was for', isOver({ ends: { after: 3, done: 3 } }) && !isOver({ ends: { after: 3, done: 2 } }));
+const counted = { id: 'c1', kind: 'reminder', text: 'x', repeat: 'daily', doneOn: today, ends: { after: 3, done: 3 } };
+check('one done as often as it was for stays through the day of its last tick, and goes the day after', !hasEnded(counted, today) && hasEnded(counted, tomorrow));
+check('one past its last day goes at once, ticked or not', hasEnded({ ...counted, ends: { on: day(-1) } }, today));
+check('the ticks of a day: one for each dose taken, else one or none', ticksOn({ id: 'm', kind: 'medication', text: 'x', doses: [{ time: '08:00', doneOn: today }, { time: '20:00' }] }, today) === 1 && ticksOn(counted, today) === 1 && ticksOn(counted, tomorrow) === 0);
+check('in a few words for a card', endLabel({ after: 20, done: 7 }) === '7 of 20' && /^7 of 20, until \d+ \w{3}$/.test(endLabel({ after: 20, done: 7, on: tomorrow })) && endLabel(undefined) === '', endLabel({ after: 20, done: 7, on: tomorrow }));
+check('and as a clause for the assistant', endSaid({ after: 20, done: 7, on: tomorrow }) === `after 20 times (7 done so far), or after ${tomorrow}`);
+check('a number of times needs something that comes back', /Only something that comes back/.test(endProblem({ kind: 'task' }, { after: 3 })) && endProblem({ kind: 'task', repeat: 'daily' }, { after: 3 }) === null && endProblem({ kind: 'medication' }, { after: 3 }) === null);
+check('a last day must be today or later, and something must be asked', /today or later/.test(endProblem({ kind: 'task' }, { on: day(-1) })) && endProblem({ kind: 'task' }, { on: today }) === null && /needs a last day/.test(endProblem({ kind: 'task' }, {})));
+
+section('a course counted as it is taken');
+const course = store.add({ kind: 'medication', text: 'Course tablets', times: ['08:00', '14:00', '20:00'], ends: ending({ after: 2, on: day(3) }) }, 'assistant');
+check('it is added with its end, and the log says so', course.ends.after === 2 && course.ends.done === 0 && /^Added the medication "Course tablets".*to end by itself after 2 times, or after /.test(log().at(-1).text), log().at(-1).text);
+check('the assistant is told when it ends', describeItems(store.list()).includes(`ends by itself after 2 times (0 done so far), or after ${day(3)}`), describeItems(store.list()));
+store.tick(course.id, '08:00', true, 'screen');
+check('a dose ticked is one counted', get(course.id).ends.done === 1);
+store.tick(course.id, '08:00', false, 'screen');
+check('and one unticked is taken back', get(course.id).ends.done === 0);
+store.tick(course.id, '08:00', true, 'screen');
+check('nothing is said while there is more to take', (await endCheck(tell, NOW)).told.length === 0 && told.length === 0);
+store.tick(course.id, '14:00', true, 'telegram');
+check('with the last one ticked it is over, and still on the list today', get(course.id).ends.done === 2 && isOver(get(course.id)) && !hasEnded(get(course.id), today));
+check('the dose that is left is not sent, and not counted late', sentAt({ ...get(course.id), time: '20:00', doneOn: undefined }, '09:00', clock(20, 1)) === null && (await remindCheck(tell, clock(20, 1))).length === 0 && minutesLate({ ...get(course.id), time: '20:00', doneOn: undefined }, clock(20, 1)) === null);
+check('the assistant is told that the end has come', describeItems(store.list()).includes('which has come: it comes off the list when today is over'));
+let out = await endCheck(tell, NOW);
+check('the user is told on Telegram that it was the last', out.told.length === 1 && told.at(-1).text === 'That was the last of your Course tablets: 2 of 2 doses done. It comes off your list when today is over.' && out.ended.length === 0, told.at(-1)?.text);
+out = await endCheck(tell, new Date(NOW.getTime() + 20_000));
+check('once', out.told.length === 0 && told.length === 1);
+check('what was said is kept in data/ending.json', JSON.parse(readFileSync(`${APP}/data/ending.json`, 'utf8'))[`${course.id} done`] === '2');
+out = await endCheck(tell, TOMORROW);
+check('the next day it is off the list', out.ended.join() === 'Course tablets' && !get(course.id));
+const ended = log().findLast((entry) => /^Ended/.test(entry.text));
+check('the log says why, as work done in the background', ended.text === 'Ended the medication "Course tablets": it was for 2 times, and they are done' && ended.by === 'review' && ended.undo.how === 'item-ended', JSON.stringify(ended));
+check('it is in the recycle bin', activity.bin().some((entry) => entry.text === 'Course tablets' && entry.kind === 'medication'));
+check('and what was kept of it in data/ending.json is gone', JSON.parse(readFileSync(`${APP}/data/ending.json`, 'utf8'))[`${course.id} done`] === undefined);
+const undone = await activity.undo([ended.id]);
+check('put back, it has no end, so it does not go again', undone.undone.length === 1 && get(course.id) && get(course.id).ends === undefined && (await endCheck(tell, TOMORROW)).ended.length === 0 && Boolean(get(course.id)), JSON.stringify(undone));
+store.remove(course.id, 'screen');
+
+section('a last day');
+changeSettings({ dayAt: '09:00', quiet: null });
+const seedlings = store.add({ kind: 'reminder', text: 'Water the seedlings', time: '07:00', repeat: 'daily', ends: ending({ on: today }) }, 'assistant');
+told.length = 0;
+check('before the hour for the day nothing is said', (await endCheck(tell, clock(8, 30))).told.length === 0);
+out = await endCheck(tell, clock(9, 30));
+check('at that hour the user is told it is the last day', out.told.length === 1 && told[0].text === 'Today is the last day for the reminder "Water the seedlings". It comes off your list after today.' && out.ended.length === 0, told[0]?.text);
+check('once, and it stays on the list all that day', (await endCheck(tell, clock(23, 50))).told.length === 0 && Boolean(get(seedlings.id)));
+out = await endCheck(tell, TOMORROW);
+check('the day after it is taken off, and the log says until when', out.ended.join() === 'Water the seedlings' && !get(seedlings.id) && /^Ended the reminder "Water the seedlings": it was to run until /.test(log().findLast((entry) => /^Ended/.test(entry.text)).text));
+changeSettings({ quiet: { from: '08:00', to: '11:00' } });
+const stretch = store.add({ kind: 'reminder', text: 'Morning stretch', repeat: 'daily', ends: ending({ on: today }) }, 'assistant');
+told.length = 0;
+check('in quiet hours the last day waits', (await endCheck(tell, clock(9, 30))).told.length === 0);
+check('and is said when they end', (await endCheck(tell, clock(11, 1))).told.length === 1 && /last day for the reminder "Morning stretch"/.test(told[0].text));
+changeSettings({ quiet: null });
+check('with no chat to send to, nothing is marked and the next check tries again', (store.update(stretch.id, { ends: ending({ on: today, after: 1 }), doneOn: today }, 'screen'), (await endCheck(async () => false, NOW)).told.length === 0) && (await endCheck(tell, NOW)).told.length === 1);
+store.remove(stretch.id, 'screen');
+
+section('through the assistant');
+let made = await run('add_item', { kind: 'medication', text: 'Short course', time: '08:00, 14:00, 20:00', date: null, repeat: 'none', important: null, until: day(6), times: 20 });
+let item = JSON.parse(made.content.split('\n')[0]);
+check('a course is one item with its doses, its number and its last day', item.doses.length === 3 && item.ends.after === 20 && item.ends.on === day(6) && item.ends.done === 0, made.content);
+made = await run('add_item', { kind: 'task', text: 'Renew the pass', time: null, date: null, repeat: 'none', important: null, until: null, times: 5 });
+check('a one-off cannot end after a number of times, and is told why', made.is_error === true && /Only something that comes back/.test(made.content), JSON.stringify(made));
+made = await run('add_item', { kind: 'reminder', text: 'Stretch', time: '07:30', date: null, repeat: 'daily', important: null, until: day(-2), times: null });
+check('nor can a last day be behind', made.is_error === true && /today or later/.test(made.content));
+made = await run('add_item', { kind: 'reminder', text: 'Stretch', time: '07:30', date: null, repeat: 'daily', important: null, until: null, times: null });
+const stretchId = JSON.parse(made.content.split('\n')[0]).id;
+check('with neither it goes on until it is removed', get(stretchId).ends === undefined);
+const same = { id: stretchId, text: null, time: null, date: null, repeat: 'unchanged', important: null, done: null, dose: null, until: null, times: null };
+await run('update_item', { ...same, times: 10 });
+check('update_item sets a number of times', get(stretchId).ends.after === 10 && get(stretchId).ends.on === undefined && /Set the reminder "Stretch" to end by itself after 10 times/.test(log().at(-1).text), log().at(-1).text);
+await run('update_item', { ...same, done: true });
+await run('update_item', { ...same, until: day(9) });
+check('a last day is added beside it, and what was counted stays', get(stretchId).ends.on === day(9) && get(stretchId).ends.after === 10 && get(stretchId).ends.done === 1, JSON.stringify(get(stretchId).ends));
+await run('update_item', { ...same, times: 0 });
+check('0 takes the number off and leaves the day', get(stretchId).ends.after === undefined && get(stretchId).ends.on === day(9));
+await run('update_item', { ...same, until: '' });
+check('an empty day takes that off too, and the log says it goes on', get(stretchId).ends === undefined && /Took the end off the reminder "Stretch"/.test(log().at(-1).text), log().at(-1).text);
+made = await run('update_item', { ...same, until: 'soon' });
+check('a day that is not one is refused', made.is_error === true);
+
+section('from the cards');
+let answer = await ask('PATCH', `/api/items/${item.id}`, { ends: { after: 12 } });
+check('the card sets an end', answer.status === 200 && get(item.id).ends.after === 12 && get(item.id).ends.on === undefined, JSON.stringify(answer));
+store.tick(item.id, '08:00', true, 'screen');
+answer = await ask('PATCH', `/api/items/${item.id}`, { ends: { after: 15, on: day(4), done: 99 } });
+check('what was counted is the server\'s own and stays, whatever is sent', get(item.id).ends.done === 1 && get(item.id).ends.after === 15 && get(item.id).ends.on === day(4), JSON.stringify(get(item.id).ends));
+check('an end that says nothing, or lies behind, is refused', (await ask('PATCH', `/api/items/${item.id}`, { ends: {} })).status === 400 && (await ask('PATCH', `/api/items/${item.id}`, { ends: { on: day(-1) } })).status === 400 && (await ask('PATCH', `/api/items/${item.id}`, { ends: { after: -3 } })).status === 400);
+const once = store.add({ kind: 'task', text: 'A one-off' }, 'screen');
+check('and so is a number of times for a one-off', (await ask('PATCH', `/api/items/${once.id}`, { ends: { after: 3 } })).status === 400);
+check('null takes the end off', (await ask('PATCH', `/api/items/${item.id}`, { ends: null })).status === 200 && get(item.id).ends === undefined);
+check('the items are handed to the page with their ends', (await ask('PATCH', `/api/items/${item.id}`, { ends: { after: 4 } })).status === 200 && (await ask('GET', '/api/items')).json.find((entry) => entry.id === item.id).ends.after === 4);
+store.remove(once.id, 'screen');
+store.remove(item.id, 'screen');
+store.remove(stretchId, 'screen');
+
+section('a habit that stops by itself');
+made = await run('set_habit', { name: 'Cold showers', days_a_week: 7, icon: 'star', times: 1, until: day(5) });
+const habitId = /\[([0-9a-f]+)\]/.exec(made.content)[1];
+check('a habit takes a number of days and a last day', habits.get().habits.find((habit) => habit.id === habitId).ends.after === 1 && habits.endings().find((entry) => entry.id === habitId).ends.done === 0, made.content);
+check('the assistant is told of it', /Cold showers: .*ends by itself after 1 day done \(0 so far\), or after /.test(habits.describe()), habits.describe());
+told.length = 0;
+habits.mark(habitId, { day: day(-1), done: true }, 'screen');
+check('a day before the number was set does not count', habits.endings().find((entry) => entry.id === habitId).ends.done === 0 && (await endCheck(tell, NOW)).told.length === 0);
+habits.mark(habitId, { done: true }, 'screen');
+out = await endCheck(tell, NOW);
+check('done as many days as it was for, the user is told', out.told.length === 1 && told[0].text === 'That was the last of your habit Cold showers: 1 of 1 days done. It comes off your habits when today is over.' && out.ended.length === 0, told[0]?.text);
+out = await endCheck(tell, TOMORROW);
+check('the day after it is no longer tracked', out.ended.join() === 'Cold showers' && !habits.get().habits.some((habit) => habit.id === habitId));
+const stopped = log().findLast((entry) => /^Stopped tracking/.test(entry.text));
+check('the log says why', stopped.text === 'Stopped tracking the habit Cold showers: it was for 1 day, and they are done' && stopped.by === 'review', stopped.text);
+await activity.undo([stopped.id]);
+const back = habits.get().habits.find((habit) => habit.id === habitId);
+check('put back, it has its days and no end', Boolean(back) && back.ends === undefined && habits.get().done[habitId].includes(today) && (await endCheck(tell, TOMORROW)).ended.length === 0);
+habits.change(habitId, { until: today });
+told.length = 0;
+check('a habit on its last day is said so in the morning', (await endCheck(tell, clock(9, 30))).told.length === 1 && told[0].text === 'Today is the last day for your habit Cold showers. It comes off your habits after today.', told[0]?.text);
+check('and goes the day after', (await endCheck(tell, TOMORROW)).ended.join() === 'Cold showers');
+let refused = '';
+try { habits.add({ name: 'Reading', until: day(-3) }); } catch (error) { refused = error.message; }
+check('a last day behind is refused', /today or later/.test(refused), refused);
+const reading = habits.add({ name: 'Reading', times: 30 });
+check('taking the number off leaves it tracked for good', habits.change(reading.id, { times: null }).ends === undefined);
+answer = await ask('PUT', `/api/habits/${reading.id}`, { times: 12, until: day(20) });
+check('the Habits screen sets both', answer.status === 200 && answer.json.ends.after === 12 && answer.json.ends.on === day(20) && answer.json.ends.from === dayKey(), JSON.stringify(answer.json));
+habits.remove(reading.id);
+
+section('tasks on Telegram');
+changeSettings({ dayAt: '14:00' });
+check('the hour for the day is a setting, and must be a time', settings().dayAt === '14:00' && changeSettings({ dayAt: 'noon' }).ok === false && settings().dayAt === '14:00');
+const timed = store.add({ kind: 'task', text: 'Ring the landlord', time: clockKey(NOW) }, 'screen');
+const dated = store.add({ kind: 'task', text: 'Stop the course', date: today }, 'screen');
+const loose = store.add({ kind: 'task', text: 'Sort the shelf' }, 'screen');
+const daily = store.add({ kind: 'reminder', text: 'Drink water', repeat: 'daily' }, 'screen');
+const weekly = store.add({ kind: 'reminder', text: 'Bins out', repeat: 'weekly', weekday: NOW.getDay() }, 'screen');
+const otherWeekday = store.add({ kind: 'task', text: 'Call home', repeat: 'weekly', weekday: (NOW.getDay() + 3) % 7 }, 'screen');
+const later = store.add({ kind: 'task', text: 'Pay the rent', date: tomorrow }, 'screen');
+check('a task with a time is sent at that time; one for a day, at the hour for the day', sentAt(timed, '14:00', NOW) === clockKey(NOW) && sentAt(dated, '14:00', NOW) === '14:00' && sentAt(weekly, '14:00', NOW) === '14:00');
+check('one with no day, one that comes back every day, and one for another day are not sent', [loose, daily, otherWeekday, later].every((entry) => sentAt(entry, '14:00', NOW) === null));
+told.length = 0;
+check('before the hour for the day nothing for the day is sent', (await remindCheck(tell, clock(13, 50))).length === 0);
+out = await remindCheck(tell, NOW);
+check('at their time the three are sent, and nothing else', out.map((entry) => entry.text).sort().join() === 'Bins out,Ring the landlord,Stop the course', out.map((entry) => entry.text).join());
+const saying = (words) => told.find((entry) => entry.text.includes(words));
+check('a task with a time is worded with it', saying('Ring the landlord').text === `It's ${clockKey(NOW)}. On your list: Ring the landlord.`, saying('Ring the landlord')?.text);
+check('one for the day says it is for today', saying('Stop the course').text === 'On your list for today: Stop the course.' && saying('Bins out').text === 'On your list for today: Bins out.' && reminderText(dated, 300) === 'On your list for today: Stop the course.');
+check('each carries its Done button', told.every((entry) => /^[0-9a-f]{8}:\d{4}-\d{2}-\d{2}$/.test(entry.extra.done)));
+check('the next check sends nothing again', (await remindCheck(tell, new Date(NOW.getTime() + 20_000))).length === 0);
+const evening = store.add({ kind: 'task', text: 'Post the parcel', date: today }, 'assistant');
+out = await remindCheck(tell, clock(20, 15));
+check('one put on today late in the day is still sent, hours after the hour for the day', out.length === 1 && out[0].id === evening.id);
+store.update(later.id, { date: undefined, doneOn: undefined }, 'screen');
+check('one ticked off is not sent', (store.update(evening.id, { doneOn: today }, 'screen'), sentAt(get(evening.id), '14:00', NOW)) === null);
+
+section('through the bot: Done under a task');
+process.env.TELEGRAM_BOT_TOKEN = 'test-token';
+process.env.TELEGRAM_CHAT_ID = '42';
+const stopBot = telegram.startTelegram();
+await wait(100);
+const real = new Date();
+const realTask = store.add({ kind: 'task', text: 'Sign the form', time: clockKey(real) }, 'screen');
+calls.length = 0;
+/* Whatever else is on the list by the real clock, this one is due now. */
+await remindCheck();
+const message = sent().find((entry) => entry.params.text.includes('Sign the form'));
+const button = message?.params.reply_markup?.inline_keyboard?.[0]?.[0];
+check('the task goes to the linked chat with a Done button', message?.params.chat_id === 42 && button?.text === 'Done' && button.callback_data === `done:${realTask.id}:${dayKey()}`, JSON.stringify(sent().map((entry) => entry.params.text)));
+calls.length = 0;
+press(button.callback_data, { id: 777, text: message.params.text });
+await until(() => calls.some((call) => call.method === 'editMessageText'));
+check('pressing Done ticks the task off', get(realTask.id)?.doneOn === dayKey() && calls.find((call) => call.method === 'answerCallbackQuery')?.params.text === 'Ticked off.');
+const repeating = store.add({ kind: 'reminder', text: 'Last of the drops', time: clockKey(real), repeat: 'daily', ends: ending({ after: 1 }) }, 'screen');
+calls.length = 0;
+await remindCheck();
+const drops = sent().find((entry) => entry.params.text.includes('Last of the drops'));
+press(drops.params.reply_markup.inline_keyboard[0][0].callback_data, { id: 778, text: drops.params.text });
+await until(() => get(repeating.id)?.doneOn === dayKey());
+check('a tick from Telegram counts towards the end', get(repeating.id).ends.done === 1 && isOver(get(repeating.id)));
+calls.length = 0;
+out = await endCheck();
+check('and the bot says that it was the last, with no button under it', out.told.length === 1 && sent().at(-1).params.text === 'That was the last of the reminder "Last of the drops": 1 of 1 times done. It comes off your list when today is over.' && !sent().at(-1).params.reply_markup, sent().at(-1)?.params.text);
+stopBot();
+await wait(100);
+check('nothing went anywhere but the pretend Telegram', strays.length === 0, strays.join());
+
+console.log(`\n${failed === 0 ? 'ALL PASS' : `${failed} FAILED`}`);
+process.exit(failed === 0 ? 0 : 1);

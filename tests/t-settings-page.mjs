@@ -200,7 +200,7 @@ try {
     check('the server refuses what is not a model, or not a kind of work', refused[0] === 400 && /cannot be picked|not one that can be picked/.test(refused[1]) && unknown === 400 && (await kept(b)).chat === null, [refused, unknown]);
 
     let r = await restWhen(b, (now) => 'review' in now.rows);
-    check('the screen in full: look, personality, voice, models, spending, quiet hours, background work and your data', r.titles.join(', ') === 'Look, Personality, Voice, Models, Spending, Quiet hours, Features, Background work, Your data', r.titles);
+    check('the screen in full: look, personality, voice, models, spending, quiet hours, background work and your data', r.titles.join(', ') === 'Look, Personality, Voice, Models, Spending, Reminders and quiet hours, Features, Background work, Your data', r.titles);
     check('every row is inside the panel', Object.values(r.rows).every((entry) => entry.inside), Object.entries(r.rows).filter(([, entry]) => !entry.inside).map(([name]) => name));
 
     await scrollTo(b, '.settings .row[data-setting=text]');

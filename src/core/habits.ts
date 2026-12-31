@@ -44,7 +44,8 @@ serverEvents.addEventListener('habits', () => void refresh());
 serverEvents.addEventListener('features', () => void refresh());
 serverEvents.addEventListener('open', () => void refresh());
 
-export type HabitPatch = Partial<Pick<Habit, 'name' | 'icon' | 'target'>> & { item?: string | null; practice?: boolean };
+/** `until` is its last day and `times` the days it is to be done on before it stops by itself; null takes either off. */
+export type HabitPatch = Partial<Pick<Habit, 'name' | 'icon' | 'target'>> & { item?: string | null; practice?: boolean; until?: string | null; times?: number | null };
 
 export const habits = {
   /** Null until they have been loaded for the first time. */

@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HABIT_ICONS, HABIT_SOURCES, MOST_HABITS, dayKey, isDay, type Habit, type HabitIcon, type HabitSource, type Habits, type Origin } from '../src/core/items.ts';
+import { HABIT_ICONS, HABIT_SOURCES, MOST_HABITS, MOST_TIMES, dayKey, isDay, isOver, type Ending, type Habit, type HabitIcon, type HabitSource, type Habits, type Origin } from '../src/core/items.ts';
 import { habitPartId } from '../src/core/sections.ts';
-import { habitNow, habitWords, weeksBefore, type HabitNow } from '../src/core/strength.ts';
+import { habitDays, habitEnding, habitNow, habitWords, weeksBefore, type HabitNow } from '../src/core/strength.ts';
 import { dayAfter } from '../src/core/vitality.ts';
 import { activity } from './activity.ts';
 import { health } from './health.ts';
@@ -153,8 +153,26 @@ function checked(raw: Record<string, unknown>, current?: Habit): Omit<Habit, 'id
     if (raw.practice && source !== 'own') throw new HabitError('Only a habit with days of its own can count practice on the Guitar screen.');
     practice = raw.practice ? 'guitar' : undefined;
   }
-  return { name, icon, source, target, ...(item && { item }), ...(practice && { practice }) };
+  /* When it stops by itself: `until` a last day, `times` a number of days done, counted from the day that number is set. Null, '' or 0 takes that one off. */
+  let ends = current?.ends ? { ...current.ends } : {};
+  if (raw.until !== undefined) {
+    if (raw.until === null || raw.until === '') delete ends.on;
+    else if (!isDay(raw.until) || raw.until < dayKey()) throw new HabitError('The last day must be YYYY-MM-DD, today or later.');
+    else ends.on = raw.until;
+  }
+  if (raw.times !== undefined) {
+    if (raw.times === null || raw.times === 0 || raw.times === '') ends = { ...(ends.on && { on: ends.on }) };
+    else if (typeof raw.times !== 'number' || !Number.isInteger(raw.times) || raw.times < 1 || raw.times > MOST_TIMES) throw new HabitError(`The number of days to do it is a whole number from 1 to ${MOST_TIMES}.`);
+    else if (raw.times !== ends.after) ends = { ...(ends.on && { on: ends.on }), after: raw.times, from: ends.from ?? dayKey() };
+  }
+  return { name, icon, source, target, ...(item && { item }), ...(practice && { practice }), ...((ends.on || ends.after) && { ends }) };
 }
+
+/** A habit's ending with how far along it is. Undefined when it has none. */
+const endOf = (habit: Habit): Ending | undefined => habitEnding(habit, habitDays(habit, state, health.get()));
+/** An ending in words: "after 30 days done (12 so far)", "after Mon, 4 Jan", or both. */
+const endWords = (ends: Ending, counted = true) =>
+  [ends.after !== undefined && `after ${ends.after} ${ends.after === 1 ? 'day' : 'days'} done${counted ? ` (${ends.done ?? 0} so far)` : ''}`, ends.on !== undefined && `after ${new Date(`${ends.on}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`].filter(Boolean).join(', or ');
 
 /* Taking a change back. */
 activity.undoable('habit-added', ({ id }) => {
@@ -218,6 +236,7 @@ export const habits = {
       habit.icon !== before.icon && `icon ${habit.icon}`,
       habit.item !== before.item && (habit.item ? `counts when "${store.list().find((item) => item.id === habit.item)?.text ?? 'its reminder'}" is ticked` : 'no longer tied to a reminder'),
       habit.practice !== before.practice && (habit.practice ? 'counts practice on the Guitar screen' : 'no longer counts practice on the Guitar screen'),
+      `${habit.ends?.on}/${habit.ends?.after}` !== `${before.ends?.on}/${before.ends?.after}` && (habit.ends ? `ends by itself ${endWords(habit.ends, false)}` : 'no longer ends by itself'),
     ].filter(Boolean);
     save({ ...state, habits: state.habits.map((other) => (other.id === id ? habit : other)) });
     /* A newly tied reminder that is already ticked today counts from now. */
@@ -235,6 +254,40 @@ export const habits = {
     save({ habits: state.habits.filter((other) => other.id !== id), done });
     activity.note({ where: { screen: 'habits' }, area: 'habit', text: `Stopped tracking the habit ${habit.name}`, undo: { how: 'habit-removed', habit, days, at } });
     return habit;
+  },
+
+  /** The habits that end by themselves, each with how far along it is. */
+  endings(): { id: string; name: string; ends: Ending }[] {
+    return visible().flatMap((habit) => {
+      const ends = endOf(habit);
+      return ends ? [{ id: habit.id, name: habit.name, ends }] : [];
+    });
+  },
+
+  /**
+   * Stop tracking every habit whose end has come, and hand them back. One
+   * whose last day is behind goes; one done on as many days as it was for
+   * stays through the day of the last of them, like an item (see `hasEnded`
+   * in items.ts). It goes to the recycle bin, from where it comes back
+   * without its end.
+   */
+  endOver(today = dayKey()): Habit[] {
+    const over = state.habits.filter((habit) => {
+      const ends = endOf(habit);
+      if (!ends || !isOver({ ends }, today)) return false;
+      if (ends.on !== undefined && today > ends.on) return true;
+      return ([...habitDays(habit, state, health.get())].sort().at(-1) ?? '') < today;
+    });
+    for (const habit of over) {
+      const ends = endOf(habit)!;
+      const { [habit.id]: days = [], ...done } = state.done;
+      const at = state.habits.indexOf(habit);
+      save({ habits: state.habits.filter((other) => other.id !== habit.id), done });
+      const why = ends.on !== undefined && today > ends.on ? `it was to run until ${new Date(`${ends.on}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}` : `it was for ${ends.after} ${ends.after === 1 ? 'day' : 'days'}, and they are done`;
+      const { ends: _over, ...open } = habit;
+      activity.note({ where: { screen: 'habits' }, area: 'habit', by: 'review', text: `Stopped tracking the habit ${habit.name}: ${why}`, undo: { how: 'habit-removed', habit: open, days, at } });
+    }
+    return over;
   },
 
   /**
@@ -286,7 +339,8 @@ export const habits = {
     return `Habits, with ids (log_habit marks one done when the user says they did it):\n${visible()
       .map((habit) => {
         const now = stands(habit);
-        return `- [${habit.id}] ${habit.name}: ${habitWords(now)}${habit.source === 'own' ? '' : ` (counted from ${fromLog(habit)} in the health log)`}`;
+        const ends = endOf(habit);
+        return `- [${habit.id}] ${habit.name}: ${habitWords(now)}${habit.source === 'own' ? '' : ` (counted from ${fromLog(habit)} in the health log)`}${ends ? `; ends by itself ${endWords(ends)}` : ''}`;
       })
       .join('\n')}`;
   },
@@ -303,7 +357,8 @@ export const habits = {
         about:
           `${habit.name} [${habit.id}], aimed for ${aWeek(now.target)}: ${habitWords(now)}. The four weeks before this one, oldest first: ${before.join(', ')} days. Tracked since ${now.since}. ` +
           (habit.source === 'own' ? (tied ? `Ticking the ${tied.kind} "${tied.text}" counts as doing it.` : 'Marked day by day.') : `Counted from ${fromLog(habit)} in the health log.`) +
-          (habit.practice ? ' A day with five minutes of practice on the Guitar screen counts too.' : ''),
+          (habit.practice ? ' A day with five minutes of practice on the Guitar screen counts too.' : '') +
+          (endOf(habit) ? ` It ends by itself ${endWords(endOf(habit)!)}.` : ''),
       };
     });
   },

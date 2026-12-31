@@ -36,6 +36,8 @@ const tools: Tool[] = [
         counts: { type: 'string', enum: [...HABIT_SOURCES] },
         item_id: { type: ['string', 'null'] },
         guitar_practice: { type: 'boolean', description: 'True makes a day with five minutes of practice on the Guitar screen count as a day done; false stops that.' },
+        until: { type: ['string', 'null'], description: 'For a habit that is to stop by itself: its last day as YYYY-MM-DD ("track cold showers until the end of January"). After that day it stops being tracked. Null takes the last day off. Leave out otherwise.' },
+        times: { type: ['integer', 'null'], description: 'For a habit that is to stop by itself after being done on a number of days, counted from the day the number is first set ("do it thirty times and then stop"). Null or 0 takes that off. Leave out otherwise.' },
         remove: { type: 'boolean' },
       },
       additionalProperties: false,
@@ -65,7 +67,7 @@ async function run(name: string, args: Record<string, unknown>, turn: Turn): Pro
         const removed = id ? habits.remove(id) : null;
         return removed ? { content: `${removed.name} is no longer tracked. Its ring is gone from the screen.` } : problem(`No habit has the id ${JSON.stringify(args.id)}. The current state lists the habits with their ids.`);
       }
-      const given = { name: args.name, icon: args.icon, target: args.days_a_week, source: args.counts, item: args.item_id, practice: args.guitar_practice ?? undefined };
+      const given = { name: args.name, icon: args.icon, target: args.days_a_week, source: args.counts, item: args.item_id, practice: args.guitar_practice ?? undefined, until: args.until, times: args.times };
       const habit = id ? habits.change(id, given) : habits.add(given);
       return { content: `${id ? 'Changed' : 'Now tracking'} [${habit.id}] ${habit.name}: ${habitWords(habits.now(habit.id))}. ${id ? '' : 'Its ring is on the screen beside the heart, and its calendar is on the Habits screen.'}`.trim() };
     } catch (error) {

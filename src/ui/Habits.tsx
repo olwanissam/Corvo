@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNo
 import { ASSISTANT_NAME } from '../config';
 import { habits, type HabitPatch } from '../core/habits';
 import { health } from '../core/health';
-import { HABIT_ICONS, MOST_HABITS, dayKey, type HabitIcon, type HabitSource } from '../core/items';
+import { HABIT_ICONS, MOST_HABITS, MOST_TIMES, dayKey, endLabel, type HabitIcon, type HabitSource } from '../core/items';
 import { knowledge } from '../core/knowledge';
 import { habitPartId } from '../core/sections';
 import { session } from '../core/session';
@@ -216,6 +216,29 @@ function Edit({ now, send }: { now: HabitNow; send: (work: Promise<string | null
             <span>Counts practice on the Guitar screen</span>
           </label>
         )}
+        {/* Either may be left empty: with both empty it is tracked until it is removed. */}
+        <label>
+          <span>Stop after</span>
+          <input
+            key={`after-${habit.ends?.after ?? ''}`}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MOST_TIMES}
+            defaultValue={habit.ends?.after ?? ''}
+            placeholder="days done"
+            aria-label={`How many days ${habit.name} is to be done before it stops`}
+            onBlur={(event) => {
+              const typed = event.target.value.trim() === '' ? null : Number(event.target.value);
+              if (typed !== (habit.ends?.after ?? null)) void change({ times: typed });
+            }}
+            onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+          />
+        </label>
+        <label>
+          <span>Last day</span>
+          <input type="date" min={dayKey()} value={habit.ends?.on ?? ''} aria-label={`Last day of ${habit.name}`} onChange={(event) => void change({ until: event.target.value || null })} />
+        </label>
       </div>
       <div className="icons" role="radiogroup" aria-label="Picture">
         {HABIT_ICONS.map((icon) => (
@@ -276,6 +299,11 @@ function HabitPanel({ now, today }: { now: HabitNow; today: string }) {
         </b>
       </div>
       <Calendar now={now} today={today} mark={own ? (day, done) => void send(habits.mark(habit.id, day, done)) : undefined} />
+      {now.ends && (
+        <p className="quiet ends-note" data-ends="">
+          Stops by itself: {endLabel(now.ends).replace(/^(\d+ of \d+)/, '$1 days')}.
+        </p>
+      )}
       <p className="quiet">
         {own
           ? tied

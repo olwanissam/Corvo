@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { WEEKDAYS, clockTimes, dayKey, dosesOf, isClock, isDay, settled, timesInWords, type Change, type Dose, type Item, type Kind, type Origin, type Repeat } from '../src/core/items.ts';
+import { WEEKDAYS, clockTimes, dayKey, dosesOf, ending, hasEnded, isClock, isDay, settled, ticksOn, timesInWords, type Change, type Dose, type Ending, type Item, type Kind, type Origin, type Repeat } from '../src/core/items.ts';
 import { activity, clip } from './activity.ts';
 import { synced } from './synced.ts';
 
@@ -25,8 +25,11 @@ interface Row {
   weekday?: number | null;
   /* Only sent once some medication has several doses, so the table works before migration 0008 has been run. */
   doses?: unknown;
+  /* Only sent once some item ends by itself, so the table works before migration 0009 has been run. */
+  ends?: unknown;
 }
 
+const anyEnds = (): boolean => items.get().some((item) => item.ends);
 const anyRepeats = (): boolean => items.get().some((item) => item.repeat);
 const anyDoses = (): boolean => items.get().some((item) => item.doses);
 
@@ -52,6 +55,7 @@ const items = synced<Item, Row>({
     announced_on: item.announcedOn ?? null,
     ...(anyRepeats() && { repeat: item.repeat ?? null, weekday: item.weekday ?? null }),
     ...(anyDoses() && { doses: item.doses ?? null }),
+    ...(anyEnds() && { ends: item.ends ?? null }),
   }),
   fromRow: (row) =>
     settled({
@@ -66,6 +70,7 @@ const items = synced<Item, Row>({
       ...((row.repeat === 'daily' || row.repeat === 'weekly') && { repeat: row.repeat }),
       ...(row.repeat === 'weekly' && typeof row.weekday === 'number' && { weekday: row.weekday }),
       ...(readDoses(row.doses).length > 1 && { doses: readDoses(row.doses) }),
+      ...(ending(row.ends) && { ends: ending(row.ends) }),
     }),
 });
 
@@ -74,7 +79,7 @@ function save(next: Item[], change: Change) {
   listeners.forEach((listener) => listener(change));
 }
 
-export type ItemPatch = Partial<Pick<Item, 'text' | 'time' | 'date' | 'repeat' | 'weekday' | 'important' | 'doneOn' | 'announcedOn' | 'doses'>>;
+export type ItemPatch = Partial<Pick<Item, 'text' | 'time' | 'date' | 'repeat' | 'weekday' | 'important' | 'doneOn' | 'announcedOn' | 'doses' | 'ends'>>;
 
 /* For the activity log. */
 const named = (item: Item) => `the ${item.kind} "${clip(item.text, 100)}"`;
@@ -107,7 +112,30 @@ function describeChange(before: Item, after: Item) {
   }
   if (Boolean(before.important) !== Boolean(after.important)) said.push(`${after.important ? 'Starred' : 'Unstarred'} ${named(after)}`);
   if (when(before) !== when(after)) said.push(when(after) ? `Changed ${named(after)}: now ${when(after)}` : `Took the day and time off ${named(after)}`);
+  /* When it is to end, not how far along it is: that is said by the ticks. */
+  const end = (item: Item) => `${item.ends?.on ?? ''}/${item.ends?.after ?? ''}`;
+  if (end(before) !== end(after)) said.push(after.ends ? `Set ${named(after)} to end by itself ${endWords(after.ends)}` : `Took the end off ${named(after)}: it goes on until it is removed`);
   return said.join('; ');
+}
+
+/** An ending for the log: "after 20 times", "after Mon, 4 Jan", or both. */
+const endWords = (ends: Ending) => [ends.after !== undefined && `after ${ends.after} ${ends.after === 1 ? 'time' : 'times'}`, ends.on !== undefined && `after ${niceDay(ends.on)}`].filter(Boolean).join(', or ');
+
+/**
+ * How many more times an item was ticked today after a change than before
+ * it; fewer is a negative number. Counted dose by dose where both have the
+ * same doses, so that taking a dose's time away is not an untick.
+ */
+function ticksMore(before: Item, after: Item): number {
+  const today = dayKey();
+  const was = dosesOf(before);
+  const now = dosesOf(after);
+  if (was.length === 0 && now.length === 0) return ticksOn(after, today) - ticksOn(before, today);
+  if (was.length === 0 || now.length === 0) return 0;
+  return now.reduce((sum, dose) => {
+    const earlier = was.find((other) => other.time === dose.time);
+    return earlier ? sum + Number(dose.doneOn === today) - Number(earlier.doneOn === today) : sum;
+  }, 0);
 }
 
 /* Taking a change back. Each throws when the item it needs is no longer there. */
@@ -122,6 +150,12 @@ activity.undoable('item-changed', ({ id, before }) => {
 activity.undoable(
   'item-removed',
   ({ item }) => void store.restore(item as Item, 'screen'),
+  ({ item }) => ({ kind: (item as Item).kind, text: (item as Item).text }),
+);
+/* One that ended by itself comes back without its end: with it, it would be over again and go the same way within the minute. */
+activity.undoable(
+  'item-ended',
+  ({ item }) => void store.restore((({ ends: _over, ...rest }) => rest)(item as Item), 'screen'),
   ({ item }) => ({ kind: (item as Item).kind, text: (item as Item).text }),
 );
 
@@ -162,13 +196,13 @@ export const store = {
 
   /** `times`, for a medication taken more than once a day: a dose at each. One time alone is the item's time. */
   add(
-    input: { kind: Kind; text: string; time?: string; times?: string[]; date?: string; repeat?: Repeat; weekday?: number; important?: boolean },
+    input: { kind: Kind; text: string; time?: string; times?: string[]; date?: string; repeat?: Repeat; weekday?: number; important?: boolean; ends?: Ending },
     origin: Origin,
   ): Item {
     const { times, ...rest } = input;
     const item: Item = settled({ id: randomBytes(4).toString('hex'), ...rest, ...(rest.kind === 'medication' && times && { doses: clockTimes(times).map((time) => ({ time })) }) });
     save([...store.list(), item], { kind: item.kind, origin });
-    activity.note({ where: { screen: 'today', id: item.id }, area: 'item', by: origin, text: `Added ${named(item)}${when(item) ? `, ${when(item)}` : ''}`, undo: { how: 'item-added', id: item.id } });
+    activity.note({ where: { screen: 'today', id: item.id }, area: 'item', by: origin, text: `Added ${named(item)}${when(item) ? `, ${when(item)}` : ''}${item.ends ? `, to end by itself ${endWords(item.ends)}` : ''}`, undo: { how: 'item-added', id: item.id } });
     return item;
   },
 
@@ -186,7 +220,10 @@ export const store = {
       if ('time' in patch) merged.doses = patch.time ? [{ time: patch.time, doneOn: current.doneOn }] : [];
       else if ('doneOn' in patch) merged.doses = current.doses.map((dose) => ({ ...dose, doneOn: patch.doneOn }));
     }
-    const next = settled(merged);
+    let next = settled(merged);
+    /* An item that ends after a number of times counts its ticks as they are made and taken back. */
+    const more = next.ends?.after !== undefined ? ticksMore(current, next) : 0;
+    if (more !== 0) next = { ...next, ends: { ...next.ends, done: Math.max(0, (next.ends!.done ?? 0) + more) } };
     save(store.list().map((item) => (item.id === id ? next : item)), { kind: next.kind, origin });
     const text = describeChange(current, next);
     if (text) {
@@ -222,6 +259,23 @@ export const store = {
     return current;
   },
 
+  /**
+   * Take off the list every item whose end has come (see `hasEnded`), and
+   * hand them back. Each goes to the recycle bin like one removed by hand,
+   * and is logged as work done in the background. Called by the clock, not
+   * by anyone's asking (see ends.ts).
+   */
+  endOver(today = dayKey()): Item[] {
+    const over = items.get().filter((item) => hasEnded(item, today));
+    for (const current of over) {
+      const kept = keeper?.of(current);
+      save(store.list().filter((item) => item.id !== current.id), { kind: current.kind, origin: 'assistant' });
+      const why = current.ends?.on !== undefined && today > current.ends.on ? `it was to run until ${niceDay(current.ends.on)}` : `it was for ${current.ends?.after} ${current.ends?.after === 1 ? 'time' : 'times'}, and they are done`;
+      activity.note({ where: { screen: 'today', id: `today-${current.kind}` }, area: 'item', by: 'review', text: `Ended ${named(current)}: ${why}`, undo: { how: 'item-ended', item: current, ...(kept !== undefined && { kept }) } });
+    }
+    return over;
+  },
+
   /** Say what else is to be kept with a removed item, and how it is put back. */
   keeps(what: Keeper) {
     keeper = what;
@@ -255,7 +309,7 @@ export const store = {
     activity.note({ where: { screen: 'today', id: item.id }, area: 'item', by: origin, text: `Put back ${named(item)}` });
     /* However it came back, from the recycle bin or by the Undo its card offered, it is out of the bin, and what was kept with it comes back too. */
     const back = item;
-    for (const undo of activity.returned('item-removed', (removal) => (removal.item as Item).id === back.id)) if (undo.kept !== undefined) keeper?.back(back, undo.kept);
+    for (const how of ['item-removed', 'item-ended']) for (const undo of activity.returned(how, (removal) => (removal.item as Item).id === back.id)) if (undo.kept !== undefined) keeper?.back(back, undo.kept);
     return item;
   },
 

@@ -16,6 +16,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-31',
+    title: 'Things that end by themselves, and tasks on Telegram',
+    changes: [
+      { kind: 'new', text: 'A medication, a repeating task or reminder, or a habit can be given an end: a number of times, a last day, or both, whichever comes first. A course of tablets counts up as you tick each dose ("9 of 30, until 12 Mar" under its name), and comes off the list by itself when it is done. Tell Corvo ("thirty tablets, two a day, until the twelfth"), or press the new arrow button on its row; a habit has the same two fields under Change.' },
+      { kind: 'new', text: 'Corvo tells you on Telegram when the last one is ticked, and on the morning of a last day. What has ended goes to the recycle bin for a week, and putting it back brings it back without an end.' },
+      { kind: 'new', text: 'Tasks now reach your phone. A task with a time is sent on Telegram at that time, and a task or reminder set for a day with no time (a date, or one day of the week) is sent that day at nine in the morning, with the Done button under it. The hour is yours to pick: Settings, Reminders and quiet hours, Things for the day.' },
+    ],
+  },
+  {
     date: '2026-12-29',
     title: 'The demo page can welcome someone by name',
     changes: [

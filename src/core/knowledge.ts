@@ -1,4 +1,4 @@
-import { clockTimes, dayKey, isDone, settled, sortItems, withDoseTimes, type Change, type Item, type Kind } from './items';
+import { clockTimes, dayKey, ending, isDone, settled, sortItems, withDoseTimes, type Change, type Ending, type Item, type Kind } from './items';
 
 /**
  * The browser's view of what the assistant keeps track of. The server owns
@@ -149,6 +149,21 @@ export const knowledge = {
       `/api/items/${id}`,
       'PATCH',
       { doneOn },
+    );
+  },
+
+  /** Make an item stop by itself after a last day, a number of times, or both; null for never. What it has counted so far stays. */
+  setEnds(id: string, ends: Pick<Ending, 'on' | 'after'> | null) {
+    edit(
+      items.map((item) => {
+        if (item.id !== id) return item;
+        const { ends: before, ...rest } = item;
+        const next = ends && ending({ ...ends, done: before?.done });
+        return next ? { ...rest, ends: next } : rest;
+      }),
+      `/api/items/${id}`,
+      'PATCH',
+      { ends },
     );
   },
 

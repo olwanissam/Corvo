@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { APPLICATION_STATUSES, KINDS, clockTimes, isClock, isDay, withDoseTimes, type ApplicationStatus, type Kind } from '../src/core/items.ts';
+import { APPLICATION_STATUSES, KINDS, clockTimes, endProblem, ending, isClock, isDay, withDoseTimes, type ApplicationStatus, type Kind } from '../src/core/items.ts';
 import { applications, resume, type ApplicationPatch } from './applications.ts';
 import { resumeAsWord, resumeFileName } from './docx.ts';
 import { JobSearchError, jobSearch, jobSearchSetUp, searchJobs, startJobSearch } from './jobsearch.ts';
@@ -19,6 +19,7 @@ import { opener } from './opener.ts';
 import { keyPoints, keyPointsOn, startKeyPoints } from './keypoints.ts';
 import { thinking } from './mind.ts';
 import { startReminders } from './remind.ts';
+import { startEndings } from './ends.ts';
 import { startBriefing } from './briefing.ts';
 import { MEMORY_KINDS, type MemoryKind } from '../src/core/items.ts';
 import { adoptZone, restoreZone } from './zone.ts';
@@ -48,6 +49,7 @@ startReflection();
 startKeyPoints();
 startJobSearch();
 startReminders();
+startEndings();
 startBriefing();
 
 /**
@@ -229,6 +231,7 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
           ...(repeat && { repeat }),
           ...(repeat === 'weekly' && Number.isInteger(body.weekday) && { weekday: Math.min(6, Math.max(0, body.weekday as number)) }),
           ...(body.important === true && { important: true }),
+          ...(ending(body.ends) && { ends: ending(body.ends) }),
           ...(isDay(body.doneOn) && { doneOn: body.doneOn }),
           ...(isDay(body.announcedOn) && { announcedOn: body.announcedOn }),
           /* A medication's doses, as they stood: `settled` in the store drops whatever is not one. */
@@ -681,6 +684,15 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
       else if (body[key] === null && key !== 'text') patch[key] = undefined;
     }
     if (typeof body.important === 'boolean') patch.important = body.important;
+    /* When it stops by itself: { on, after }, either or both, or null for never. The count of times done so far is the server's own and is kept. */
+    if (body.ends === null) patch.ends = undefined;
+    else if (body.ends !== undefined) {
+      const current = store.list().find((item) => item.id === id);
+      if (!current) return fail(res, 404, 'No such item.');
+      const problem = endProblem(current, body.ends);
+      if (problem) return fail(res, 400, problem);
+      patch.ends = ending({ ...(body.ends as object), done: current.ends?.done });
+    }
     /* From the cards an item is switched between repeating every day and not at all. */
     if (body.repeat === 'daily') Object.assign(patch, { repeat: 'daily', weekday: undefined, date: undefined });
     else if (body.repeat === null) Object.assign(patch, { repeat: undefined, weekday: undefined });

@@ -294,8 +294,8 @@ export function Settings() {
               </section>
 
               <section className="quiet" aria-labelledby="settings-quiet-title" data-id="settings-quiet" data-region="">
-                <h3 id="settings-quiet-title">Quiet hours</h3>
-                <p className="hint">Between these two times no reminder is sent on Telegram and {ASSISTANT_NAME} does not speak first. A reminder that came due in them is sent when they end.</p>
+                <h3 id="settings-quiet-title">Reminders and quiet hours</h3>
+                <p className="hint">Between the two quiet times no reminder is sent on Telegram and {ASSISTANT_NAME} does not speak first. A reminder that came due in them is sent when they end.</p>
                 <div className="row" data-setting="quiet">
                   <span className="what">
                     <strong>Keep quiet</strong>
@@ -325,6 +325,15 @@ export function Settings() {
                         }}
                       />
                     ))}
+                  </span>
+                </div>
+                <div className="row" data-setting="day-at">
+                  <span className="what">
+                    <strong>Things for the day</strong>
+                    <small>A task or reminder set for a day, with no time of its own, is sent on Telegram at this time that day.</small>
+                  </span>
+                  <span className="times">
+                    <input type="time" aria-label="When things for the day are sent" value={kept.dayAt} onChange={(event) => /^\d\d:\d\d$/.test(event.target.value) && change({ dayAt: event.target.value })} />
                   </span>
                 </div>
               </section>

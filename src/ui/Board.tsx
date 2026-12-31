@@ -7,7 +7,7 @@ import { weather } from '../core/weather';
 import { features } from '../core/features';
 import type { Switchable } from '../core/abilities';
 import { TASK_GROUPS, isDone, isLater, knowledge, listOf, repeatLabel, taskGroup, tasksByName, type Item, type Kind } from '../core/knowledge';
-import { BIN_DAYS, WEEKDAYS, dosesOf, moments } from '../core/items';
+import { BIN_DAYS, MOST_TIMES, WEEKDAYS, dayKey, dosesOf, endLabel, isOver, moments } from '../core/items';
 import { ideas } from '../core/ideas';
 import { jobs } from '../core/jobs';
 import { activityLog } from '../core/activity';
@@ -432,13 +432,22 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
   const [time, setTime] = useState('');
   const [daily, setDaily] = useState(false);
   /* What is left is counted in doses: a medication taken twice a day with one dose taken has one left. */
-  const left = mine.flatMap(moments).filter((item) => !isDone(item) && !isLater(item)).length;
+  const left = mine.filter((item) => !isOver(item)).flatMap(moments).filter((item) => !isDone(item) && !isLater(item)).length;
   /* The medication a dose is being added to, and the time being picked for it. */
   const [adding, setAdding] = useState<{ id: string; time: string } | null>(null);
   const addDose = (item: Item) => {
     if (adding?.id !== item.id || !adding.time) return;
     knowledge.setDoseTimes(item.id, [...(dosesOf(item).length > 0 ? dosesOf(item).map((dose) => dose.time) : item.time ? [item.time] : []), adding.time]);
     setAdding(null);
+  };
+  /* The item whose end is being set: how many times in all, and its last day, either of which may be left empty. */
+  const [ending, setEnding] = useState<{ id: string; after: string; on: string } | null>(null);
+  const setEnd = () => {
+    if (!ending) return;
+    const after = Number(ending.after);
+    const ends = { ...(ending.on && { on: ending.on }), ...(Number.isInteger(after) && after >= 1 && { after: Math.min(after, MOST_TIMES) }) };
+    knowledge.setEnds(ending.id, Object.keys(ends).length > 0 ? ends : null);
+    setEnding(null);
   };
   const finished = kind === 'medication' ? 0 : mine.filter(isDone).length;
   /* With nothing done there is nothing to show, and the next thing ticked should leave like any other. */
@@ -454,6 +463,12 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
   };
 
   const removed = useSyncExternalStore(knowledge.subscribe, knowledge.getRemoved);
+  /* On a full card the offer to undo comes up below what is in sight, so it is brought into it. */
+  const undoBar = useRef<HTMLParagraphElement>(null);
+  const offered = removed?.kind === kind ? removed.id : null;
+  useEffect(() => {
+    if (offered) undoBar.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [offered]);
   /* A row just removed stays a moment to fold away, and a new one grows in. */
   const rows = useLingering(items, (item) => item.id);
   /* Tasks are read under headings by day; the other lists, and tasks by name, are one run. */
@@ -505,7 +520,10 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
                       {dosesOf(item).length > 0 ? (
                         /* Taken more than once a day: its name once, and a tick for each dose at its time. */
                         <div className="dosed" role="group" aria-label={`${item.text}, ${dosesOf(item).length} doses a day`}>
-                          <span>{item.text}</span>
+                          <span>
+                            {item.text}
+                            {item.ends && <small className="ends-note">{endLabel(item.ends)}</small>}
+                          </span>
                           <ul className="doses">
                             {moments(item).map((dose) => (
                               <li key={dose.time} data-done={isDone(dose)}>
@@ -527,6 +545,7 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
                             {item.text}
                             {/* On a line of its own, so a date never squeezes the text into a column of single words. */}
                             {(item.time || dayOf(placed, section.id)) && <time>{[dayOf(placed, section.id), item.time && shown(item.time)].filter(Boolean).join(' ')}</time>}
+                            {item.ends && <small className="ends-note">{endLabel(item.ends)}</small>}
                           </span>
                         </label>
                       )}
@@ -560,6 +579,36 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
                           ↻
                         </button>
                       )}
+                      {/* Something that comes back can be given an end: a number of times, a last day, or both. */}
+                      {(kind === 'medication' || item.repeat || item.ends) &&
+                        (ending?.id === item.id ? (
+                          <form
+                            className="ends-set"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              setEnd();
+                            }}
+                            onKeyDown={(event) => event.key === 'Escape' && setEnding(null)}
+                          >
+                            {(kind === 'medication' || item.repeat) && (
+                              <input type="number" inputMode="numeric" min={1} max={MOST_TIMES} value={ending.after} onChange={(event) => setEnding({ ...ending, after: event.target.value })} placeholder="times" aria-label={`How many times in all for ${item.text}`} autoFocus />
+                            )}
+                            <input type="date" min={dayKey()} value={ending.on} onChange={(event) => setEnding({ ...ending, on: event.target.value })} aria-label={`Last day of ${item.text}`} />
+                            <button type="submit" aria-label="Set when it ends" title={ending.after || ending.on ? 'Set when it ends' : 'With both left empty it goes on until you remove it'}>
+                              ✓
+                            </button>
+                          </form>
+                        ) : (
+                          <button
+                            className="ends"
+                            aria-pressed={Boolean(item.ends)}
+                            aria-label={item.ends ? `Change when ${item.text} ends` : `Make ${item.text} end by itself`}
+                            title={item.ends ? `Ends by itself: ${endLabel(item.ends)}` : 'End by itself after a number of times, or after a last day'}
+                            onClick={() => setEnding({ id: item.id, after: item.ends?.after ? String(item.ends.after) : '', on: item.ends?.on ?? '' })}
+                          >
+                            ⇥
+                          </button>
+                        ))}
                       {kind === 'task' && (
                         <button
                           className="star"
@@ -597,7 +646,7 @@ function ListCard({ kind, handle, ...props }: { kind: Kind; handle: Handle }) {
       )}
 
       {removed?.kind === kind && (
-        <p className="undo" role="status">
+        <p className="undo" role="status" ref={undoBar}>
           <span>Removed “{removed.text}”.</span>
           <button onClick={knowledge.undoRemove}>Undo</button>
         </p>

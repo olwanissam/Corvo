@@ -389,7 +389,13 @@ async function settingsRows(): Promise<Row[]> {
           ? `Spending: no daily limit is set. $${spentToday().toFixed(2)} has been spent on the model today. With a limit, the user is told on Telegram when a day's spending passes it, and can have everything run on the cheaper model until the next day.`
           : `Spending: the daily limit is $${spendLimit.toFixed(2)}, and $${spentToday().toFixed(2)} has been spent today${overLimit() ? ', which is past it' : ''}. Past the limit: ${OVER_LIMIT.find((entry) => entry.id === then)!.name.toLowerCase()}.`,
     },
-    { id: 'settings-quiet', name: 'the quiet hours', about: quiet ? `Quiet hours: from ${quiet.from} to ${quiet.to}. Between them no reminder is sent on Telegram and you do not speak first; what came due is sent when they end.` : 'Quiet hours: none are set. With them, no reminder is sent on Telegram and you do not speak first between two times of the day.' },
+    {
+      id: 'settings-quiet',
+      name: 'the reminders and quiet hours',
+      about:
+        (quiet ? `Quiet hours: from ${quiet.from} to ${quiet.to}. Between them no reminder is sent on Telegram and you do not speak first; what came due is sent when they end.` : 'Quiet hours: none are set. With them, no reminder is sent on Telegram and you do not speak first between two times of the day.') +
+        ` Things for the day: a task or reminder set for a day with no time of its own is sent on Telegram at ${settings().dayAt} that day.`,
+    },
     { id: 'settings-data', name: 'the export', about: 'Your data: a button that downloads everything you keep for the user as one zip file (the items, the memory, the conversations, documents, photos, logs and settings), with the sign-in key and the Google connection left out. Only the user can press it; you cannot make or send the export yourself.' },
     { id: 'settings-features', name: 'the features', about: `Features, each with a switch. One switched off is no part of you until it is switched on again: its tools, its screen and its card go, and the reminders, tasks and habits that belong to it are put away with it, with nothing deleted. ${SWITCHABLE.map((entry) => `${entry.name}: ${features[entry.id] ? 'on' : 'off'}`).join('. ')}.` },
     { id: 'settings-background', name: 'the background work', about: `Background work, each with a switch. ${BACKGROUND.map((work) => `${work.name}: ${background[work.id] ? 'on' : 'off'}`).join('. ')}.` },

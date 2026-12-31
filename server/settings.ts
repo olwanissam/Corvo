@@ -24,6 +24,7 @@ const defaults = (): Settings => ({
   spendLimit: null,
   overLimit: 'warn',
   quiet: null,
+  dayAt: '09:00',
   background: { opener: true, keyPoints: true, jobSearch: true, review: true },
   features: allOn(),
 });
@@ -50,6 +51,7 @@ function load(): Settings {
     if (isLimit(file.spendLimit)) kept.spendLimit = cents(file.spendLimit);
     if (isOverLimit(file.overLimit)) kept.overLimit = file.overLimit;
     if (isQuietHours(file.quiet)) kept.quiet = { from: file.quiet.from, to: file.quiet.to };
+    if (isTime(file.dayAt)) kept.dayAt = file.dayAt;
     const background = (file.background ?? {}) as Record<string, unknown>;
     for (const { id } of BACKGROUND) if (typeof background[id] === 'boolean') kept.background[id] = background[id];
     const features = (file.features ?? {}) as Record<string, unknown>;
@@ -135,6 +137,10 @@ export function changeSettings(change: unknown): { ok: true; settings: Settings 
   if ('quiet' in asked) {
     if (asked.quiet !== null && !isQuietHours(asked.quiet)) return { ok: false, problem: 'Quiet hours need two different times, from and to, written like 23:00, or nothing for none.' };
     next.quiet = asked.quiet === null ? null : { from: asked.quiet.from, to: asked.quiet.to };
+  }
+  if ('dayAt' in asked) {
+    if (!isTime(asked.dayAt)) return { ok: false, problem: 'The time for things set for a day is written like 09:00.' };
+    next.dayAt = asked.dayAt;
   }
   let background: Settings['background'] | undefined;
   if ('background' in asked) {

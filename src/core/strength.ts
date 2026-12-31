@@ -1,4 +1,4 @@
-import { dayKey, type Habit, type Habits, type Health } from './items.ts';
+import { dayKey, type Ending, type Habit, type Habits, type Health } from './items.ts';
 import { dayAfter, daysBetween, weekStart } from './vitality.ts';
 
 /**
@@ -82,6 +82,16 @@ export interface HabitNow {
   doneToday: boolean;
   /** This week, from the day the week starts on (see `WEEK_STARTS`): the days done, and which of the seven today is. */
   week: { done: number; days: boolean[]; today: number };
+  /** When it stops by itself, with how far along it is; absent when it goes on until it is removed. */
+  ends?: Ending;
+}
+
+/** A habit's ending with how far along it is: the days done since the number was set. Undefined when it has none. */
+export function habitEnding(habit: Habit, days: Set<string>): Ending | undefined {
+  if (!habit.ends) return undefined;
+  const { on, after, from } = habit.ends;
+  if (after === undefined) return on ? { on } : undefined;
+  return { ...(on && { on }), after, done: [...days].filter((day) => day >= (from ?? habit.since)).length };
 }
 
 export function habitNow(habit: Habit, habits: Habits, health: Health | null, today = dayKey()): HabitNow {
@@ -108,6 +118,7 @@ export function habitNow(habit: Habit, habits: Habits, health: Health | null, to
     trend: before === null ? null : moved >= TREND_POINTS ? 'rising' : moved <= -TREND_POINTS ? 'slipping' : 'holding',
     doneToday,
     week: { done: week.filter(Boolean).length, days: week, today: daysBetween(start, today) },
+    ...(habitEnding(habit, days) && { ends: habitEnding(habit, days) }),
   };
 }
 

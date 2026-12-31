@@ -14,6 +14,22 @@ export const KINDS: Kind[] = ['medication', 'task', 'reminder'];
 /** Where a change came from: a card on screen, the assistant itself, or Telegram. */
 export type Origin = 'screen' | 'assistant' | 'telegram';
 
+/**
+ * When something stops by itself: after a last day, after it has been done
+ * a number of times, or whichever of the two comes first. A course of
+ * tablets is the plain case: twenty of them, three a day.
+ */
+export interface Ending {
+  /** The last day (YYYY-MM-DD) it is for. */
+  on?: string;
+  /** How many times it is to be done in all. Each dose of a medication taken several times a day is one. */
+  after?: number;
+  /** How many of those times have been done so far. */
+  done?: number;
+}
+/** The most times an ending can count to. */
+export const MOST_TIMES = 999;
+
 /** One dose of a medication that is taken more than once a day. */
 export interface Dose {
   /** "HH:MM", 24-hour. */
@@ -52,6 +68,8 @@ export interface Item {
   doneOn?: string;
   /** The day the assistant last spoke up about it, so it does so once a day. */
   announcedOn?: string;
+  /** When it stops by itself, if it does. Once that has come it is taken off the list (see `hasEnded`). */
+  ends?: Ending;
 }
 
 /** Something written out in full and kept: a letter, a statement, a plan. See server/documents.ts. */
@@ -236,6 +254,8 @@ export interface Habit {
   practice?: 'guitar';
   /** The day (YYYY-MM-DD) it was first kept track of. */
   since: string;
+  /** When it stops by itself, if it does: after a last day, or after it has been done on a number of days counted from `from`. */
+  ends?: Ending & { from?: string };
 }
 
 /** Everything behind the habit rings and the Habits screen. */
@@ -617,6 +637,61 @@ export function withDoseTimes(item: Item, times: readonly string[]): Item {
 export const isDay = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 
+/** An ending as it was handed over, kept only where it says something: a real day, a whole number of times from 1 up. Undefined when it says nothing. */
+export function ending(value: unknown): Ending | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const given = value as Record<string, unknown>;
+  const after = Number.isInteger(given.after) && (given.after as number) >= 1 && (given.after as number) <= MOST_TIMES ? (given.after as number) : undefined;
+  const on = isDay(given.on) ? given.on : undefined;
+  if (!on && !after) return undefined;
+  const done = after && Number.isInteger(given.done) && (given.done as number) > 0 ? Math.min(given.done as number, MOST_TIMES) : 0;
+  return { ...(on && { on }), ...(after && { after, done }) };
+}
+
+/**
+ * What is wrong with an ending asked for an item, in words for whoever
+ * asked; null when it can be set. A number of times needs something that
+ * comes back: a medication, or a task or reminder that repeats.
+ */
+export function endProblem(item: Pick<Item, 'kind' | 'repeat'>, asked: unknown, today = dayKey()): string | null {
+  const given = (asked ?? {}) as Record<string, unknown>;
+  if (given.on !== undefined && given.on !== null && (!isDay(given.on) || given.on < today)) return 'The last day must be YYYY-MM-DD, today or later.';
+  if (given.after !== undefined && given.after !== null) {
+    if (!Number.isInteger(given.after) || (given.after as number) < 1 || (given.after as number) > MOST_TIMES) return `The number of times is a whole number from 1 to ${MOST_TIMES}.`;
+    if (item.kind !== 'medication' && !item.repeat) return `Only something that comes back can end after a number of times: a medication, or a ${item.kind} that repeats. Make it repeat first, or give it a last day.`;
+  }
+  if (!ending(asked)) return 'An ending needs a last day, a number of times, or both.';
+  return null;
+}
+
+/** Whether what was set for it has come: its last day is behind, or it has been done as many times as it was for. Nothing is sent for it from then on. */
+export const isOver = (thing: { ends?: Ending }, today = dayKey()) =>
+  Boolean(thing.ends && ((thing.ends.on !== undefined && today > thing.ends.on) || (thing.ends.after !== undefined && (thing.ends.done ?? 0) >= thing.ends.after)));
+
+/** How many times an item was ticked on a day: one for each dose of a medication with several, else one or none. */
+export const ticksOn = (item: Item, day: string) => (dosesOf(item).length > 0 ? dosesOf(item).filter((dose) => dose.doneOn === day).length : item.doneOn === day ? 1 : 0);
+
+/** The last day it was ticked on, or '' when it never was. */
+export const lastTicked = (item: Item) => [item.doneOn, ...dosesOf(item).map((dose) => dose.doneOn)].filter((day): day is string => Boolean(day)).sort().at(-1) ?? '';
+
+/**
+ * Whether it is to come off the list now. One whose last day is behind is.
+ * One done as many times as it was for stays for the rest of the day the
+ * last of them was ticked, so that a tick made by mistake can be taken
+ * back, and comes off when that day is over.
+ */
+export const hasEnded = (item: Item, today = dayKey()) => isOver(item, today) && ((item.ends?.on !== undefined && today > item.ends.on) || lastTicked(item) < today);
+
+const shortDay = (day: string) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/** An ending in a few words for a card: "7 of 20", "until 4 Jan", or both. Empty when there is none. */
+export const endLabel = (ends: Ending | undefined) =>
+  ends ? [ends.after !== undefined && `${ends.done ?? 0} of ${ends.after}`, ends.on !== undefined && `until ${shortDay(ends.on)}`].filter(Boolean).join(', ') : '';
+
+/** The same as a clause for a sentence: "after 20 times (7 done so far)", "after 2027-01-04", or both with "or", whichever comes first. */
+export const endSaid = (ends: Ending | undefined) =>
+  ends ? [ends.after !== undefined && `after ${ends.after} ${ends.after === 1 ? 'time' : 'times'} (${ends.done ?? 0} done so far)`, ends.on !== undefined && `after ${ends.on}`].filter(Boolean).join(', or ') : '';
+
 /** True for an item that is tracked but not part of today: dated after today, or a weekly one on another weekday. */
 export const isLater = (item: Item) =>
   item.repeat === 'weekly' ? item.weekday !== new Date().getDay() : item.date !== undefined && item.date > dayKey();
@@ -626,7 +701,7 @@ export const isLater = (item: Item) =>
  * has no time, is for another day, is ticked off or is still to come.
  */
 export function minutesLate(item: Item, now = new Date()): number | null {
-  if (item.kind === 'task' || !item.time || isDone(item) || isLater(item)) return null;
+  if (item.kind === 'task' || !item.time || isDone(item) || isLater(item) || isOver(item, dayKey(now))) return null;
   const late = now.getHours() * 60 + now.getMinutes() - (Number(item.time.slice(0, 2)) * 60 + Number(item.time.slice(3)));
   return late >= 0 ? late : null;
 }
@@ -711,14 +786,15 @@ export function sortItems(kind: Kind, from: Item[], now = new Date()) {
 
 /** The items as plain text, with their ids, for the language model. */
 export function describeItems(items: Item[]) {
+  const ends = (item: Item) => (item.ends ? `; ends by itself ${endSaid(item.ends)}${isOver(item) ? ', which has come: it comes off the list when today is over' : ''}` : '');
   const section = (title: string, kind: Kind, done: string, open: string) => {
     const list = sortItems(kind, items);
     if (list.length === 0) return `${title}: none recorded.`;
     const lines = list.map(
       (item) =>
         dosesOf(item).length > 0
-          ? `- [${item.id}] ${item.text}, ${dosesOf(item).length} doses a day: ${moments(item).map((dose) => `${dose.time} ${isDone(dose) ? done : open}`).join('; ')}`
-          : `- [${item.id}] ${item.text}${item.repeat ? ` (repeats ${repeatLabel(item)})` : ''}${item.date ? ` on ${item.date}` : ''}${item.time ? ` at ${item.time}` : ''}${item.important ? ' (marked important)' : ''}: ${isDone(item) ? done : open}`,
+          ? `- [${item.id}] ${item.text}, ${dosesOf(item).length} doses a day: ${moments(item).map((dose) => `${dose.time} ${isDone(dose) ? done : open}`).join('; ')}${ends(item)}`
+          : `- [${item.id}] ${item.text}${item.repeat ? ` (repeats ${repeatLabel(item)})` : ''}${item.date ? ` on ${item.date}` : ''}${item.time ? ` at ${item.time}` : ''}${item.important ? ' (marked important)' : ''}: ${isDone(item) ? done : open}${ends(item)}`,
     );
     return `${title}:\n${lines.join('\n')}`;
   };
