@@ -289,9 +289,11 @@ try {
     await done('point today today-reminder');
     await sleep(900);
     s = await state(b);
-    check('pointing at a folded card itself leaves it folded', s.folded.join() === 'reminder', JSON.stringify(s.folded));
+    check('asked to show a folded card itself, he opens it: its heading alone would show nothing of what was asked for', s.folded.length === 0 && s.rows.reminder === 2, JSON.stringify([s.folded, s.rows]));
+    await done('press fold-reminder=on');
+    check('he can fold it down again', (await state(b)).folded.join() === 'reminder');
     await done('press fold-reminder=off');
-    check('and he can open it again', (await state(b)).folded.length === 0);
+    check('and open it with its own switch', (await state(b)).folded.length === 0);
   }
 
   if (PART === 'phone') {
