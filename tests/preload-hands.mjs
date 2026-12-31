@@ -59,6 +59,9 @@ const reply = (body) => {
   if (pointing) return both('Here it is.', 'show_screen', { screen: pointing[1], id: pointing[2], asked: true })(body);
   if (/^I did my duolingo$/.test(said)) return answered && !last.some((b) => b.type === 'text') ? text('Marked your Duolingo.')(body) : tool('log_habit', { id: 'duo001' })(body);
   if (/^I played guitar$/.test(said)) return answered && !last.some((b) => b.type === 'text') ? text('Marked your guitar.')(body) : tool('log_habit', { id: 'gtr001' })(body);
+  const back = answered && !last.some((b) => b.type === 'text');
+  if (/practise speaking Spanish/.test(said)) return back ? text('¡Claro! ¿Cómo estás hoy?')(body) : tool('practise_language', { start: true })(body);
+  if (/enough Spanish practice/.test(said)) return back ? text('Back to English. Nicely done.')(body) : tool('practise_language', { start: false, minutes: 3, corrections: [{ said: 'yo soy cansado', better: 'estoy cansado', why: 'estar for how you feel' }], words: [{ word: 'la bufanda', english: 'the scarf' }] })(body);
   if (/^scroll down$/.test(said)) return both('Scrolling down.', 'scroll_screen', { direction: 'down' })(body);
   return text('Okay.')(body);
 };

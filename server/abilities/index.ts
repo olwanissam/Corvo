@@ -12,6 +12,7 @@ import { filesAbility } from './files.ts';
 import { financesAbility } from './finances.ts';
 import { galleryAbility } from './gallery.ts';
 import { guitarAbility } from './guitar.ts';
+import { languageAbility } from './language.ts';
 import { habitsAbility } from './habits.ts';
 import { healthAbility } from './health.ts';
 import { itemsAbility } from './items.ts';
@@ -50,6 +51,7 @@ export const ABILITIES: Ability[] = [
   healthAbility,
   habitsAbility,
   guitarAbility,
+  languageAbility,
   briefingAbility,
   usageAbility,
   considerAbility,

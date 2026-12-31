@@ -38,6 +38,13 @@ export const PARTS = {
     { id: 'health-muscles', name: 'Muscles trained lately' },
     { id: 'health-entries', name: 'Latest entries' },
   ],
+  language: [
+    { id: 'language-today', name: 'Today' },
+    { id: 'language-words', name: 'Words' },
+    { id: 'language-listen', name: 'Listening' },
+    { id: 'language-talk', name: 'Talking' },
+    { id: 'language-progress', name: 'Progress' },
+  ],
   guitar: [
     { id: 'guitar-today', name: 'Practice today' },
     { id: 'guitar-tuner', name: 'Tuner' },

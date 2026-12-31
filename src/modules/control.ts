@@ -16,6 +16,7 @@ import { voiceSettings } from '../voice/settings';
 import { speaker } from '../voice/speaker';
 import { wake } from '../voice/wake';
 import { thread } from '../core/thread';
+import { hearing } from '../core/hearing';
 import { press, see, type Answer } from './hands';
 
 /** How long the highlight stays on what was pointed out. */
@@ -34,7 +35,7 @@ const READING_MS = 45_000;
  */
 const SELF_CLOSE_MS = 8000;
 /** These are opened to be read or worked in, or are not screens over the page at all, and are left as they are. */
-const STAYS: ReadonlySet<Screen> = new Set<Screen>(['home', 'today', 'discuss', 'documents', 'jobs', 'guitar']);
+const STAYS: ReadonlySet<Screen> = new Set<Screen>(['home', 'today', 'discuss', 'documents', 'jobs', 'guitar', 'language']);
 
 const NAMES: Record<Screen, string> = {
   home: 'the main screen',
@@ -52,6 +53,7 @@ const NAMES: Record<Screen, string> = {
   health: 'the Health screen',
   habits: 'the Habits screen',
   guitar: 'the Guitar screen',
+  language: 'the Language screen',
   gallery: 'the Gallery',
   balances: 'the Balances screen',
   usage: 'the Usage screen',
@@ -122,7 +124,7 @@ export async function spotlight(id: string, alone = false) {
 /** Whether one of the Menu's screens is the one open. The day's cards and the main page are put in place again every time. */
 function isOpen(screen: Screen): boolean {
   const open = session.getState();
-  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, bin: open.bin, visitors: open.visitors, memory: open.memory, jobs: open.jobs, documents: open.documents, consider: open.consider, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, gallery: open.gallery, balances: open.balances, usage: open.usage, settings: open.settings, voice: open.voice, news: open.news };
+  const flags: Partial<Record<Screen, boolean>> = { history: open.history, activity: open.activity, bin: open.bin, visitors: open.visitors, memory: open.memory, jobs: open.jobs, documents: open.documents, consider: open.consider, ideas: open.ideas, health: open.health, habits: open.habits, guitar: open.guitar, language: open.language, gallery: open.gallery, balances: open.balances, usage: open.usage, settings: open.settings, voice: open.voice, news: open.news };
   return flags[screen] === true;
 }
 
@@ -172,6 +174,7 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false, alo
   else if (open === 'health') session.showHealth(true);
   else if (open === 'habits') session.showHabits(true);
   else if (open === 'guitar') session.showGuitar(true);
+  else if (open === 'language') session.showLanguage(true);
   /* A photo that is pointed at is opened large. */
   else if (open === 'gallery') session.showGallery(true, id ?? null);
   else if (open === 'balances') session.showBalances(true);
@@ -261,6 +264,7 @@ export const control: AssistantModule = {
           wake: !wake.available ? 'none' : voiceSettings.get().wake ? 'on' : 'off',
           ...(wake.phone && { phone: true }),
           ...(thread.isOn() && { chat: true }),
+          ...(hearing.get() && { hearing: hearing.get()! }),
           ...(session.getState().about && { about: session.getState().about! }),
         };
       },
@@ -288,6 +292,7 @@ export const control: AssistantModule = {
         if (change.voice !== undefined) speaker.setEnabled(change.voice);
         /* After the voice, since the chat is what decides it: on, he is silent; off, he is as he was before it. */
         if (change.chat !== undefined) thread.set(change.chat);
+        if (change.hear !== undefined) hearing.set(change.hear);
         if (change.microphone === false) {
           listenAfter = false;
           conversation.end();

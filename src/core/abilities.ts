@@ -22,6 +22,7 @@ export const SWITCHABLE = [
   { id: 'health', name: 'Health', hint: 'Training, cardio and weight, and how the week stands. Your medications stay on the Today board either way.', screens: ['health'], card: null },
   { id: 'habits', name: 'Habits', hint: 'Your habits and how strong each one is.', screens: ['habits'], card: null },
   { id: 'guitar', name: 'Guitar', hint: 'The tuner, the chord check and the practice drills.', screens: ['guitar'], card: null },
+  { id: 'language', name: 'Language coach', hint: 'Words to review, passages to listen to and conversation practice, in the language you are learning.', screens: ['language'], card: null },
   { id: 'gallery', name: 'Gallery', hint: 'Your photos with their captions, from the screen or from Telegram.', screens: ['gallery'], card: null },
   { id: 'briefing', name: 'Morning briefing', hint: 'One Telegram message each morning with the day ahead.', screens: [], card: null },
 ] as const satisfies readonly { id: string; name: string; hint: string; screens: readonly Screen[]; card: string | null }[];
@@ -42,6 +43,7 @@ export const featureOfScreen = (screen: Screen): Switchable | null => SWITCHABLE
  * away by a wrong guess is a reminder that never comes.
  */
 const WORDS: Partial<Record<Switchable, RegExp>> = {
+  language: /\bspanish\b|\bespañol\b|\bvocabulary\b|\blanguage (practice|lesson|coach)\b/i,
   guitar: /\bguitar|\bchords?\b|\bstrumm?ing\b|\bfretboard\b|\bcapo\b|جيتار|غيتار|قيثار/i,
   health: /\bgym\b|\bwork-?outs?\b|\bcardio\b|\bweigh-?in\b/i,
   jobs: /\bjob (application|search|interview|hunt)s?\b|\binterview\b|\brésumé\b|\bcover letter\b/i,

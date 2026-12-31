@@ -1,4 +1,5 @@
 import type { VoiceOutput } from '../core/assistant';
+import { isSpanish } from '../core/language';
 import { fillersFor } from './fillers';
 import { loudness } from './loudness';
 import { beforeListening } from './microphone';
@@ -273,6 +274,7 @@ function fillerClip(text: string): Promise<AudioBuffer | null> {
 
 function languageOf(text: string) {
   if (/[؀-ۿ]/.test(text)) return 'ar-SA';
+  if (isSpanish(text)) return 'es-ES';
   return navigator.language.startsWith('ar') ? 'en-US' : navigator.language || 'en-US';
 }
 

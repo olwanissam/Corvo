@@ -9,6 +9,8 @@
  * user chose, or, in hold-to-talk, when the button is let go.
  */
 
+import { hearing } from '../core/hearing';
+
 interface Recognition {
   lang: string;
   interimResults: boolean;
@@ -270,7 +272,8 @@ export function listen(options: ListenOptions): Listening {
   const start = () => {
     if (over) return;
     const recognition = new Engine();
-    recognition.lang = navigator.language || 'en-US';
+    /* The language being practised, while a practice is on; otherwise the user's own. */
+    recognition.lang = hearing.get() ?? (navigator.language || 'en-US');
     recognition.interimResults = true;
     recognition.continuous = !PHONE;
 

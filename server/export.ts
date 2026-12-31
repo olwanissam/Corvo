@@ -116,7 +116,7 @@ export function exportData(now = new Date()): { name: string; bytes: Buffer; fil
     '- transcript.jsonl: every exchange of every conversation, one to a line. keypoints.json: the key points picked from them.',
     '- documents.json, applications.json, jobsearch.json: documents, job applications and the job search.',
     '- photos.json and the photos folder: the gallery, with its small copies and thumbnails.',
-    '- health.json, habits.json, guitar.json: the Health, Habits and Guitar screens.',
+    '- health.json, habits.json, guitar.json, language.json: the Health, Habits, Guitar and Language screens.',
     '- usage.jsonl, activity.jsonl: what each request to the model cost, and the log of what was done.',
     '- settings.json, model.json and the rest: settings and working state.',
     '',

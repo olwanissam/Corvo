@@ -8319,3 +8319,431 @@ body[data-arranging] .board-col {
     min-height: var(--target);
   }
 }
+
+/* The Language screen: the language coach. Its panels are Health's; what is its own is below. */
+.language {
+  --right: #5fd6a0;
+  --wrong: #ff8f80;
+}
+
+.language header .course {
+  margin-left: 0.6rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--round-full);
+  background: var(--fill-2);
+  color: var(--ink-2);
+  font-size: var(--t-label);
+}
+
+.language .head,
+.language .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.8rem;
+}
+
+.language .head h3 {
+  flex: 1;
+  margin: 0;
+}
+
+.language .head {
+  margin-bottom: 0.7rem;
+}
+
+.language .row + .row,
+.language p + .row,
+.language .row + p {
+  margin-top: 0.7rem;
+}
+
+.language .sub {
+  color: var(--ink-2);
+  font-size: var(--t-label);
+}
+
+.language .today .row strong {
+  font-size: var(--t-title);
+}
+
+.language .go {
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--accent-line-strong);
+  border-radius: var(--round-full);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.language .go[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.language .go:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.language button.plain {
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-full);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-label);
+  cursor: pointer;
+}
+
+.language button.plain[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.language select {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-1);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.language label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink-2);
+  font-size: var(--t-label);
+}
+
+.language input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent);
+}
+
+.language button:focus-visible,
+.language select:focus-visible,
+.language input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.language p.quiet {
+  margin: 0;
+}
+
+.language p.kept {
+  max-width: none;
+  margin: 0.7rem 0 0;
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--round-m);
+  background: rgb(95 214 160 / 0.12);
+  color: var(--right);
+}
+
+/* The word in hand. */
+.language .card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.9rem 1rem 1rem;
+  border-radius: var(--round-m);
+  background: var(--fill-2);
+}
+
+.language .card .count {
+  color: var(--ink-2);
+  font-size: var(--t-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.language .card p {
+  max-width: none;
+  margin: 0;
+}
+
+.language .card .there {
+  font-size: 1.7rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.language .card .here.asked {
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.language .card .here {
+  color: var(--text);
+}
+
+.language .card input[type='text'] {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--round-s);
+  background: var(--fill-1);
+  color: inherit;
+  font: inherit;
+  /* Smaller than this and a phone zooms in on the field. */
+  font-size: max(1rem, 16px);
+}
+
+.language .marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.language .marks button {
+  min-width: 2rem;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  border-radius: var(--round-s);
+  background: var(--fill-3);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.language .verdict strong {
+  font-size: 1.25rem;
+}
+
+.language .verdict[data-how='right'] {
+  color: var(--right);
+}
+
+.language .verdict[data-how='wrong'] strong,
+.language .verdict[data-how='accent'] strong {
+  color: var(--accent);
+}
+
+.language .verdict small {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--ink-2);
+}
+
+/* A passage's sentences, and its questions. */
+.language .lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.language .lines li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--round-s);
+}
+
+.language .lines li[data-now] {
+  background: var(--accent-wash-strong);
+}
+
+.language .lines li button {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.language .lines small {
+  display: block;
+  color: var(--ink-2);
+}
+
+.language .questions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin-top: 0.9rem;
+}
+
+.language fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.language legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.language fieldset button {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--round-s);
+  background: var(--fill-2);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.language fieldset button:disabled {
+  cursor: default;
+}
+
+.language fieldset[data-answered] button:not([data-right], [data-wrong]) {
+  opacity: 0.55;
+}
+
+.language fieldset button[data-right] {
+  border-color: var(--right);
+  color: var(--right);
+}
+
+.language fieldset button[data-wrong] {
+  border-color: var(--wrong);
+  color: var(--wrong);
+}
+
+.language .talk .label {
+  margin-top: 0.9rem;
+}
+
+/* What was put right in conversation: as said, struck through, then as it is better said. */
+.language .corrections,
+.language .sessions,
+.language .legend {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.language .corrections li {
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.language .corrections .said {
+  margin-right: 0.6rem;
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+
+.language .corrections .better {
+  font-weight: 600;
+}
+
+.language .corrections small {
+  display: block;
+  color: var(--ink-2);
+}
+
+/* How the words stand: one bar in three parts, with a gap of the panel between them. */
+.language .stages {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  margin: 0.45rem 0 0.5rem;
+}
+
+.language .stages i {
+  min-width: 4px;
+  border-radius: var(--round-full);
+}
+
+.language [data-stage='known'] > i,
+.language i[data-stage='known'] {
+  background: var(--accent);
+}
+
+.language [data-stage='learning'] > i,
+.language i[data-stage='learning'] {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.language [data-stage='unmet'] > i,
+.language i[data-stage='unmet'] {
+  background: var(--fill-3);
+}
+
+.language .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+  margin-bottom: 0.9rem;
+  color: var(--ink-2);
+  font-size: var(--t-label);
+}
+
+.language .legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.language .legend i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+}
+
+.language .legend strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.language .days {
+  display: block;
+  width: min(100%, 30rem);
+  margin: 0.4rem 0 0.9rem;
+  overflow: visible;
+}
+
+.language .days .base {
+  stroke: var(--axis);
+}
+
+.language .days .hit {
+  fill: transparent;
+}
+
+.language .days .day {
+  fill: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.language .days .day[data-today] {
+  fill: var(--accent);
+}
+
+.language .days text {
+  fill: var(--ink-2);
+  font-size: 8px;
+}
+
+.language .sessions li {
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.language .sessions li span {
+  display: inline-block;
+  min-width: 6.5rem;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}

@@ -39,6 +39,7 @@ import { waitlist } from './waitlist.ts';
 import { meet } from './meet.ts';
 import { handleWake } from './wake.ts';
 import { GuitarError, guitar } from './guitar.ts';
+import { LanguageError, language } from './language.ts';
 import { hands } from './hands.ts';
 import { HabitError, habits } from './habits.ts';
 import { HealthError, health } from './health.ts';
@@ -107,6 +108,10 @@ startBriefing();
  *   POST   /api/guitar/sessions  what a stretch of practice on the Guitar screen measured
  *   DELETE /api/guitar/sessions/:id  take one out
  *   PUT    /api/guitar/aim  { minutes } a day to aim for
+ *   GET    /api/language    the language coach's record: level, how each word stands, sessions, corrections
+ *   POST   /api/language/recall  { word, right } one word recalled, or not
+ *   POST   /api/language/sessions  { kind, seconds, right, of, passage } what a stretch of practice came to
+ *   PUT    /api/language/settings  { level, fresh } the level taught at and the new words a day
  *   POST   /api/control/answer  { token, ok, text } what came of a control the assistant asked the page to work
  *   GET    /api/calendar    today's and tomorrow's calendar events
  *   GET    /api/usage       what the model cost per day and purpose; ?days=14
@@ -516,6 +521,18 @@ async function route(req: IncomingMessage, res: ServerResponse, pathname: string
     return hands.answer(body.token, body) ? send(res, 200, {}) : fail(res, 404, 'Nobody is waiting for that answer.');
   }
 
+  if (pathname.startsWith('/api/language')) {
+    try {
+      if (pathname === '/api/language' && req.method === 'GET') return send(res, 200, language.get());
+      if (pathname === '/api/language/recall' && req.method === 'POST') return send(res, 200, language.recall((await readJson(req)) as Record<string, unknown>));
+      if (pathname === '/api/language/sessions' && req.method === 'POST') return send(res, 201, language.add((await readJson(req)) as Record<string, unknown>));
+      if (pathname === '/api/language/settings' && req.method === 'PUT') return send(res, 200, language.set((await readJson(req)) as Record<string, unknown>));
+    } catch (error) {
+      if (error instanceof LanguageError) return fail(res, 400, error.message);
+      throw error;
+    }
+  }
+
   if (pathname.startsWith('/api/habits')) {
     await habits.ready;
     try {
@@ -726,6 +743,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
   const stopFeatures = onFeaturesChange(() => res.write('event: features\ndata: {}\n\n'));
   const stopHours = onHoursChange(() => res.write('event: hours\ndata: {}\n\n'));
   const stopGuitar = guitar.onChange(() => res.write('event: guitar\ndata: {}\n\n'));
+  const stopLanguage = language.onChange(() => res.write('event: language\ndata: {}\n\n'));
   const stopVisitors = visitors.onChange(() => res.write('event: visitors\ndata: {}\n\n'));
   const stopWaitlist = waitlist.onChange(() => res.write('event: visitors\ndata: {}\n\n'));
   const stopCalendar = onCalendarChange(() => res.write('event: calendar\ndata: {}\n\n'));
@@ -745,6 +763,7 @@ function events(req: IncomingMessage, res: ServerResponse) {
     stopFeatures();
     stopHours();
     stopGuitar();
+    stopLanguage();
     stopVisitors();
     stopWaitlist();
     stopCalendar();

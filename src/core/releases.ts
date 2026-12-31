@@ -17,6 +17,17 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-31',
+    title: 'A language coach, with Spanish',
+    changes: [
+      { kind: 'new', text: 'A new screen in the Menu, Language, under Life and practice. It teaches Spanish at three levels (beginner, elementary and intermediate), which you pick there along with how many new words a day you want.' },
+      { kind: 'new', text: 'Words: the English is shown and you type the Spanish from memory. A word you recall comes back further off each time (a day, three days, a week, and on to three months); one you miss comes back tomorrow, and once more before the review ends. Accents you leave out are pointed out but not counted against you, and the letters your keyboard lacks are a press away.' },
+      { kind: 'new', text: 'Listening: short passages at your level, read aloud a sentence at a time by your device\'s own Spanish voice, slower if you ask. The text stays hidden until you want it, with the English under it, and three questions follow.' },
+      { kind: 'new', text: 'Talking: press "Talk with Corvo", or just ask him to practise Spanish. He talks with you at your level, puts a mistake right as you go, and when you stop he keeps the corrections and adds the new words you met to your reviews. While it lasts the microphone listens for Spanish, and goes back to your own language when you end it.' },
+      { kind: 'new', text: 'Progress: how many words you know, are learning and have not met, the minutes practised each day, and the latest sessions. Reviewing and listening cost nothing to run; only the talking uses the model, as any conversation does. The coach is one of the features in Settings, on unless you switch it off.' },
+    ],
+  },
+  {
+    date: '2026-12-31',
     title: 'Documents: the text scrolls by itself',
     changes: [
       { kind: 'improved', text: 'On the Documents screen the text of a document now has its own area to scroll. Its title and buttons stay in place above it, and the list of documents beside it scrolls apart from it, so you can move through either without losing your place in the other.' },

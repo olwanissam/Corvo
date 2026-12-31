@@ -13,6 +13,10 @@
    "file": "t-guitar-unit.mjs"
   },
   {
+   "name": "language",
+   "file": "t-language-unit.mjs"
+  },
+  {
    "name": "habits",
    "file": "t-habits-unit.mjs"
   },
@@ -425,6 +429,16 @@
   {
    "name": "docscroll-phone",
    "file": "t-docscroll-page.mjs",
+   "part": "phone"
+  },
+  {
+   "name": "language-desk",
+   "file": "t-language-page.mjs",
+   "part": "desk"
+  },
+  {
+   "name": "language-phone",
+   "file": "t-language-page.mjs",
    "part": "phone"
   },
   {

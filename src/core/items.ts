@@ -101,7 +101,7 @@ export interface Photo {
 
 /** Who made a change: the assistant answering on the screen or on Telegram, the user on the screen, the morning job search, or the nightly review. */
 export type Actor = 'assistant' | 'telegram' | 'screen' | 'search' | 'review';
-export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit' | 'guitar' | 'thought' | 'document' | 'photo';
+export type ActivityArea = 'item' | 'memory' | 'money' | 'statement' | 'topic' | 'job' | 'setting' | 'health' | 'habit' | 'guitar' | 'language' | 'thought' | 'document' | 'photo';
 
 /** A place on the page: one of its screens, and one thing on that screen. */
 export interface Where {
@@ -503,7 +503,7 @@ export type ReplyEvent =
  * user to read and send; `gallery` the user's photos and what they wrote
  * about each.
  */
-export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'bin', 'visitors', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'gallery', 'balances', 'usage', 'settings', 'voice', 'news'] as const;
+export const SCREENS = ['home', 'today', 'discuss', 'history', 'activity', 'bin', 'visitors', 'memory', 'jobs', 'documents', 'consider', 'ideas', 'health', 'habits', 'guitar', 'language', 'gallery', 'balances', 'usage', 'settings', 'voice', 'news'] as const;
 export type Screen = (typeof SCREENS)[number];
 
 export const TOUR_PACES = ['slow', 'normal', 'fast'] as const;
@@ -511,7 +511,7 @@ export type TourPace = (typeof TOUR_PACES)[number];
 export const SCROLL_DIRECTIONS = ['up', 'down', 'top', 'bottom'] as const;
 export type ScrollDirection = (typeof SCROLL_DIRECTIONS)[number];
 /** The screens the assistant can take the user through one thing at a time: the rows of a list, or the named parts of a screen (see `sections.ts`). */
-export const TOURED = ['consider', 'ideas', 'memory', 'jobs', 'documents', 'activity', 'discuss', 'today', 'health', 'habits', 'guitar', 'balances', 'usage', 'settings', 'news', 'history'] as const satisfies readonly Screen[];
+export const TOURED = ['consider', 'ideas', 'memory', 'jobs', 'documents', 'activity', 'discuss', 'today', 'health', 'habits', 'guitar', 'language', 'balances', 'usage', 'settings', 'news', 'history'] as const satisfies readonly Screen[];
 
 /** One control on the screen to be worked as the user's hand would: pressed, switched, chosen from or typed into. */
 export interface Press {
@@ -544,6 +544,8 @@ export interface ScreenControl {
   wake?: boolean;
   /** Switch the text chat on or off: the conversation as messages to be read, with the voice silent. */
   chat?: boolean;
+  /** Listen for speech in this language (a tag such as es-ES) from the next thing said; null goes back to the user's own. */
+  hear?: string | null;
   /** An idea from the To consider board that the talk under way has turned out to be about, in discussion mode or not: its page goes beside the character, in place of the day's cards. */
   discussing?: string;
   /** Work one control on the screen. */
@@ -568,6 +570,8 @@ export interface PageState {
   about?: string;
   /** Text chat is on: the user types and reads, and nothing is spoken. */
   chat?: boolean;
+  /** The microphone is listening for this language (a tag such as es-ES) and not the user's own: a practice in it is under way. */
+  hearing?: string;
 }
 
 /** Sent to the browser whenever the stored items change. */

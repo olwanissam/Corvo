@@ -54,7 +54,7 @@ const openSettings = async (b) => {
   await b.evaluate("[...document.querySelectorAll('.menu button')].find((e) => e.textContent.trim().startsWith('Settings')).scrollIntoView({ block: 'center' })");
   await sleep(300);
   await b.press('.menu button', 'Settings');
-  const v = await until(b, (now) => now.rows.length === 12);
+  const v = await until(b, (now) => now.rows.length === 13);
   await b.evaluate("document.querySelector('.settings [data-id=settings-features]').scrollIntoView({ block: 'start' })");
   await sleep(300);
   return v;
@@ -88,7 +88,7 @@ try {
   let v = await openSettings(b);
   check('Settings has a Features part, before Background work', v.title === 'Features' && v.titles.indexOf('Features') === v.titles.indexOf('Background work') - 1, v.titles);
   check('which says what switching one off does, and that nothing is deleted', /put away whole/.test(v.hint) && /Nothing is deleted/.test(v.hint), v.hint);
-  check('a switch for each of the twelve, all on', v.rows.length === 12 && v.rows.every((r) => r.on) && v.rows.map((r) => r.name).join(', ') === 'Calendar, Weather, Web search, Finances, Jobs, Documents, To consider, Health, Habits, Guitar, Gallery, Morning briefing', v.rows.map((r) => r.name));
+  check('a switch for each of the thirteen, all on', v.rows.length === 13 && v.rows.every((r) => r.on) && v.rows.map((r) => r.name).join(', ') === 'Calendar, Weather, Web search, Finances, Jobs, Documents, To consider, Health, Habits, Guitar, Language coach, Gallery, Morning briefing', v.rows.map((r) => r.name));
   check('Guitar says what belongs to it', /would be put away with it: the reminder “Practise guitar for 20 minutes”/.test(row(v, 'guitar').tied) && row(v, 'finances').tied === '', row(v, 'guitar').tied);
   check('and the part fits the screen', !v.over && v.rows.every((r) => r.wide));
   await b.shot('features-' + PART + '-on');

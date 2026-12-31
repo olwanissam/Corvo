@@ -18,6 +18,7 @@ import { Composer } from './ui/Composer';
 import { Consider } from './ui/Consider';
 import { Findings } from './ui/Findings';
 import { Guitar } from './ui/Guitar';
+import { Language } from './ui/Language';
 import { Habits } from './ui/Habits';
 import { Health } from './ui/Health';
 import { History } from './ui/History';
@@ -62,6 +63,7 @@ export function App() {
       <Health />
       <Habits />
       <Guitar />
+      <Language />
       <Balances />
       <Usage />
       <Settings />
