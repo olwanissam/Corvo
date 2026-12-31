@@ -17,6 +17,15 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     date: '2026-12-31',
+    title: 'Only the cards you ask for',
+    changes: [
+      { kind: 'new', text: 'Ask Corvo for more than one card at once ("show me just my medications and my tasks") and those are left on the board, with the others put away. "Hide the calendar and the reminders" does the same from the other side. Ask for another to be added, or for everything back, and he does that. It works on the Health, Guitar, Language and Habits screens too, for their parts.' },
+      { kind: 'improved', text: 'A card you ask to see now comes up whatever state you left it in: one you had switched off is switched on again, and one folded down to its heading is opened. Before, asking for a card that was switched off showed every card but that one.' },
+      { kind: 'improved', text: 'While some cards are put away, their switches above the board are drawn as outlines, and pressing one brings that card back beside the ones on show. Show everything still brings them all back.' },
+    ],
+  },
+  {
+    date: '2026-12-31',
     title: 'A language coach, with Spanish',
     changes: [
       { kind: 'new', text: 'A new screen in the Menu, Language, under Life and practice. It teaches Spanish at three levels (beginner, elementary and intermediate), which you pick there along with how many new words a day you want.' },

@@ -528,6 +528,8 @@ export interface ScreenControl {
   open?: Screen;
   /** The one thing on that screen to bring into view and highlight. With `discuss`, an idea from the To consider board to load for the discussion. */
   id?: string;
+  /** Several named parts of that screen to show together, with the rest of it put away. */
+  parts?: string[];
   /** Things on that screen to be taken through one after another, in this order, as the assistant speaks of each. */
   tour?: string[];
   /** How unhurried the tour is to be; without it, the pace the user last set. */
@@ -572,6 +574,8 @@ export interface PageState {
   chat?: boolean;
   /** The microphone is listening for this language (a tag such as es-ES) and not the user's own: a practice in it is under way. */
   hearing?: string;
+  /** The parts of the screen in front that are shown by themselves, the rest of it being put away. */
+  alone?: string[];
 }
 
 /** Sent to the browser whenever the stored items change. */

@@ -69,7 +69,12 @@ async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Ou
   const off = switchedOff(screen);
   if (off) return off;
   const id = onScreen(screen, text(args.id));
-  if (args.tour !== undefined && args.tour !== null) return id ? problem('Give either id, to point at one thing, or tour, to go through several; not both.') : startTour(screen, args, turn);
+  const several = args.parts !== undefined && args.parts !== null;
+  if (args.tour !== undefined && args.tour !== null) {
+    if (several) return problem('Give either parts, to show several parts together, or tour, to go through several; not both.');
+    return id ? problem('Give either id, to point at one thing, or tour, to go through several; not both.') : startTour(screen, args, turn);
+  }
+  if (several) return id ? problem('Give either id, to show one thing, or parts, to show several parts together; not both.') : showParts(screen, args, turn);
   let shown = '';
   if (id) {
     if (screen === 'discuss') {
@@ -121,6 +126,40 @@ async function showScreen(args: Record<string, unknown>, turn: Turn): Promise<Ou
       (shown && (IN_PARTS as readonly Screen[]).includes(screen) ? ' That part is shown by itself, with the rest of the screen put away; a Show everything button brings it back, and so does showing the screen again without an id.' : '') +
       (asked ? '' : ' If the user was in the middle of something on another screen, they were shown a notice with a Show button instead of being taken there.') +
       (screen === 'discuss' ? ' Their next message starts the discussion.' : ''),
+  };
+}
+
+/** The most parts shown together at once. */
+const MOST_PARTS = 12;
+
+/** Open a screen with a chosen few of its named parts on it and the rest put away. */
+async function showParts(screen: Screen, args: Record<string, unknown>, turn: Turn): Promise<Outcome> {
+  if (!turn.control) return problem(NO_SCREEN);
+  if (!(IN_PARTS as readonly Screen[]).includes(screen)) return problem(`Several parts can be shown together on: ${IN_PARTS.join(', ')}. On ${screen}, open the screen, or point at one thing with id.`);
+  const wanted = [...new Set((Array.isArray(args.parts) ? args.parts : []).map((id) => onScreen(screen, text(id))).filter((id): id is string => Boolean(id)))];
+  if (wanted.length === 0) return problem('parts must list the ids of the parts to show.');
+  if (wanted.length > MOST_PARTS) return problem(`parts takes at most ${MOST_PARTS} ids.`);
+  /* The named parts of the screen: the cards of the day, the panels of Health, each habit. Not the single things on them. */
+  const named = (await rows(screen as Toured)).filter((row) => !row.aside);
+  const missing = wanted.filter((id) => !named.some((row) => row.id === id));
+  if (missing.length) return problem(`${screen} has no part with the id ${missing.map((id) => JSON.stringify(id)).join(' or ')}. Its parts: ${named.slice(0, 30).map((row) => `${row.id} (${row.name})`).join(', ') || 'none yet'}.`);
+  /* One part is the same as pointing at it. */
+  if (wanted.length === 1) return showScreen({ ...args, parts: undefined, id: wanted[0] }, turn);
+  const asked = args.asked === true;
+  const late = asked ? '' : ' If the user was in the middle of something on another screen, they were shown a notice with a Show button instead of being taken there.';
+  /* Every part there is: nothing would be put away, so the screen is simply opened whole. */
+  if (named.every((row) => wanted.includes(row.id))) {
+    turn.control({ open: screen, asked });
+    return { content: `${SCREEN_NAMES[screen]}, with all of it shown: those are every part it has, so nothing is put away.${late}` };
+  }
+  const chosen = named.filter((row) => wanted.includes(row.id));
+  turn.control({ open: screen, parts: chosen.map((row) => row.id), asked });
+  const names = chosen.map((row) => row.name);
+  return {
+    content:
+      `${SCREEN_NAMES[screen]}, with ${names.slice(0, -1).join(', ')} and ${names.at(-1)} shown by themselves and the rest of the screen put away. ` +
+      'A Show everything button brings the rest back, and so does showing the screen again with neither id nor parts. To add a part or take one away, call again with the whole new set.' +
+      late,
   };
 }
 
@@ -275,12 +314,12 @@ const tools: Tool[] = [
           type: 'string',
           enum: [...SCREENS],
           description:
-            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders). discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), language (the language coach: words to review, passages to listen to, talking with you, and progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot add one, but find_photos, caption_photo, show_photos and remove_photo let you find one, write its words, open it large and remove one they ask to be rid of), balances (what each of their accounts in the expense tracker holds, all together in dollars, and this month's income and spending by category; the same figures get_finances gives you), usage (what the model has cost), settings (the theme, one of Night, Gen Z and Millennial; a daily spending limit; quiet hours; switches for the work you do by yourself; and which model does each kind of work: everyday chat, discussion mode, web searches, the job search, applications, the nightly review, speaking first and the key points; the user changes them there, you cannot), voice (the Voice part of the Settings screen: hands free or hold to talk, pauses, speaking over you, the wake word), news (release notes).",
+            "home: close every screen, leaving just you. today: the day's cards (calendar, medication, tasks, reminders), which the user may call tabs or panels. discuss: switch to discussion mode, where the saved topics are listed; the conversation starts afresh in that mode from their next message, and with the id of one of their ideas that idea is loaded for it. The rest are the screens in the Menu: history (past conversations), activity (the log of changes), bin (the recycle bin: what was removed in the last 7 days and can be put back), visitors (what people left at the user's public link, and the links themselves; you cannot read it, only open it), memory, jobs, documents (what you have written for them with write_document, and their résumé on file), consider (the To consider board, the user's own ideas), ideas (your own ideas for abilities worth building for you), health (vitality, training, cardio, weight and medications), habits (each habit's ring, week and calendar), guitar (the tuner, the chord check, the practice drills and their progress), language (the language coach: words to review, passages to listen to, talking with you, and progress), gallery (their photos, each with what they wrote about it and the date it was posted; they add photos there themselves, or by sending one to you on Telegram, which puts it in without you; you cannot add one, but find_photos, caption_photo, show_photos and remove_photo let you find one, write its words, open it large and remove one they ask to be rid of), balances (what each of their accounts in the expense tracker holds, all together in dollars, and this month's income and spending by category; the same figures get_finances gives you), usage (what the model has cost), settings (the theme, one of Night, Gen Z and Millennial; a daily spending limit; quiet hours; switches for the work you do by yourself; and which model does each kind of work: everyday chat, discussion mode, web searches, the job search, applications, the nightly review, speaking first and the key points; the user changes them there, you cannot), voice (the Voice part of the Settings screen: hands free or hold to talk, pauses, speaking over you, the wake word), news (release notes).",
         },
         id: {
           type: 'string',
           description:
-            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic, or an idea of theirs to load for discussion (discuss), a memory (memory), an idea of theirs (consider), one of your own (ideas), a job application (jobs), a document, which opens it for reading, or resume for the résumé on file (documents), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). A part is then shown by itself, and so is the part a thing sits in: the rest of that screen is put away until they press Show everything, or until you show the screen again without an id when they ask for all of it. ' +
+            'What to bring into view and highlight there: the id of a task, reminder or medication (today), a saved topic, or an idea of theirs to load for discussion (discuss), a memory (memory), an idea of theirs (consider), one of your own (ideas), a job application (jobs), a document, which opens it for reading, or resume for the résumé on file (documents), an entry of the log (activity) or a habit (habits). Or a named part of a screen, when they ask to see or go to it ("show me the cardio charts", "go to my medications", "highlight the calendar"). A part is then shown by itself, and so is the part a thing sits in: the rest of that screen is put away until they press Show everything, or until you show the screen again without an id when they ask for all of it. So "show me my medications" while the day\'s cards are up is today with the id today-medication, which leaves that one card and puts the others away. For more than one part at once, use parts instead. ' +
             `On health: ${PARTS.health.map((part) => part.id).join(', ')}. On guitar: ${PARTS.guitar.map((part) => part.id).join(', ')}. On language: ${PARTS.language.map((part) => part.id).join(', ')}. On today, a card: ${PARTS.today.map((part) => part.id).join(', ')}. On balances: ${PARTS.balances.map((part) => part.id).join(', ')}. On settings: ${PARTS.settings.map((part) => part.id).join(', ')}. On usage: usage-totals, or one day as usage-YYYY-MM-DD. ` +
             'A release note (news) and a past conversation (history) have ids too; a tour lists them, and so does the error for an id that is not there. Leave out to just open the screen.',
         },
@@ -291,6 +330,14 @@ const tools: Tool[] = [
           ],
           description:
             'Take the user through several things on the screen one after another, when they ask to be walked or talked through a list or a screen ("go through my ideas", "walk me through what I have to consider", "walk me through the activity log", "take me through my health", "what is new, one by one", "scroll through it and point things out"): "all", or the ids in the order to visit them. Works on consider, ideas, memory, jobs, activity, discuss, today, health, habits, guitar, usage, news and history; on today, health, guitar and usage the things are the named parts of the screen. Use it instead of id. For a tour, make this call without a reply: the result lists the items and tells you how to speak of each so that the screen keeps step with you.',
+        },
+        parts: {
+          type: 'array',
+          items: { type: 'string' },
+          minItems: 1,
+          maxItems: MOST_PARTS,
+          description:
+            'Several named parts of the screen shown together, with the rest of it put away, when they ask for more than one ("show me just my tasks and the calendar", "only the medications and the reminders"), or ask to have some hidden ("hide the tasks and the calendar", "put the reminders away"): then give every other part. The ids are the part ids listed under id for today, health, guitar and language, and on habits the ids of the habits. Use it instead of id. It replaces whatever was shown by itself before, so to add a part to those on show or take one away, give the whole new set; the time stamp of their message says which parts are shown by themselves at that moment. To bring everything back, show the screen with neither id nor parts.',
         },
         pace: { type: 'string', enum: [...TOUR_PACES], description: 'For a tour, only when the user asks for a pace ("slowly", "quickly"). Otherwise leave it out and the pace they last chose is kept.' },
         asked: { type: 'boolean', description: 'True when the user asked in this message to see it. False when showing it is your own idea: then, if they are busy on another screen, they are offered it instead of being taken there, and a screen opened this way closes again by itself a few seconds after your reply unless they take it up, so never say it was left open.' },

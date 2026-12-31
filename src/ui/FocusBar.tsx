@@ -4,8 +4,8 @@ import { tour } from '../core/tour';
 import { useLast, usePresence } from './motion';
 
 /**
- * Says which part of a screen is being shown by itself, and brings the rest
- * back. A tour has a bar of its own and brings everything back when it
+ * Says which part of a screen is being shown by itself, or which few, and
+ * brings the rest back. A tour has a bar of its own and brings everything back when it
  * ends, so this one stands down while a tour runs. The day's cards have no
  * screen for it to sit on, where it would lie over the message box: their
  * way back is among the switches of the cards (see Board.tsx).
@@ -20,7 +20,7 @@ export function FocusBar() {
     <div className="tour-bar focus-bar" role="group" aria-label="Shown by itself" data-leaving={leaving || undefined}>
       <span className="tour-place" aria-live="polite">
         {state.name}
-        <small>shown by itself</small>
+        <small>{state.ids.length > 1 ? 'shown by themselves' : 'shown by itself'}</small>
       </span>
       <button type="button" data-control="show-everything" onClick={() => focus.off()} disabled={leaving}>
         Show everything

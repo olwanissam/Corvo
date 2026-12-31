@@ -12,6 +12,7 @@ import { memory } from './memory.ts';
 import { history } from './transcript.ts';
 import { instructions, spoken } from './persona.ts';
 import { SWITCHABLE } from '../src/core/abilities.ts';
+import { PARTS } from '../src/core/sections.ts';
 import { settings, switchedOn } from './settings.ts';
 import { store } from './store.ts';
 import { handedTools, reads, runTool, state, tools, workingOn } from './abilities/index.ts';
@@ -202,6 +203,16 @@ function seen(picture: Seen): Anthropic.Beta.BetaContentBlockParam {
     : { type: 'image', source: { type: 'base64', media_type: picture.type, data } };
 }
 
+/** The parts of a screen that are shown by themselves, as the model is told of them: each by its name, with the id it goes by. */
+const shownAlone = (ids: string[]) => {
+  const known = Object.values(PARTS).flat() as { id: string; name: string }[];
+  const names = ids.map((id) => {
+    const name = known.find((part) => part.id === id)?.name;
+    return name ? `${name} (${id})` : id;
+  });
+  return `${names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`} ${names.length < 2 ? 'is' : 'are'}`;
+};
+
 const stamp = () =>
   new Date().toLocaleString('en-GB', {
     weekday: 'long',
@@ -324,6 +335,7 @@ export async function think(
     (origin !== 'telegram' ? '' : options.voice ? ', Telegram voice note' : ', Telegram message') +
     (origin !== 'telegram' && options.page?.chat ? ', text chat' : '') +
     (origin !== 'telegram' && options.page?.hearing ? `, language practice under way (their microphone is listening for ${options.page.hearing}, so anything said in another language reaches you garbled; end it with practise_language when they are done)` : '') +
+    (origin !== 'telegram' && options.page?.alone?.length ? `, on their screen only ${shownAlone(options.page.alone)} shown, the rest of that screen put away` : '') +
     (discussing ? ', discussion mode' : '') +
     (about ? `, about the idea ${JSON.stringify(about.title.length > 60 ? `${about.title.slice(0, 59)}…` : about.title)}` : '');
   /* Once for each release: his own Ideas board is to be compared with what has now been built (built.ts). */

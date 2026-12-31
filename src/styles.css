@@ -1911,6 +1911,13 @@ body[data-arranging] .board-col {
   color: var(--text);
 }
 
+/* A card that is put away for now, while others are shown by themselves, is drawn as one that does not show. */
+.toggles .switches button[aria-pressed='true'][data-away] {
+  border-color: var(--line);
+  background: none;
+  color: var(--text-faint);
+}
+
 /* The way back from one card shown by itself: not a switch like its neighbours, so it is set apart from them. */
 .toggles .switches button.everything {
   border-style: dashed;
@@ -3112,8 +3119,8 @@ body[data-arranging] .board-col {
   display: none !important;
 }
 
-/* Alone in a row made for two, the part takes the whole of it. */
-.health .pair[data-only-path] {
+/* Alone in a row made for two, the part takes the whole of it. Two that are shown together keep their halves. */
+.health .pair[data-only-path]:not(:has(> :is([data-only], [data-only-path]) ~ :is([data-only], [data-only-path]))) {
   grid-template-columns: minmax(0, 1fr);
 }
 

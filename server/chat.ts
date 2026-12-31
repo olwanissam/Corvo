@@ -36,9 +36,11 @@ function pageState(value: unknown): PageState | undefined {
     }
   }
   if (!value || typeof value !== 'object') return undefined;
-  const { voice, hears, wake, about, phone, chat, hearing } = value as Record<string, unknown>;
+  const { voice, hears, wake, about, phone, chat, hearing, alone } = value as Record<string, unknown>;
+  /* The parts of the screen that are shown by themselves: a few ids at most. */
+  const parts = Array.isArray(alone) ? alone.filter((id): id is string => typeof id === 'string' && /^[\w-]{1,60}$/.test(id)).slice(0, 12) : [];
   if (typeof voice !== 'boolean' || typeof hears !== 'boolean') return undefined;
-  return { voice, hears, wake: wake === 'on' || wake === 'off' ? wake : 'none', ...(phone === true && { phone: true }), ...(chat === true && { chat: true }), ...(typeof hearing === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(hearing) && { hearing }), ...(typeof about === 'string' && /^[\w-]{1,40}$/.test(about) && { about }) };
+  return { voice, hears, wake: wake === 'on' || wake === 'off' ? wake : 'none', ...(phone === true && { phone: true }), ...(chat === true && { chat: true }), ...(typeof hearing === 'string' && /^[a-z]{2}(-[A-Z]{2})?$/.test(hearing) && { hearing }), ...(parts.length > 0 && { alone: parts }), ...(typeof about === 'string' && /^[\w-]{1,40}$/.test(about) && { about }) };
 }
 
 /** Think about what was said and stream the answer. Failures before the first byte come back as a JSON `{ error }`. */

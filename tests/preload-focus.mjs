@@ -1,4 +1,4 @@
-/* The pretend model for the shown-by-itself checks: as for the named parts, and also "show <screen>", "scroll <direction>" and "press <id> [value]". The pretend model for the named-parts checks. "tour <screen>" asks for a tour and then speaks of each item with its marker; "point <screen> <id>" points at one thing. */
+/* The pretend model for the shown-by-itself checks: as for the named parts, and also "show <screen>", "scroll <direction>" and "press <id> [value]". The pretend model for the named-parts checks. "tour <screen>" asks for a tour and then speaks of each item with its marker; "point <screen> <id>" points at one thing; "parts <screen> <id,id>" shows several parts together. */
 import { writeFileSync } from 'node:fs';
 import { script, text, tool } from './fake.mjs';
 
@@ -22,10 +22,13 @@ const reply = (body) => {
   count++;
   const last = body.messages.at(-1).content;
   const turns = body.messages.filter((m) => m.role === 'user' && m.content.some((b) => b.type === 'text'));
-  const said = turns.at(-1).content.filter((b) => b.type === 'text').at(-1).text.replace(/^\[[^\]]*\]\s*/, '');
+  const whole = turns.at(-1).content.filter((b) => b.type === 'text').at(-1).text;
+  const said = whole.replace(/^\[[^\]]*\]\s*/, '');
+  /* What the message was stamped with: the time, and what the page said of itself. */
+  const stamp = /^\[([^\]]*)\]/.exec(whole)?.[1] ?? '';
   const answered = last.find((b) => b.type === 'tool_result');
   const given = answered ? (typeof answered.content === 'string' ? answered.content : answered.content.map((b) => b.text ?? '').join('')) : '';
-  writeFileSync(process.env.SEEN_LOG, JSON.stringify({ count, said, given: given.slice(0, 300) }));
+  writeFileSync(process.env.SEEN_LOG, JSON.stringify({ count, said, stamp, given: given.slice(0, 300) }));
   const touring = /^tour (\w+)$/.exec(said);
   if (touring) {
     if (!answered || last.some((b) => b.type === 'text')) return tool('show_screen', { screen: touring[1], tour: 'all', asked: true })(body);
@@ -37,6 +40,8 @@ const reply = (body) => {
   if (answered && !last.some((b) => b.type === 'text')) return text('Done.')(body);
   const pointing = /^point (\w+) ([\w-]+)$/.exec(said);
   if (pointing) return both('Here it is.', 'show_screen', { screen: pointing[1], id: pointing[2], asked: true })(body);
+  const several = /^parts (\w+) ([\w,-]+)$/.exec(said);
+  if (several) return both('Here they are.', 'show_screen', { screen: several[1], parts: several[2].split(','), asked: true })(body);
   const showing = /^show (\w+)$/.exec(said);
   if (showing) return both('Here it is.', 'show_screen', { screen: showing[1], asked: true })(body);
   const scrolling = /^scroll (\w+)$/.exec(said);

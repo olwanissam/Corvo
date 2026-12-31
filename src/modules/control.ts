@@ -1,5 +1,5 @@
 import { assistant } from '../core/assistant';
-import { board, type CardId } from '../core/board';
+import { ALL_CARDS, board, type CardId } from '../core/board';
 import { controls } from '../core/control';
 import { focus } from '../core/focus';
 import type { Screen, ScreenControl } from '../core/items';
@@ -96,14 +96,7 @@ export async function spotlight(id: string, alone = false) {
   }
   /* Not on screen: its card is switched off, or a filter hides it. The screen is open all the same, with all of it to see. */
   if (!element) return focus.off();
-  /* Something folded away is unfolded, along with whatever it sits inside: a card of the day's board too, when the thing is in it and is not the card itself. */
-  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
-    if (node instanceof HTMLDetailsElement) node.open = true;
-    if (node !== element && node.matches('.card[data-folded]')) {
-      board.fold(node.dataset.card as CardId, false);
-      await sleep(FIND_EVERY_MS);
-    }
-  }
+  await unfold(element, alone);
   /* A named part of a screen is shown by itself, and so is the part the thing sits in: the rest is put away until the user asks for it back. */
   if (alone) focus.on(element);
   /* Gone to by the user's own hand: all that changes is that it comes back if it was among what was put away. */
@@ -121,6 +114,55 @@ export async function spotlight(id: string, alone = false) {
   }, SPOT_MS);
 }
 
+/**
+ * Open what is folded away around a thing, and the thing itself when it is
+ * a fold: a card of the day's board too, when the thing is in it. `itself`:
+ * the card is what was asked for, and a card folded down to its heading
+ * would show nothing of what was asked to be seen, so it is opened as well.
+ */
+async function unfold(element: HTMLElement, itself: boolean) {
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    if (node instanceof HTMLDetailsElement) node.open = true;
+    if ((node !== element || itself) && node.matches('.card[data-folded]')) {
+      board.fold(node.dataset.card as CardId, false);
+      await sleep(FIND_EVERY_MS);
+    }
+  }
+}
+
+/**
+ * Show several named parts of a screen together, with the rest of it put
+ * away: the tasks and the calendar of the day's cards, two of the charts on
+ * Health. Those that are not on the page are left out; with none of them
+ * there, the screen shows all of itself.
+ */
+async function together(ids: string[]) {
+  clearSpot();
+  let found: HTMLElement[] = [];
+  for (let i = 0; i < FIND_TRIES && found.length < ids.length; i++) {
+    await sleep(FIND_EVERY_MS);
+    found = ids.map(find).filter((element): element is HTMLElement => element !== null);
+    /* A part that is never drawn (a card whose feature is off) is not waited for all the way. */
+    if (found.length && i >= FIND_TRIES / 5) break;
+  }
+  if (!found.length) return focus.off();
+  for (const element of found) await unfold(element, true);
+  focus.on(found);
+  found[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  await sleep(350);
+  if (spotted) return;
+  const box = found[0].getBoundingClientRect();
+  assistant.lookAt({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+  spotTimer = setTimeout(() => assistant.lookAt(null), SPOT_MS);
+}
+
+/** The card of the day's board that a thing is, or lies on. */
+function cardOf(id: string): CardId | null {
+  const named = /^today-(\w+)$/.exec(id)?.[1] as CardId | undefined;
+  if (named && ALL_CARDS.includes(named)) return named;
+  return knowledge.getItems().find((one) => one.id === id)?.kind ?? null;
+}
+
 /** Whether one of the Menu's screens is the one open. The day's cards and the main page are put in place again every time. */
 function isOpen(screen: Screen): boolean {
   const open = session.getState();
@@ -133,8 +175,8 @@ function answer(token: string, result: Answer) {
   void fetch('/api/control/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...result }) }).catch(() => {});
 }
 
-/** Open a screen, and highlight one thing on it, or begin a tour of several, when asked to. `during`: a reply is in progress. */
-function show({ open, id, tour: rows, pace }: ScreenControl, during = false, alone = false) {
+/** Open a screen, and highlight one thing on it, show a few of its parts together, or begin a tour of several, when asked to. `during`: a reply is in progress. */
+function show({ open, id, parts, tour: rows, pace, asked }: ScreenControl, during = false, alone = false) {
   if (!open) return;
   tour.stop();
   session.closeScreens();
@@ -145,6 +187,13 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false, alo
     board.open();
     /* A card brought up only to glance at something closes again by itself; this one was asked for. */
     board.keep();
+    /* A card the user asks to see is switched on again if they had switched it off: nothing else would show it. */
+    if (asked) {
+      for (const one of [id, ...(parts ?? [])]) {
+        const card = one ? cardOf(one) : null;
+        if (card && board.getState().hidden.includes(card)) board.toggleCard(card);
+      }
+    }
   } else if (open === 'discuss') {
     /* The saved topics take the place of the day's cards. */
     board.close();
@@ -185,7 +234,8 @@ function show({ open, id, tour: rows, pace }: ScreenControl, during = false, alo
   if (rows?.length) {
     clearSpot();
     void tour.start(rows, pace, during);
-  } else if (id && open !== 'gallery') void spotlight(id, alone);
+  } else if (parts?.length && open !== 'gallery') void together(parts);
+  else if (id && open !== 'gallery') void spotlight(id, alone);
   else {
     /* A photo opened large fills the screen by itself: there is nothing beside it to pick it out from. */
     clearSpot();
@@ -265,6 +315,7 @@ export const control: AssistantModule = {
           ...(wake.phone && { phone: true }),
           ...(thread.isOn() && { chat: true }),
           ...(hearing.get() && { hearing: hearing.get()! }),
+          ...(focus.getState() && { alone: focus.getState()!.ids.filter(Boolean) }),
           ...(session.getState().about && { about: session.getState().about! }),
         };
       },

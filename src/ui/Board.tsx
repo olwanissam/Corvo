@@ -38,7 +38,7 @@ export function Board() {
   const cardOn = (id: CardId) => id !== 'calendar' || joined.calendar;
   const shows = (id: CardId) => revealed.includes(id) && !hidden.includes(id) && cardOn(id);
   const { mode, fresh, unseen } = useSyncExternalStore(session.subscribe, session.getState);
-  /* A card the assistant pointed at is shown by itself until the others are asked back. */
+  /* A card the assistant pointed at is shown by itself, or a chosen few together, until the others are asked back. */
   const alone = useSyncExternalStore(focus.subscribe, focus.getState);
   const waitingIdeas = useSyncExternalStore(ideas.subscribe, ideas.getAll).length;
   const foundJobs = useSyncExternalStore(jobs.subscribe, jobs.getState).waiting;
@@ -204,13 +204,21 @@ export function Board() {
         </div>
         {open && (
           <div className="switches" role="group" aria-label="Cards to show">
-            {ALL_CARDS.filter(cardOn).map((id) => (
-              <button key={id} aria-pressed={!hidden.includes(id)} title={hidden.includes(id) ? 'Show this card' : 'Hide this card'} onClick={() => board.toggleCard(id)}>
-                {CARD_NAMES[id]}
-              </button>
-            ))}
+            {ALL_CARDS.filter(cardOn).map((id) => {
+              /* While a few cards are shown by themselves, the switch of one that was put away brings it back beside them. */
+              const away = alone?.where === 'cards' && !hidden.includes(id) && !alone.ids.includes(`today-${id}`);
+              const back = () => {
+                const put = cards.current?.querySelector<HTMLElement>(`[data-card="${id}"]`);
+                if (put) focus.add(put);
+              };
+              return (
+                <button key={id} aria-pressed={!hidden.includes(id)} data-away={away || undefined} title={away ? 'Put away for now. Bring this card back beside the others.' : hidden.includes(id) ? 'Show this card' : 'Hide this card'} onClick={away ? back : () => board.toggleCard(id)}>
+                  {CARD_NAMES[id]}
+                </button>
+              );
+            })}
             {alone?.where === 'cards' && (
-              <button className="everything" data-control="show-everything" title={`${alone.name} is shown by itself. Bring the other cards back.`} onClick={() => focus.off()}>
+              <button className="everything" data-control="show-everything" title={`${alone.name} ${alone.ids.length > 1 ? 'are shown by themselves' : 'is shown by itself'}. Bring the other cards back.`} onClick={() => focus.off()}>
                 Show everything
               </button>
             )}
