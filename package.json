@@ -18,7 +18,7 @@
     "@anthropic-ai/sdk": "^1.25.0",
     "@ricky0123/vad-web": "^0.0.31",
     "@supabase/supabase-js": "^2.121.0",
-    "docx": "^9.19.0",
+    "docx": "^9.22.0",
     "ical-expander": "^3.2.0",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "6.5.438",
@@ -31,6 +31,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "typescript": "~6.0.3",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   }
 }
